@@ -438,6 +438,13 @@ class AdminNavigationService
                                 'dot' => 'text-info-main',
                             ],
                             [
+                                'label' => 'Home Popup',
+                                'route' => 'admin.home-popup.edit',
+                                'active_routes' => ['admin.home-popup.*'],
+                                'permissions' => ['view content', 'manage content'],
+                                'dot' => 'text-success-main',
+                            ],
+                            [
                                 'label' => 'Product Reviews',
                                 'route' => 'admin.ecommerce.reviews.index',
                                 'active_routes' => ['admin.ecommerce.reviews.*'],

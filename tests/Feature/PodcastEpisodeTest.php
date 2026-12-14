@@ -148,11 +148,21 @@ class PodcastEpisodeTest extends TestCase
         $this->assertSame(1, preg_match_all('/class="nb-library-card"[^>]*\bhidden\b/', $fourHtml));
         $this->assertStringContainsString('data-nb-library-view-all', $fourHtml);
         $this->assertStringContainsString('View All Episodes', $fourHtml);
+        $this->assertStringContainsString('data-nb-library-slider-controls', $fourHtml);
+        $this->assertStringContainsString('data-nb-library-prev', $fourHtml);
+        $this->assertStringContainsString('data-nb-library-next', $fourHtml);
 
         $js = file_get_contents(public_path('assets/js/pages/broadcast.js'));
         $this->assertNotFalse($js);
         $this->assertStringContainsString('initialLimit: 3', $js);
         $this->assertStringContainsString("collapseLabel = 'View Less'", $js);
+        $this->assertStringContainsString('data-nb-library-slider-controls', $js);
+
+        $css = str_replace("\r\n", "\n", (string) file_get_contents(public_path('assets/css/broadcast.css')));
+        $this->assertStringContainsString(".nb-library-slider-controls,\n.nb-shorts-slider-controls {\n    display: none;\n}", $css);
+        $this->assertStringContainsString('scroll-snap-type: x mandatory;', $css);
+        $this->assertStringContainsString('width: 100% !important;', $css);
+        $this->assertMatchesRegularExpression('/@media \(max-width: 640px\).*?\.nb-library-actions \{[^}]*display:\s*none;/s', $css);
     }
 
     private function adminWithContentPermission(): User

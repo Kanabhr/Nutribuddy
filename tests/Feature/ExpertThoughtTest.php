@@ -52,11 +52,22 @@ class ExpertThoughtTest extends TestCase
         $html = $response->getContent();
 
         $response->assertSee('nb-experts-section', false);
+        $response->assertSee('data-nb-experts-grid', false);
+        $response->assertSee('data-nb-experts-slider-controls', false);
         $response->assertSeeInOrder(['Dr. First Expert', 'Dr. Second Expert']);
         $response->assertSee('First item in order.', false);
         $response->assertSee('Second item in order.', false);
         $response->assertDontSee('Dr. Hidden Expert', false);
         $this->assertStringContainsString('img/pediatrician.png', $html);
+
+        $css = str_replace("\r\n", "\n", (string) file_get_contents(public_path('assets/css/broadcast.css')));
+        $this->assertMatchesRegularExpression('/\.nb-experts-grid \{[^}]*display:\s*flex;[^}]*scroll-snap-type:\s*x mandatory;/s', $css);
+        $this->assertStringContainsString('flex: 0 0 calc((100% - 52px) / 3);', $css);
+        $this->assertStringContainsString('flex: 0 0 min(84vw, 330px);', $css);
+
+        $js = (string) file_get_contents(public_path('assets/js/pages/broadcast.js'));
+        $this->assertStringContainsString('data-nb-experts-slider-controls', $js);
+        $this->assertStringContainsString('hideWhenNoOverflow: true', $js);
     }
 
     public function test_admin_can_create_update_replace_remove_image_and_delete_expert_thought(): void

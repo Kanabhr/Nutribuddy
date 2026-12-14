@@ -256,6 +256,8 @@
         </form>
     </div>
 
+    @include('frontend.storefront.home.sections.popup')
+
 @endsection
 
 @push('scripts')

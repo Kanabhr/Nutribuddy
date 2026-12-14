@@ -368,6 +368,7 @@
         }
 
         .plp-cat-btn {
+            text-align: left;
             align-items: center;
             background: #fff;
             border: 2px solid rgba(255, 214, 232, .95);
