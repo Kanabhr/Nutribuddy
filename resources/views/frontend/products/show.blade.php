@@ -118,7 +118,7 @@
             <!-- Pincode Check hidden for now
             <div class="pincode-row">
                 <div class="pincode-label">📍</div>
-                <input type="text" maxlength="6" placeholder="Enter pincode to check delivery date" id="pincodeInput">
+                <input type="tel" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" data-nb-digits="6" placeholder="Enter 6-digit pincode" id="pincodeInput">
                 <button onclick="checkPincode()">Check</button>
             </div>
             <div id="pincode-result" style="font-size:.82rem;color:var(--mn);font-weight:700;margin-bottom:14px;display:none;padding: 0 4px;">✅ Delivery by Tomorrow!</div>

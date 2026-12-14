@@ -462,7 +462,10 @@
       </div>
       <div class="form-group">
         <label class="form-label">Phone Number</label>
-        <input type="tel" class="form-input" id="editPhone" placeholder="+91 00000 00000" value="{{ $user->phone }}">
+        <div style="display:flex;align-items:stretch;border:1.5px solid #e2e8f0;border-radius:10px;overflow:hidden;background:#fff;">
+          <span style="display:inline-flex;align-items:center;padding:0 10px;background:#f8fafc;color:#334155;font-weight:700;font-size:0.88rem;border-right:1.5px solid #e2e8f0;user-select:none;">+91</span>
+          <input type="tel" class="form-input" id="editPhone" inputmode="numeric" pattern="[0-9]{10}" maxlength="10" data-nb-digits="10" placeholder="Enter 10-digit number" value="{{ \App\Support\PhoneNumber::toTenDigits($user->phone) }}" autocomplete="tel-national" style="border:0;border-radius:0;flex:1;min-width:0;">
+        </div>
       </div>
       <div class="form-group">
         <label class="form-label">Date of Birth</label>

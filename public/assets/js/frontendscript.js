@@ -3303,3 +3303,112 @@ document.querySelectorAll('.nb-about-hstat-num').forEach(el => nbAboutCountObs.o
                 window.printChart = window.dcDownload;
 
             })();
+
+(function () {
+    window.nbNormalizeIndianPhone91 = function (raw) {
+        const digits = String(raw || '').replace(/\D/g, '');
+        if (digits.length === 10) return '91' + digits;
+        if (digits.length === 12 && digits.startsWith('91')) return digits;
+        return digits;
+    };
+
+    window.nbToTenDigitPhone = function (raw) {
+        const digits = String(raw || '').replace(/\D/g, '');
+        if (digits.length === 12 && digits.startsWith('91')) {
+            return digits.slice(2);
+        }
+        return digits.slice(0, 10);
+    };
+
+    const MAX_DIGITS_BY_ID = {
+        addressPhone: 10,
+        shipAddressPhone: 10,
+        addrPhone: 10,
+        editPhone: 10,
+        loginPhone: 10,
+        newPincode: 6,
+        shipNewPincode: 6,
+        addrPincode: 6,
+        pincodeInput: 6,
+        loginOtpInput: 6,
+        codOtpInput: 6,
+    };
+
+    const MAX_DIGITS_BY_NAME = {
+        billing_phone: 10,
+        shipping_phone: 10,
+        billing_postal_code: 6,
+        shipping_postal_code: 6,
+        postal_code: 6,
+    };
+
+    function resolveMaxDigits(el) {
+        if (!el || el.tagName !== 'INPUT') return null;
+        if (el.dataset && el.dataset.nbDigits) {
+            const n = parseInt(el.dataset.nbDigits, 10);
+            return Number.isFinite(n) && n > 0 ? n : null;
+        }
+        if (el.id && Object.prototype.hasOwnProperty.call(MAX_DIGITS_BY_ID, el.id)) {
+            return MAX_DIGITS_BY_ID[el.id];
+        }
+        if (el.name && Object.prototype.hasOwnProperty.call(MAX_DIGITS_BY_NAME, el.name)) {
+            return MAX_DIGITS_BY_NAME[el.name];
+        }
+        return null;
+    }
+
+    function sanitizeDigitsForField(rawValue, maxDigits) {
+        const digits = String(rawValue || '').replace(/\D/g, '');
+        if (maxDigits === 10 && digits.length > 10 && digits.startsWith('91')) {
+            return digits.slice(2, 12);
+        }
+        return digits.slice(0, maxDigits);
+    }
+
+    document.addEventListener('beforeinput', function (e) {
+        const maxDigits = resolveMaxDigits(e.target);
+        if (!maxDigits) return;
+        if (e.inputType === 'insertFromPaste') return;
+        if (e.inputType && e.inputType.startsWith('insert') && e.data != null && /[^0-9]/.test(e.data)) {
+            e.preventDefault();
+        }
+    }, true);
+
+    document.addEventListener('keypress', function (e) {
+        const maxDigits = resolveMaxDigits(e.target);
+        if (!maxDigits) return;
+        if (e.ctrlKey || e.metaKey || e.altKey) return;
+        if (e.key && e.key.length === 1 && !/[0-9]/.test(e.key)) {
+            e.preventDefault();
+        }
+    }, true);
+
+    document.addEventListener('paste', function (e) {
+        const el = e.target;
+        const maxDigits = resolveMaxDigits(el);
+        if (!maxDigits || !e.clipboardData) return;
+
+        e.preventDefault();
+        const pastedRaw = e.clipboardData.getData('text') || '';
+        const cleaned = sanitizeDigitsForField(pastedRaw, maxDigits);
+        const start = typeof el.selectionStart === 'number' ? el.selectionStart : el.value.length;
+        const end = typeof el.selectionEnd === 'number' ? el.selectionEnd : el.value.length;
+        const nextVal = sanitizeDigitsForField(
+            el.value.slice(0, start) + cleaned + el.value.slice(end),
+            maxDigits
+        );
+        el.value = nextVal;
+        el.dispatchEvent(new Event('input', { bubbles: true }));
+    }, true);
+
+    document.addEventListener('input', function (e) {
+        const el = e.target;
+        const maxDigits = resolveMaxDigits(el);
+        if (!maxDigits) return;
+
+        const clean = sanitizeDigitsForField(el.value, maxDigits);
+        if (el.value !== clean) {
+            el.value = clean;
+        }
+    }, true);
+})();

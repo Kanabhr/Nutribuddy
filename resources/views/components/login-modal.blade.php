@@ -20,7 +20,7 @@
                     <label for="loginPhone">Phone Number</label>
                     <div class="phone-input-wrapper">
                         <span class="prefix">+91</span>
-                        <input type="tel" id="loginPhone" inputmode="numeric" pattern="[0-9]*" placeholder="Enter 10-digit number" maxlength="10" autocomplete="tel-national">
+                        <input type="tel" id="loginPhone" inputmode="numeric" pattern="[0-9]{10}" placeholder="Enter 10-digit number" maxlength="10" data-nb-digits="10" autocomplete="tel-national">
                     </div>
                 </div>
                 <button type="button" id="sendOtpBtn" class="nb-btn-primary w-100 mt-4" onclick="handleSendOtp(this)">
@@ -567,7 +567,7 @@
     const loginPhoneInput = document.getElementById('loginPhone');
     if (loginPhoneInput) {
         loginPhoneInput.addEventListener('input', function(e) {
-            this.value = this.value.replace(/[^0-9]/g, '');
+            this.value = this.value.replace(/[^0-9]/g, '').slice(0, 10);
         });
     }
 

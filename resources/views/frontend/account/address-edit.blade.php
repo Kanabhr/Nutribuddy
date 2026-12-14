@@ -36,7 +36,10 @@
                     </div>
                     <div class="nb-form-group">
                         <label class="nb-form-label">Mobile Number *</label>
-                        <input type="tel" class="nb-form-input" id="addrPhone" value="{{ $address->phone }}" placeholder="+91 XXXXX XXXXX">
+                        <div style="display:flex;align-items:stretch;border:1.5px solid #e2e8f0;border-radius:12px;overflow:hidden;background:#fff;">
+                            <span style="display:inline-flex;align-items:center;padding:0 12px;background:#f8fafc;color:#334155;font-weight:700;font-size:0.9rem;border-right:1.5px solid #e2e8f0;user-select:none;">+91</span>
+                            <input type="tel" class="nb-form-input" id="addrPhone" inputmode="numeric" pattern="[0-9]{10}" maxlength="10" data-nb-digits="10" value="{{ \App\Support\PhoneNumber::toTenDigits($address->phone) }}" placeholder="Enter 10-digit number" autocomplete="tel-national" style="border:0;border-radius:0;flex:1;min-width:0;">
+                        </div>
                     </div>
                     <div class="nb-form-group nb-full">
                         <label class="nb-form-label">Flat / House / Apartment / Area *</label>
@@ -48,7 +51,7 @@
                     </div>
                     <div class="nb-form-group">
                         <label class="nb-form-label">Pincode *</label>
-                        <input type="text" class="nb-form-input" id="addrPincode" value="{{ $address->postal_code }}" maxlength="6" placeholder="6-digit pincode">
+                        <input type="tel" class="nb-form-input" id="addrPincode" value="{{ $address->postal_code }}" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" data-nb-digits="6" placeholder="6-digit pincode" autocomplete="postal-code">
                     </div>
                     <div class="nb-form-group">
                         <label class="nb-form-label">City *</label>
@@ -91,13 +94,26 @@ function selectType(btn){
 
 async function updateAddress(){
     const btn = document.getElementById('addrSaveBtn');
+    const rawPhone = document.getElementById('addrPhone').value.trim().replace(/\D/g, '');
+    const rawPincode = document.getElementById('addrPincode').value.trim().replace(/\D/g, '');
+    if(!/^[0-9]{10}$/.test(rawPhone)){
+        nbToast('Please enter a valid 10-digit mobile number (numbers only).', 'warning');
+        document.getElementById('addrPhone').focus();
+        return;
+    }
+    if(!/^[0-9]{6}$/.test(rawPincode)){
+        nbToast('Please enter a valid 6-digit pincode (numbers only).', 'warning');
+        document.getElementById('addrPincode').focus();
+        return;
+    }
+
     const fields = {
         label: _selectedType,
         full_name: document.getElementById('addrFullName').value.trim(),
-        phone: document.getElementById('addrPhone').value.trim(),
+        phone: '91' + rawPhone,
         address_line_1: document.getElementById('addrLine1').value.trim(),
         landmark: document.getElementById('addrLandmark').value.trim(),
-        postal_code: document.getElementById('addrPincode').value.trim(),
+        postal_code: rawPincode,
         city: document.getElementById('addrCity').value.trim(),
         state: document.getElementById('addrState').value
     };

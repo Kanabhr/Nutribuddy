@@ -2145,7 +2145,14 @@ window.addEventListener("DOMContentLoaded", () => {
         const state = addrField(scope, 'state')?.value?.trim() || '';
         const activeTypeBtn = document.querySelector(`.${fields.typeBtnClass}.active`);
         const label = activeTypeBtn ? activeTypeBtn.getAttribute('data-type') : 'Home';
-        const phone = phoneRaw.replace(/\D/g, '').slice(0, 12);
+        const phone = typeof window.nbNormalizeIndianPhone91 === 'function'
+            ? window.nbNormalizeIndianPhone91(phoneRaw)
+            : (() => {
+                const d = phoneRaw.replace(/\D/g, '');
+                if (d.length === 10) return '91' + d;
+                if (d.length === 12 && d.startsWith('91')) return d;
+                return d;
+            })();
         const email = document.getElementById('customerEmailInput')?.value?.trim() || config.email || '';
 
         return {
@@ -2167,7 +2174,11 @@ window.addEventListener("DOMContentLoaded", () => {
         const names = String(addressObj.full_name || '').trim().split(/\s+/);
         if (addrField(scope, 'firstName')) addrField(scope, 'firstName').value = names[0] || '';
         if (addrField(scope, 'lastName')) addrField(scope, 'lastName').value = names.slice(1).join(' ') || '';
-        if (addrField(scope, 'phone')) addrField(scope, 'phone').value = String(addressObj.phone || '').replace(/\D/g, '').slice(0, 12);
+        if (addrField(scope, 'phone')) {
+            addrField(scope, 'phone').value = typeof window.nbToTenDigitPhone === 'function'
+                ? window.nbToTenDigitPhone(addressObj.phone || '')
+                : String(addressObj.phone || '').replace(/\D/g, '').slice(-10);
+        }
         const emailEl = document.getElementById('customerEmailInput');
         if (emailEl && !emailEl.value && addressObj.email) emailEl.value = addressObj.email;
         if (addrField(scope, 'line1')) addrField(scope, 'line1').value = addressObj.address_line_1 || '';
@@ -2430,8 +2441,13 @@ window.addEventListener("DOMContentLoaded", () => {
             return false;
         }
         if (!isValidCheckoutPhone(payload.phone)) {
-            nbToast(`Please enter a valid 12-digit ${labelName.toLowerCase()} mobile number (numbers only, e.g. 91XXXXXXXXXX).`, 'warning');
+            nbToast(`Please enter a valid 10-digit ${labelName.toLowerCase()} mobile number (numbers only).`, 'warning');
             addrField(scope, 'phone')?.focus();
+            return false;
+        }
+        if (!/^[0-9]{6}$/.test(String(payload.postal_code || '').trim())) {
+            nbToast(`Please enter a valid 6-digit pincode for ${labelName.toLowerCase()} (numbers only).`, 'warning');
+            addrField(scope, 'pincode')?.focus();
             return false;
         }
         if (!findStateOption(payload.state)) {
@@ -2526,7 +2542,8 @@ window.addEventListener("DOMContentLoaded", () => {
     }
 
     function isValidCheckoutPhone(phone = '') {
-        return /^[0-9]{12}$/.test(String(phone || '').trim());
+        const clean = String(phone || '').trim();
+        return /^([0-9]{10}|91[0-9]{10})$/.test(clean);
     }
 
     function hasRequiredNewAddressFields(payload = {}) {
@@ -4358,10 +4375,22 @@ window.addEventListener("DOMContentLoaded", () => {
         const phoneEl = addrField(scope, 'phone');
         if (phoneEl) {
             phoneEl.addEventListener('input', function () {
-                this.value = this.value.replace(/\D/g, '').slice(0, 12);
+                const digits = this.value.replace(/\D/g, '');
+                this.value = (digits.length > 10 && digits.startsWith('91')) ? digits.slice(2, 12) : digits.slice(0, 10);
                 this.setCustomValidity(
-                    this.value.length > 0 && !isValidCheckoutPhone(this.value)
-                        ? 'Please enter a valid 12-digit mobile number (numbers only).'
+                    this.value.length > 0 && !/^[0-9]{10}$/.test(this.value)
+                        ? 'Please enter a valid 10-digit mobile number (numbers only).'
+                        : ''
+                );
+            });
+        }
+        const pinEl = addrField(scope, 'pincode');
+        if (pinEl) {
+            pinEl.addEventListener('input', function () {
+                this.value = this.value.replace(/\D/g, '').slice(0, 6);
+                this.setCustomValidity(
+                    this.value.length > 0 && !/^[0-9]{6}$/.test(this.value)
+                        ? 'Please enter a valid 6-digit pincode (numbers only).'
                         : ''
                 );
             });

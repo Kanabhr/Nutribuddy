@@ -76,7 +76,10 @@
                                 </div>
                                 <div>
                                     <label style="display:block;font-size:0.82rem;font-weight:700;color:#475569;margin-bottom:4px;">Phone Number *</label>
-                                    <input type="tel" name="billing_phone" inputmode="numeric" pattern="[0-9]*" value="{{ $user->phone }}" @if($addresses->isEmpty()) required @endif style="width:100%;padding:10px 12px;border:1.5px solid #cbd5e1;border-radius:8px;font-size:0.9rem;">
+                                    <div style="display:flex;align-items:stretch;border:1.5px solid #cbd5e1;border-radius:8px;overflow:hidden;background:#fff;">
+                                        <span style="display:inline-flex;align-items:center;padding:0 11px;background:#f8fafc;color:#334155;font-weight:700;font-size:0.88rem;border-right:1.5px solid #cbd5e1;user-select:none;">+91</span>
+                                        <input type="tel" name="billing_phone" inputmode="numeric" pattern="[0-9]{10}" maxlength="10" data-nb-digits="10" placeholder="10-digit mobile number" autocomplete="tel-national" value="{{ \App\Support\PhoneNumber::toTenDigits($user->phone) }}" @if($addresses->isEmpty()) required @endif style="width:100%;padding:10px 12px;border:0;font-size:0.9rem;outline:none;">
+                                    </div>
                                 </div>
                             </div>
                             <div style="margin-bottom:14px;">
@@ -94,7 +97,7 @@
                                 </div>
                                 <div>
                                     <label style="display:block;font-size:0.82rem;font-weight:700;color:#475569;margin-bottom:4px;">Pincode *</label>
-                                    <input type="text" name="billing_postal_code" pattern="[0-9]{6}" @if($addresses->isEmpty()) required @endif style="width:100%;padding:10px 12px;border:1.5px solid #cbd5e1;border-radius:8px;font-size:0.9rem;">
+                                    <input type="tel" name="billing_postal_code" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" data-nb-digits="6" placeholder="6-digit pincode" autocomplete="postal-code" @if($addresses->isEmpty()) required @endif style="width:100%;padding:10px 12px;border:1.5px solid #cbd5e1;border-radius:8px;font-size:0.9rem;">
                                 </div>
                             </div>
                         </div>
@@ -144,7 +147,10 @@
                                 </div>
                                 <div>
                                     <label style="display:block;font-size:0.82rem;font-weight:700;color:#475569;margin-bottom:4px;">Phone Number *</label>
-                                    <input type="tel" name="shipping_phone" inputmode="numeric" pattern="[0-9]*" value="{{ $user->phone }}" style="width:100%;padding:10px 12px;border:1.5px solid #cbd5e1;border-radius:8px;font-size:0.9rem;">
+                                    <div style="display:flex;align-items:stretch;border:1.5px solid #cbd5e1;border-radius:8px;overflow:hidden;background:#fff;">
+                                        <span style="display:inline-flex;align-items:center;padding:0 11px;background:#f8fafc;color:#334155;font-weight:700;font-size:0.88rem;border-right:1.5px solid #cbd5e1;user-select:none;">+91</span>
+                                        <input type="tel" name="shipping_phone" inputmode="numeric" pattern="[0-9]{10}" maxlength="10" data-nb-digits="10" placeholder="10-digit mobile number" autocomplete="tel-national" value="{{ \App\Support\PhoneNumber::toTenDigits($user->phone) }}" style="width:100%;padding:10px 12px;border:0;font-size:0.9rem;outline:none;">
+                                    </div>
                                 </div>
                             </div>
                             <div style="margin-bottom:14px;">
@@ -162,7 +168,7 @@
                                 </div>
                                 <div>
                                     <label style="display:block;font-size:0.82rem;font-weight:700;color:#475569;margin-bottom:4px;">Pincode *</label>
-                                    <input type="text" name="shipping_postal_code" pattern="[0-9]{6}" style="width:100%;padding:10px 12px;border:1.5px solid #cbd5e1;border-radius:8px;font-size:0.9rem;">
+                                    <input type="tel" name="shipping_postal_code" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" data-nb-digits="6" placeholder="6-digit pincode" autocomplete="postal-code" style="width:100%;padding:10px 12px;border:1.5px solid #cbd5e1;border-radius:8px;font-size:0.9rem;">
                                 </div>
                             </div>
                         </div>
@@ -327,6 +333,7 @@
             savedEl.style.opacity = useNew ? '0.45' : '1';
             savedEl.querySelectorAll('input[type="radio"]').forEach(r => { r.disabled = useNew; });
             newFieldsEl.style.display = useNew ? 'block' : 'none';
+            newFieldsEl.querySelectorAll('input').forEach(el => { el.disabled = !useNew; });
             newFieldsEl.querySelectorAll(requiredSelector).forEach(el => {
                 el.required = useNew;
             });
@@ -341,11 +348,15 @@
         const same = sameAsBillingToggle.checked;
         shippingSection.style.display = same ? 'none' : 'block';
         if (same) {
-            newAddrFields?.querySelectorAll('input').forEach(el => { el.required = false; });
-        } else if (!newAddrToggle || newAddrToggle.checked || !savedList) {
-            newAddrFields?.querySelectorAll('input[name="shipping_name"],input[name="shipping_phone"],input[name="shipping_address_line_1"],input[name="shipping_city"],input[name="shipping_state"],input[name="shipping_postal_code"]').forEach(el => {
-                el.required = true;
-            });
+            newAddrFields?.querySelectorAll('input').forEach(el => { el.required = false; el.disabled = true; });
+        } else {
+            const useNewShip = !newAddrToggle || newAddrToggle.checked || !savedList;
+            newAddrFields?.querySelectorAll('input').forEach(el => { el.disabled = !useNewShip; });
+            if (useNewShip) {
+                newAddrFields?.querySelectorAll('input[name="shipping_name"],input[name="shipping_phone"],input[name="shipping_address_line_1"],input[name="shipping_city"],input[name="shipping_state"],input[name="shipping_postal_code"]').forEach(el => {
+                    el.required = true;
+                });
+            }
         }
         refreshActiveGstState();
     }

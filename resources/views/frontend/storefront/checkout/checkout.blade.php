@@ -31,6 +31,41 @@
         paymentConflict: @json(request()->boolean('payment_conflict')),
     };
 </script>
+<style>
+    .nb-phone-prefix-wrap {
+        display: flex;
+        align-items: stretch;
+        width: 100%;
+        border: 1.5px solid #e5e7eb;
+        border-radius: 10px;
+        overflow: hidden;
+        background: #fff;
+        transition: border-color .2s;
+    }
+    .nb-phone-prefix-wrap:focus-within {
+        border-color: var(--pu, #7C3AED);
+    }
+    .nb-phone-prefix {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        padding: 0 12px;
+        background: #f5f3ff;
+        color: #4c1d95;
+        font-weight: 800;
+        font-size: .9rem;
+        border-right: 1.5px solid #e5e7eb;
+        user-select: none;
+        flex-shrink: 0;
+    }
+    .nb-phone-prefix-wrap input {
+        border: 0 !important;
+        border-radius: 0 !important;
+        box-shadow: none !important;
+        flex: 1;
+        min-width: 0;
+    }
+</style>
 
     @if ($errors->any())
         <div class="checkout-validation-errors">
@@ -165,7 +200,13 @@
                                     <div class="form-group"><label>Last Name *</label><input type="text" id="lastName" placeholder="e.g. Sharma"></div>
                                 </div>
                                 <div class="form-grid single" style="margin-top:14px">
-                                    <div class="form-group"><label>Mobile Number *</label><input type="tel" id="addressPhone" inputmode="numeric" pattern="[0-9]{12}" maxlength="12" placeholder="91XXXXXXXXXX" autocomplete="tel"></div>
+                                    <div class="form-group">
+                                        <label>Mobile Number *</label>
+                                        <div class="nb-phone-prefix-wrap">
+                                            <span class="nb-phone-prefix">+91</span>
+                                            <input type="tel" id="addressPhone" inputmode="numeric" pattern="[0-9]{10}" maxlength="10" data-nb-digits="10" placeholder="Enter 10-digit mobile number" autocomplete="tel-national">
+                                        </div>
+                                    </div>
                                 </div>
                                 <div class="form-grid single" style="margin-top:14px">
                                     <div class="form-group"><label>Flat / House / Apartment *</label><input type="text" id="addressLine1" placeholder="e.g. 42, Sunshine Residency"></div>
@@ -192,7 +233,7 @@
                                     </div>
                                 </div>
                                 <div class="form-grid" style="margin-top:14px">
-                                    <div class="form-group"><label>Pincode *</label><input type="text" maxlength="6" placeholder="6-digit pincode" id="newPincode" oninput="autoFillCity()"></div>
+                                    <div class="form-group"><label>Pincode *</label><input type="tel" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" data-nb-digits="6" placeholder="6-digit pincode" id="newPincode" autocomplete="postal-code" oninput="autoFillCity()"></div>
                                     <div class="form-group">
                                         <label>Address Type</label>
                                         <div class="addr-type-row">
@@ -261,7 +302,13 @@
                                     <div class="form-group"><label>Recipient Last Name *</label><input type="text" id="shipLastName" placeholder="e.g. Sharma"></div>
                                 </div>
                                 <div class="form-grid single" style="margin-top:14px">
-                                    <div class="form-group"><label>Recipient Mobile Number *</label><input type="tel" id="shipAddressPhone" inputmode="numeric" pattern="[0-9]{12}" maxlength="12" placeholder="91XXXXXXXXXX" autocomplete="tel"></div>
+                                    <div class="form-group">
+                                        <label>Recipient Mobile Number *</label>
+                                        <div class="nb-phone-prefix-wrap">
+                                            <span class="nb-phone-prefix">+91</span>
+                                            <input type="tel" id="shipAddressPhone" inputmode="numeric" pattern="[0-9]{10}" maxlength="10" data-nb-digits="10" placeholder="Enter 10-digit mobile number" autocomplete="tel-national">
+                                        </div>
+                                    </div>
                                 </div>
                                 <div class="form-grid single" style="margin-top:14px">
                                     <div class="form-group"><label>Flat / House / Apartment *</label><input type="text" id="shipAddressLine1" placeholder="e.g. 42, Sunshine Residency"></div>
@@ -288,7 +335,7 @@
                                     </div>
                                 </div>
                                 <div class="form-grid" style="margin-top:14px">
-                                    <div class="form-group"><label>Pincode *</label><input type="text" maxlength="6" placeholder="6-digit pincode" id="shipNewPincode" oninput="autoFillCity('shipping')"></div>
+                                    <div class="form-group"><label>Pincode *</label><input type="tel" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" data-nb-digits="6" placeholder="6-digit pincode" id="shipNewPincode" autocomplete="postal-code" oninput="autoFillCity('shipping')"></div>
                                     <div class="form-group">
                                         <label>Address Type</label>
                                         <div class="addr-type-row">

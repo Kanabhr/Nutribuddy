@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests\Frontend;
 
+use App\Support\PhoneNumber;
 use Illuminate\Foundation\Http\FormRequest;
 
 class InitiateProductSubscriptionRequest extends FormRequest
@@ -24,7 +25,7 @@ class InitiateProductSubscriptionRequest extends FormRequest
             'billing_address_id' => ['nullable', 'integer', 'exists:customer_addresses,id'],
             'use_new_billing_address' => ['nullable', 'boolean'],
             'billing_name' => ['required_without:billing_address_id', 'nullable', 'string', 'max:120'],
-            'billing_phone' => ['required_without:billing_address_id', 'nullable', 'string', 'max:20'],
+            'billing_phone' => ['required_without:billing_address_id', 'nullable', 'string', 'regex:/^91[0-9]{10}$/'],
             'billing_address_line_1' => ['required_without:billing_address_id', 'nullable', 'string', 'max:255'],
             'billing_address_line_2' => ['nullable', 'string', 'max:255'],
             'billing_city' => ['required_without:billing_address_id', 'nullable', 'string', 'max:100'],
@@ -36,7 +37,7 @@ class InitiateProductSubscriptionRequest extends FormRequest
             'address_id' => ['nullable', 'integer', 'exists:customer_addresses,id'],
             'use_new_address' => ['nullable', 'boolean'],
             'shipping_name' => [$shippingSameAsBilling ? 'nullable' : 'required_without:address_id', 'nullable', 'string', 'max:120'],
-            'shipping_phone' => [$shippingSameAsBilling ? 'nullable' : 'required_without:address_id', 'nullable', 'string', 'max:20'],
+            'shipping_phone' => [$shippingSameAsBilling ? 'nullable' : 'required_without:address_id', 'nullable', 'string', 'regex:/^91[0-9]{10}$/'],
             'shipping_address_line_1' => [$shippingSameAsBilling ? 'nullable' : 'required_without:address_id', 'nullable', 'string', 'max:255'],
             'shipping_address_line_2' => ['nullable', 'string', 'max:255'],
             'shipping_city' => [$shippingSameAsBilling ? 'nullable' : 'required_without:address_id', 'nullable', 'string', 'max:100'],
@@ -66,7 +67,7 @@ class InitiateProductSubscriptionRequest extends FormRequest
                 'billing_address_id' => $this->input('address_id'),
                 'use_new_billing_address' => $this->boolean('use_new_address'),
                 'billing_name' => $this->input('shipping_name'),
-                'billing_phone' => $this->input('shipping_phone'),
+                'billing_phone' => PhoneNumber::with91Prefix($this->input('shipping_phone')),
                 'billing_address_line_1' => $this->input('shipping_address_line_1'),
                 'billing_address_line_2' => $this->input('shipping_address_line_2'),
                 'billing_city' => $this->input('shipping_city'),
@@ -76,5 +77,22 @@ class InitiateProductSubscriptionRequest extends FormRequest
         } elseif (! $this->has('shipping_same_as_billing')) {
             $this->merge(['shipping_same_as_billing' => true]);
         }
+
+        if ($this->filled('billing_phone')) {
+            $this->merge(['billing_phone' => PhoneNumber::with91Prefix((string) $this->input('billing_phone'))]);
+        }
+        if ($this->filled('shipping_phone')) {
+            $this->merge(['shipping_phone' => PhoneNumber::with91Prefix((string) $this->input('shipping_phone'))]);
+        }
+    }
+
+    public function messages(): array
+    {
+        return [
+            'billing_phone.regex' => 'Please enter a valid 10-digit billing mobile number (numbers only).',
+            'shipping_phone.regex' => 'Please enter a valid 10-digit shipping mobile number (numbers only).',
+            'billing_postal_code.regex' => 'Please enter a valid 6-digit billing pincode (numbers only).',
+            'shipping_postal_code.regex' => 'Please enter a valid 6-digit shipping pincode (numbers only).',
+        ];
     }
 }

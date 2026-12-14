@@ -97,7 +97,7 @@
                     </div>
                     <div class="contact-form-group">
                         <label class="contact-form-label" for="phone">Phone Number</label>
-                        <input type="tel" id="phone" name="phone" class="contact-form-control @error('phone') is-invalid @enderror" placeholder="+91 98765 43210" value="{{ old('phone') }}" autocomplete="tel" inputmode="tel" pattern="[0-9+\-\s()]{7,20}" aria-invalid="@error('phone') true @else false @enderror">
+                        <input type="tel" id="phone" name="phone" class="contact-form-control @error('phone') is-invalid @enderror" placeholder="10-digit mobile number" value="{{ old('phone') }}" autocomplete="tel-national" inputmode="numeric" pattern="[0-9]{10}" maxlength="10" data-nb-digits="10" aria-invalid="@error('phone') true @else false @enderror">
                         @error('phone')<span class="contact-field-error">{{ $message }}</span>@enderror
                     </div>
                 </div>

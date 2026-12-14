@@ -20,8 +20,14 @@ class StateCityService
             return $this->memoizedData;
         }
 
-        $this->memoizedData = Cache::rememberForever('india_states_cities_data_v2', function () {
-            $path = storage_path(self::STATE_CITY_JSON);
+        $path = storage_path(self::STATE_CITY_JSON);
+        $mtime = File::exists($path) ? (string) File::lastModified($path) : '0';
+        if (Cache::get('india_states_cities_data_v2_mtime') !== $mtime) {
+            Cache::forget('india_states_cities_data_v2');
+            Cache::forever('india_states_cities_data_v2_mtime', $mtime);
+        }
+
+        $this->memoizedData = Cache::rememberForever('india_states_cities_data_v2', function () use ($path) {
 
             if (! File::exists($path)) {
                 return [];
