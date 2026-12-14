@@ -453,6 +453,13 @@
                     </article>
                 @endforeach
             </div>
+            @if ($podcastEpisodes->count() > 1)
+            <div class="nb-library-slider-controls" data-nb-library-slider-controls>
+                <button type="button" class="nb-library-slider-btn" data-nb-library-prev aria-label="Previous podcast episode">&lsaquo;</button>
+                <span class="nb-library-slider-status" data-nb-library-status>1 / {{ min(3, $podcastEpisodes->count()) }}</span>
+                <button type="button" class="nb-library-slider-btn" data-nb-library-next aria-label="Next podcast episode">&rsaquo;</button>
+            </div>
+            @endif
             @if ($podcastEpisodes->count() > 3)
             <div class="nb-library-actions">
                 <button type="button" class="nb-library-view-all" data-nb-library-view-all aria-expanded="false">
@@ -575,6 +582,14 @@
 
             <p class="nb-shorts-empty" data-nb-shorts-empty hidden>No shorts available in this category yet.</p>
 
+            @if ($podcastShorts->count() > 1)
+            <div class="nb-shorts-slider-controls" data-nb-shorts-slider-controls>
+                <button type="button" class="nb-shorts-slider-btn" data-nb-shorts-prev aria-label="Previous short">&lsaquo;</button>
+                <span class="nb-shorts-slider-status" data-nb-shorts-status>1 / {{ min(4, $podcastShorts->count()) }}</span>
+                <button type="button" class="nb-shorts-slider-btn" data-nb-shorts-next aria-label="Next short">&rsaquo;</button>
+            </div>
+            @endif
+
             @if ($podcastShorts->count() > 4)
             <div class="nb-shorts-actions">
                 <button type="button" class="nb-shorts-view-all" data-nb-shorts-view-all aria-expanded="false">
@@ -607,9 +622,9 @@
                 </p>
             </header>
 
-            <div class="nb-experts-grid">
+            <div class="nb-experts-grid" data-nb-experts-grid>
                 @foreach ($expertThoughts as $thought)
-                    <article class="nb-expert-card">
+                    <article class="nb-expert-card" data-nb-expert-card>
                         <div class="nb-expert-avatar">
                             <img src="{{ $thought->image_url }}" alt="{{ $thought->name }}" loading="lazy">
                         </div>
@@ -669,6 +684,13 @@
                     </article>
                 @endforeach
             </div>
+            @if ($expertThoughts->count() > 1)
+            <div class="nb-experts-slider-controls" data-nb-experts-slider-controls>
+                <button type="button" class="nb-experts-slider-btn" data-nb-experts-prev aria-label="Previous expert thoughts">&lsaquo;</button>
+                <span class="nb-experts-slider-status" data-nb-experts-status>1 / {{ max(1, (int) ceil($expertThoughts->count() / 3)) }}</span>
+                <button type="button" class="nb-experts-slider-btn" data-nb-experts-next aria-label="Next expert thoughts">&rsaquo;</button>
+            </div>
+            @endif
         </div>
     </section>
     @endif

@@ -168,12 +168,22 @@ class PodcastShortTest extends TestCase
         $this->assertSame(1, preg_match_all('/class="nb-short-card"[^>]*\bhidden\b/', $fiveHtml));
         $this->assertStringContainsString('data-nb-shorts-view-all', $fiveHtml);
         $this->assertStringContainsString('View All Shorts', $fiveHtml);
+        $this->assertStringContainsString('data-nb-shorts-slider-controls', $fiveHtml);
+        $this->assertStringContainsString('data-nb-shorts-prev', $fiveHtml);
+        $this->assertStringContainsString('data-nb-shorts-next', $fiveHtml);
 
         $js = file_get_contents(public_path('assets/js/pages/broadcast.js'));
         $this->assertNotFalse($js);
         $this->assertStringContainsString('initialLimit: 4', $js);
         $this->assertStringContainsString("expandLabel: 'View All Shorts'", $js);
         $this->assertStringContainsString("collapseLabel: 'View Less'", $js);
+        $this->assertStringContainsString('data-nb-shorts-slider-controls', $js);
+
+        $css = str_replace("\r\n", "\n", (string) file_get_contents(public_path('assets/css/broadcast.css')));
+        $this->assertStringContainsString(".nb-library-slider-controls,\n.nb-shorts-slider-controls {\n    display: none;\n}", $css);
+        $this->assertMatchesRegularExpression('/\.nb-short-video-wrap iframe \{[^}]*width:\s*100% !important;[^}]*height:\s*100% !important;/s', $css);
+        $this->assertMatchesRegularExpression('/\.nb-shorts-grid \{[^}]*display:\s*flex;[^}]*scroll-snap-type:\s*x mandatory;/s', $css);
+        $this->assertMatchesRegularExpression('/@media \(max-width: 640px\).*?\.nb-shorts-actions \{[^}]*display:\s*none;/s', $css);
     }
 
     private function adminWithContentPermission(): User
