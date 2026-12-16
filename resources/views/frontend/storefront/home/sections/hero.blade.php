@@ -148,7 +148,7 @@ $isBroadcastHero = (bool) ($onlyFirstBanner ?? false);
 
                             <h1 class="htitle">Grandma Kadha <br><span class="blue">Made Delicious</span> For Kids</h1>
                             <!-- <h1 class="htitle">Unlock Your Child's<br><span class="blue">Brainpower</span><br>With Every Chew!</h1> -->
-                            <p class="slide-desc">Made with 11 Ayurvedic herbs like tulsi, mulethi, long pepper, etc. NutriBuddy Tasty
+                            <p class="slide-desc">Made with 11 Ayurvedic herbs like tulsi, mulethi, long pepper, etc. Nutri Buddy Tasty
                                 Kadha turns traditional age old granny’s kadha formula into a refreshing Ginger Lemon effervescent drink
                                 that kids actually enjoy.</p>
                             <div class="hero-btns">
@@ -255,7 +255,7 @@ $isBroadcastHero = (bool) ($onlyFirstBanner ?? false);
                         <div class="blob b2" style="background:var(--or)"></div>
                         <div class="slide-text">
                             <div class="slide-badge badge-ye">DAILY WELLNESS, </div>
-                            <h1 class="htitle">Daily Multivitamin And<br><span class="green">Immunity For
+                            <h1 class="htitle"><br><span class="green">Immunity For
                                     Stronger, </span>Healthier Kids</h1>
                             <p class="slide-desc">Packed with 12+ essential vitamins & minerals plus Turmeric, Amla and Ginger to
                                 support your child’s healthy growth and immune system.</p>

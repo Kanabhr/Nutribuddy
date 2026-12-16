@@ -18,16 +18,20 @@
         } else {
             $baseQuery->latest();
         }
-        $textReviews = (clone $baseQuery)->whereNull('video_path')->paginate(5, ['*'], 'tpage')->appends(request()->query());
+        $allTextReviews = (clone $baseQuery)->whereNull('video_path')->get();
         $videoReviews = (clone $baseQuery)->whereNotNull('video_path')->paginate(5, ['*'], 'vpage')->appends(request()->query());
         
-        $featuredReview = collect($textReviews->items())->first(function ($review) {
+        $featuredReview = $allTextReviews->first(function ($review) {
             return $review->image_path && Storage::disk('public')->exists($review->image_path);
         });
 
         if (!$featuredReview) {
-            $featuredReview = collect($textReviews->items())->first();
+            $featuredReview = $allTextReviews->first();
         }
+
+        $gridTextReviews = $allTextReviews
+            ->reject(fn($r) => $featuredReview && $r->id === $featuredReview->id)
+            ->values();
         
         $gradients = [
             'linear-gradient(160deg,#FF8FAB,#FF4D8F)',
@@ -149,9 +153,9 @@
             @endif
 
             <div class="reviews-grid" id="textReviewsGrid">
-                @foreach($textReviews->reject(fn($r) => $featuredReview && $r->id === $featuredReview->id)->values() as $index => $review)
+                @foreach($gridTextReviews as $index => $review)
                     @php $bgColor = ['#FFE8F5', '#E8F5FF', '#EDE9FE', '#FFF4D6', '#E7FFF5', '#FFEAF0'][$index % 6]; @endphp
-                    <article class="review-card">
+                    <article class="review-card"@if($index >= 3) data-testimonial-extra hidden @endif>
                         <div class="review-stars">
                             @for($i=0; $i<5; $i++) {{ $i < $review->rating ? '★' : '☆' }} @endfor
                         </div>
@@ -193,10 +197,15 @@
                 @endforeach
             </div>
 
-            @if($textReviews->hasMorePages())
-                <div class="mt-4" style="display: flex; justify-content: center; gap: 10px; margin-top: 40px;">
-                    <button class="btn load-more-btn" id="loadMoreTextBtn" data-page="2" data-url="{{ request()->url() }}" style="background: var(--dk); color: #fff; border: none; padding: 10px 24px; border-radius: 30px; font-weight: 600; cursor: pointer;">Load More Testimonials</button>
-                    <button class="btn show-less-btn" id="showLessTextBtn" style="display: none; background: #e2e8f0; color: var(--dk); border: none; padding: 10px 24px; border-radius: 30px; font-weight: 600; cursor: pointer;">Show Less</button>
+            @if($gridTextReviews->count() > 3)
+                <div class="nb-testimonials-toggle-wrap">
+                    <button
+                        type="button"
+                        class="nb-testimonials-toggle-btn"
+                        id="toggleTextReviewsBtn"
+                        aria-expanded="false"
+                        aria-controls="textReviewsGrid"
+                    >View More</button>
                 </div>
             @endif
 
@@ -235,7 +244,7 @@
 
                 @if($videoReviews->hasMorePages())
                     <div class="mt-4" style="display: flex; justify-content: center; gap: 10px; margin-top: 30px;">
-                        <button class="btn load-more-btn" id="loadMoreVideosBtn" data-page="2" data-url="{{ request()->url() }}" style="background: var(--dk); color: #fff; border: none; padding: 10px 24px; border-radius: 30px; font-weight: 600; cursor: pointer;">Load More Videos</button>
+                        <button class="btn load-more-btn" id="loadMoreVideosBtn" data-page="{{ $videoReviews->currentPage() + 1 }}" data-url="{{ request()->fullUrl() }}" style="background: var(--dk); color: #fff; border: none; padding: 10px 24px; border-radius: 30px; font-weight: 600; cursor: pointer;">Load More Videos</button>
                         <button class="btn show-less-btn" id="showLessVideosBtn" style="display: none; background: #e2e8f0; color: var(--dk); border: none; padding: 10px 24px; border-radius: 30px; font-weight: 600; cursor: pointer;">Show Less</button>
                     </div>
                 @endif
@@ -356,7 +365,29 @@
                     }
                     
                     setupLoadMore('loadMoreVideosBtn', 'showLessVideosBtn', 'videoReviewsGrid', 'vpage');
-                    setupLoadMore('loadMoreTextBtn', 'showLessTextBtn', 'textReviewsGrid', 'tpage');
+
+                    (function setupTextReviewsToggle() {
+                        const toggleBtn = document.getElementById('toggleTextReviewsBtn');
+                        const grid = document.getElementById('textReviewsGrid');
+                        if (!toggleBtn || !grid) return;
+
+                        const extraCards = Array.from(grid.querySelectorAll('[data-testimonial-extra]'));
+                        if (!extraCards.length) return;
+
+                        let expanded = false;
+                        toggleBtn.addEventListener('click', () => {
+                            expanded = !expanded;
+                            extraCards.forEach(card => {
+                                card.hidden = !expanded;
+                            });
+                            toggleBtn.setAttribute('aria-expanded', String(expanded));
+                            toggleBtn.classList.toggle('is-expanded', expanded);
+                            toggleBtn.textContent = expanded ? 'View Less' : 'View More';
+                            if (!expanded) {
+                                grid.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+                            }
+                        });
+                    })();
                 </script>
             </div>
 

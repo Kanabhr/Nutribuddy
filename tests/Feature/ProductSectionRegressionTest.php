@@ -1276,4 +1276,68 @@ class ProductSectionRegressionTest extends TestCase
         $this->assertStringContainsString('await loadCartSummary();', $allFileJs);
         $this->assertStringContainsString('window.nbSyncHeaderCartFromPage?.();', $allFileJs);
     }
+
+    public function test_checkout_coupon_locks_input_when_applied_and_exposes_remove_button(): void
+    {
+        $checkoutBlade = file_get_contents(resource_path('views/frontend/storefront/checkout/checkout.blade.php'));
+        $this->assertStringContainsString('id="couponApplyBtn"', $checkoutBlade);
+        $this->assertStringContainsString('id="couponRemoveBtn" onclick="removeCoupon()"', $checkoutBlade);
+
+        $allFileJs = file_get_contents(public_path('assets/js/pages/allfile.js'));
+        $this->assertStringContainsString('function syncCouponUiState(appliedCode = \'\')', $allFileJs);
+        $this->assertStringContainsString('couponInput.readOnly = isApplied;', $allFileJs);
+        $this->assertStringContainsString('async function removeCoupon()', $allFileJs);
+        $this->assertStringContainsString('removeCoupon,', $allFileJs);
+
+        $styleCss = file_get_contents(public_path('assets/css/frontendstyle.css'));
+        $this->assertStringContainsString('.coupon-input[readonly]', $styleCss);
+        $this->assertStringContainsString('.coupon-remove-btn', $styleCss);
+    }
+
+    public function test_testimonials_page_shows_three_reviews_initially_with_view_more_toggle(): void
+    {
+        $product = Product::factory()->create(['is_active' => true]);
+        $user = User::factory()->create(['name' => 'Parent Tester']);
+
+        foreach (range(1, 6) as $i) {
+            ProductReview::create([
+                'product_id' => $product->id,
+                'user_id' => $user->id,
+                'rating' => 5,
+                'comment' => "Great gummies review {$i}",
+                'is_active' => true,
+            ]);
+        }
+
+        $html = $this->get(route('testimonials'))
+            ->assertOk()
+            ->getContent();
+
+        $gridStart = strpos($html, 'id="textReviewsGrid"');
+        $videoStart = strpos($html, 'class="video-review-section"');
+        $this->assertNotFalse($gridStart);
+        $this->assertNotFalse($videoStart);
+
+        $sectionHtml = substr($html, $gridStart, $videoStart - $gridStart);
+        $this->assertSame(5, substr_count($sectionHtml, 'class="review-card"'));
+        $this->assertSame(2, substr_count($sectionHtml, 'data-testimonial-extra hidden'));
+        $this->assertStringContainsString('id="toggleTextReviewsBtn"', $sectionHtml);
+        $this->assertStringContainsString('>View More</button>', $sectionHtml);
+        $this->assertStringNotContainsString('Load More Testimonials', $sectionHtml);
+
+        $styleCss = file_get_contents(public_path('assets/css/frontendstyle.css'));
+        $this->assertMatchesRegularExpression('/\.review-card\[hidden\]\s*\{[^}]*display:\s*none\s*!important;/s', $styleCss);
+    }
+
+    public function test_indian_rupee_icons_replace_dollar_icons_on_checkout_and_profile(): void
+    {
+        $checkoutBlade = file_get_contents(resource_path('views/frontend/storefront/checkout/checkout.blade.php'));
+        $this->assertStringNotContainsString('M17 5H9.5', $checkoutBlade);
+        $this->assertStringNotContainsString('💵', $checkoutBlade);
+        $this->assertStringContainsString('<path d="m6 13 8.5 8"/>', $checkoutBlade);
+
+        $profileBlade = file_get_contents(resource_path('views/frontend/account/profile.blade.php'));
+        $this->assertStringNotContainsString('💸', $profileBlade);
+        $this->assertStringContainsString('<path d="m6 13 8.5 8"/>', $profileBlade);
+    }
 }

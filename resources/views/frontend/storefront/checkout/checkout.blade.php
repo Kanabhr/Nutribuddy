@@ -417,7 +417,15 @@
                                 onclick="selectPayMethod(this,'cashfree',true)">
                                 <div class="pay-head">
                                     <div class="pay-radio"></div>
-                                    <div class="pay-icon">💵</div>
+                                    <div class="pay-icon" style="color:#059669;" aria-hidden="true">
+                                        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                                            <path d="M6 3h12"/>
+                                            <path d="M6 8h12"/>
+                                            <path d="m6 13 8.5 8"/>
+                                            <path d="M6 13h3"/>
+                                            <path d="M9 13c6.667 0 6.667-10 0-10"/>
+                                        </svg>
+                                    </div>
                                     <div>
                                         <div class="pay-name">Cashfree Online Payment</div>
                                         <div class="pay-sub">Pay securely with UPI, cards, wallets or netbanking</div>
@@ -481,8 +489,9 @@
                 <div class="coupon-row" id="couponRow">
                     <div class="coupon-label">Coupon / Promo Code</div>
                     <div class="coupon-input-row">
-                        <input class="coupon-input" type="text" placeholder="Enter coupon code" id="couponInput">
-                        <button class="coupon-apply-btn" onclick="applyCoupon()">Apply</button>
+                        <input class="coupon-input" type="text" placeholder="Enter coupon code" id="couponInput" autocomplete="off">
+                        <button type="button" class="coupon-apply-btn" id="couponApplyBtn" onclick="applyCoupon()">Apply</button>
+                        <button type="button" class="coupon-remove-btn" id="couponRemoveBtn" onclick="removeCoupon()" aria-label="Remove applied coupon" title="Remove coupon" hidden>&times;</button>
                     </div>
                     <div class="coupon-applied-msg" id="couponMsg"></div>
                 </div>
@@ -523,6 +532,10 @@
                         <span class="pb-label">Product Discount</span>
                         <span class="pb-val green" id="pbProductDiscount">− ₹0</span>
                     </div>
+                       <div class="pb-row" id="couponRow2" style="display:none">
+                        <span class="pb-label">Coupon</span>
+                        <span class="pb-val green" id="couponDiscount">− ₹0</span>
+                    </div>
                     <div class="pb-row" id="pbDeliveryRow">
                         <span class="pb-label">Delivery Charges</span>
                         <span class="pb-val green" id="pbDelivery">FREE 🎉</span>
@@ -531,10 +544,7 @@
                         <span class="pb-label" id="pbGstLabel">GST (Applied on top)</span>
                         <span class="pb-val" id="pbGst">₹0</span>
                     </div>
-                    <div class="pb-row" id="couponRow2" style="display:none">
-                        <span class="pb-label">Coupon</span>
-                        <span class="pb-val green" id="couponDiscount">− ₹0</span>
-                    </div>
+                 
                     <div class="pb-row" id="coinDiscountRow" style="display:none">
                         <span class="pb-label">NB Coins Discount</span>
                         <span class="pb-val green" id="coinDiscountVal">− ₹0</span>
@@ -587,7 +597,11 @@
             <button type="button" class="cod-otp-close" onclick="closeCodSwitchModal()" aria-label="Close">&times;</button>
             <div class="cod-otp-icon" aria-hidden="true" style="background:linear-gradient(135deg,#ecfdf5 0%,#ede9fe 100%);color:#059669;border-color:#a7f3d0;">
                 <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
-                    <path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/>
+                    <path d="M6 3h12"/>
+                    <path d="M6 8h12"/>
+                    <path d="m6 13 8.5 8"/>
+                    <path d="M6 13h3"/>
+                    <path d="M9 13c6.667 0 6.667-10 0-10"/>
                 </svg>
             </div>
             <h3 class="cod-otp-title" id="codSwitchTitle">Switch to Prepaid &amp; Save!</h3>
