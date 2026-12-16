@@ -125,9 +125,12 @@ class HomeDietQuestionnaireTest extends TestCase
         $response = $this->get(route('home'));
 
         $response->assertOk()
-            ->assertSee('Show more details')
+            ->assertSee('Continue Next')
+            ->assertDontSee('Show more details')
             ->assertSee('aria-controls="homeDietFoodFrame"', false)
             ->assertSee('id="homeDietFoodFrame" hidden', false)
+            ->assertSee('id="homeDietConsentSection" hidden', false)
+            ->assertSee('id="homeDietNav" hidden', false)
             ->assertSee('Diet type');
 
         $content = $response->getContent();
@@ -136,6 +139,11 @@ class HomeDietQuestionnaireTest extends TestCase
             strpos($content, 'id="homeDietDetailsToggle"'),
             'The detail toggle appears before the collapsed Food Frame section.'
         );
+
+        $dietJs = file_get_contents(public_path('js/home-diet-questionnaire.js'));
+        $this->assertStringContainsString('function validateDietFields(fields)', $dietJs);
+        $this->assertStringContainsString('if (consentSection) consentSection.hidden = !expanded;', $dietJs);
+        $this->assertStringContainsString('if (finalNav) finalNav.hidden = !expanded;', $dietJs);
     }
 
     public function test_homepage_basic_answers_use_the_existing_assessment_submission_flow(): void

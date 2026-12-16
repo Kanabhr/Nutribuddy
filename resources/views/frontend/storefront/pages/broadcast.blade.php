@@ -48,6 +48,19 @@
                 @if ($episode->embed_url)
                     <div class="nb-episode-media">
                         <div class="nb-episode-video-wrap">
+                            @if ($episode->youtube_id)
+                                <a href="{{ $episode->youtube_url }}" target="_blank" rel="noopener noreferrer"
+                                    class="nb-episode-mobile-link"
+                                    aria-label="Watch {{ $episode->title ?: 'this podcast episode' }} on YouTube">
+                                    <img src="https://img.youtube.com/vi/{{ $episode->youtube_id }}/hqdefault.jpg"
+                                        alt="{{ $episode->title ?: 'Podcast episode' }}" loading="lazy">
+                                    <span class="nb-episode-mobile-play" aria-hidden="true">
+                                        <svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor">
+                                            <path d="M8 5.14v14l11-7-11-7z" />
+                                        </svg>
+                                    </span>
+                                </a>
+                            @endif
                             <iframe src="{{ $episode->embed_url }}" @if ($episode->title) title="{{ $episode->title }}" @endif
                                 loading="lazy" referrerpolicy="strict-origin-when-cross-origin"
                                 allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
@@ -397,6 +410,19 @@
                         data-nb-episode-categories="all @foreach ($episode->tag_list as $tag) {{ \Illuminate\Support\Str::slug($tag) }} @endforeach">
                         @if ($episode->embed_url)
                             <div class="nb-library-video-wrap">
+                                @if ($episode->youtube_id)
+                                    <a href="{{ $episode->youtube_url }}" target="_blank" rel="noopener noreferrer"
+                                        class="nb-library-mobile-link"
+                                        aria-label="Watch {{ $episode->title ?: 'this podcast episode' }} on YouTube">
+                                        <img src="https://img.youtube.com/vi/{{ $episode->youtube_id }}/hqdefault.jpg"
+                                            alt="{{ $episode->title ?: 'Podcast episode' }}" loading="lazy">
+                                        <span class="nb-library-mobile-play" aria-hidden="true">
+                                            <svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor">
+                                                <path d="M8 5.14v14l11-7-11-7z" />
+                                            </svg>
+                                        </span>
+                                    </a>
+                                @endif
                                 <iframe src="{{ $episode->embed_url }}" @if ($episode->title) title="{{ $episode->title }}" @endif
                                     loading="lazy" referrerpolicy="strict-origin-when-cross-origin"
                                     allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
@@ -567,6 +593,19 @@
                         data-nb-short-categories="all @foreach ($short->categories as $category) {{ $category->slug }} @endforeach">
                         @if ($short->embed_url)
                             <div class="nb-short-video-wrap">
+                                @if ($short->youtube_id)
+                                    <a href="{{ $short->youtube_url }}" target="_blank" rel="noopener noreferrer"
+                                        class="nb-short-mobile-link"
+                                        aria-label="Watch {{ $short->title ?: 'this podcast short' }} on YouTube">
+                                        <img src="https://img.youtube.com/vi/{{ $short->youtube_id }}/hqdefault.jpg"
+                                            alt="{{ $short->title ?: 'Podcast short' }}" loading="lazy">
+                                        <span class="nb-short-mobile-play" aria-hidden="true">
+                                            <svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor">
+                                                <path d="M8 5.14v14l11-7-11-7z" />
+                                            </svg>
+                                        </span>
+                                    </a>
+                                @endif
                                 <iframe
                                     src="{{ $short->embed_url }}?rel=0"
                                     @if ($short->title) title="{{ $short->title }}" @endif

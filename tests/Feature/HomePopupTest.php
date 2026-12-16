@@ -16,6 +16,16 @@ class HomePopupTest extends TestCase
 {
     use RefreshDatabase;
 
+    public function test_brain_gummies_hero_cta_links_to_the_product_detail_page(): void
+    {
+        $this->get(route('home'))
+            ->assertOk()
+            ->assertSee(
+                '<a href="'.route('product.show', 'dha-brahmi-brain-gummies').'" class="hbtn hbtn-main">Shop Brain Gummies',
+                false
+            );
+    }
+
     public function test_home_page_hides_popup_by_default_and_shows_dynamic_image_when_enabled(): void
     {
         Storage::fake('public');

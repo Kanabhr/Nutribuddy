@@ -49,6 +49,9 @@ class PodcastEpisodeTest extends TestCase
         $response = $this->get(route('broadcast'));
         $response->assertSee('nb-episode-section', false);
         $response->assertSee('https://www.youtube-nocookie.com/embed/abc12345678', false);
+        $response->assertSee('nb-episode-mobile-link', false);
+        $response->assertSee('nb-library-mobile-link', false);
+        $response->assertSee('https://img.youtube.com/vi/abc12345678/hqdefault.jpg', false);
         $response->assertDontSee('nb-episode-title', false);
         $response->assertDontSee('nb-episode-avatar', false);
         $response->assertDontSee('nb-episode-host-icon', false);
@@ -163,6 +166,8 @@ class PodcastEpisodeTest extends TestCase
         $this->assertStringContainsString('scroll-snap-type: x mandatory;', $css);
         $this->assertStringContainsString('width: 100% !important;', $css);
         $this->assertMatchesRegularExpression('/@media \(max-width: 640px\).*?\.nb-library-actions \{[^}]*display:\s*none;/s', $css);
+        $this->assertMatchesRegularExpression('/@media \(max-width: 640px\).*?\.nb-episode-mobile-link \{[^}]*display:\s*block;/s', $css);
+        $this->assertMatchesRegularExpression('/@media \(max-width: 640px\).*?\.nb-library-mobile-link \{[^}]*display:\s*block;/s', $css);
     }
 
     private function adminWithContentPermission(): User
