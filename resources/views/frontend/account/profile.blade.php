@@ -213,7 +213,15 @@
       <div class="info-section full fade-in d4" id="refundPayoutSection">
         <div class="section-head">
           <div class="section-title">
-            <div class="section-icon" style="background:#ecfdf5;">💸</div>
+            <div class="section-icon" style="background:#ecfdf5;color:#059669;" aria-hidden="true">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M6 3h12"/>
+                <path d="M6 8h12"/>
+                <path d="m6 13 8.5 8"/>
+                <path d="M6 13h3"/>
+                <path d="M9 13c6.667 0 6.667-10 0-10"/>
+              </svg>
+            </div>
             COD Refund &amp; Payout Details
           </div>
           <button type="button" class="s-edit" onclick="openRefundPayoutModal()">
@@ -353,7 +361,7 @@
 <div class="modal-backdrop" id="refundPayoutModal" style="display:none;align-items:center;justify-content:center;">
   <div class="modal" style="max-width:480px;">
     <div class="modal-header">
-      <h3>COD Refund Payout Details 💸</h3>
+      <h3>COD Refund Payout Details (&#8377;)</h3>
       <div class="modal-close" onclick="closeRefundPayoutModal()">
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
       </div>

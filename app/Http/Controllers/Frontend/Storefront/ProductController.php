@@ -23,7 +23,7 @@ class ProductController extends Controller
                 ->with([
                     'category:id,name,slug,deleted_at',
                     'taxRate:id,rate,show_in_checkout',
-                    'variants' => fn ($query) => $query
+                    'variants' => fn($query) => $query
                         ->select(['id', 'product_id', 'price', 'compare_at_price', 'is_default', 'is_active', 'position'])
                         ->where('is_active', true)
                         ->orderBy('position')
@@ -33,8 +33,8 @@ class ProductController extends Controller
                 ->get();
 
             $categoryCounts = $products
-                ->groupBy(fn ($item) => $item->category->slug ?? 'uncategorized')
-                ->map(fn ($items, $slug) => [
+                ->groupBy(fn($item) => $item->category->slug ?? 'uncategorized')
+                ->map(fn($items, $slug) => [
                     'slug' => $slug,
                     'name' => $items->first()->category->name ?? 'Uncategorized',
                     'count' => $items->count(),
@@ -106,19 +106,19 @@ class ProductController extends Controller
                 'images:id,product_id,image_path,is_primary,sort_order',
                 'taxRate:id,rate,show_in_checkout',
                 'inventory',
-                'variants' => fn ($query) => $query
+                'variants' => fn($query) => $query
                     ->select(['id', 'product_id', 'name', 'sku', 'attributes', 'price', 'compare_at_price', 'is_default', 'is_active', 'position', 'image_path'])
                     ->where('is_active', true)
                     ->withLiveStock()
                     ->orderBy('position')
                     ->orderBy('id'),
-                'comboItems.childVariant' => fn ($query) => $query->withLiveStock(),
+                'comboItems.childVariant' => fn($query) => $query->withLiveStock(),
                 'comboItems.childVariant.product',
-                'subscriptionPlans' => fn ($query) => $query->where('is_active', true)->orderBy('sort_order'),
+                'subscriptionPlans' => fn($query) => $query->where('is_active', true)->orderBy('sort_order'),
             ])
-            ->withCount(['reviews' => fn ($query) => $query->where('is_active', true)])
-            ->withAvg(['reviews' => fn ($query) => $query->where('is_active', true)], 'rating')
-            ->orderByDesc('is_featured')
+            ->withCount(['reviews' => fn($query) => $query->where('is_active', true)])
+            ->withAvg(['reviews' => fn($query) => $query->where('is_active', true)], 'rating')
+            ->orderBy('id')
             ->latest('id')
             ->paginate($perPage)
             ->withQueryString();
@@ -146,7 +146,7 @@ class ProductController extends Controller
         $pincode = trim((string) $request->query('pincode', ''));
         $pattern = (string) config('storefront.pincode.pattern', '/^\d{6}$/');
 
-        if (! preg_match($pattern, $pincode)) {
+        if (!preg_match($pattern, $pincode)) {
             return response()->json([
                 'valid' => false,
                 'message' => __('product.offers.pincode_invalid'),

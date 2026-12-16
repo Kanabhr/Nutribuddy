@@ -155,7 +155,7 @@
 
     <div class="footer-bottom-bar">
         <div class="copyright">
-            © 2026 <a href="{{ route('home') }}">NutriBuddy Kids</a>. All rights reserved.<br>
+            © 2026 <a href="{{ route('home') }}">Nutri Buddy Kids</a>. All rights reserved.<br>
             Created by <a href="https://crescitasoftware.com/" target="_blank" rel="noopener noreferrer">Crescita
                 Software</a>.
         </div>

@@ -3496,10 +3496,31 @@ window.addEventListener("DOMContentLoaded", () => {
         };
     }
 
-    /* ══ REFRESH SUMMARY ══ */
-    async function refreshCheckoutSummary() {
+    function syncCouponUiState(appliedCode = '') {
+        const cleanCode = String(appliedCode || '').trim().toUpperCase();
+        const isApplied = cleanCode !== '';
+        const couponRowEl = document.getElementById('couponRow');
         const couponInput = document.getElementById('couponInput');
-        const code = couponInput ? couponInput.value.trim().toUpperCase() : (window.__couponCode || '');
+        const applyBtn = document.getElementById('couponApplyBtn');
+        const removeBtn = document.getElementById('couponRemoveBtn');
+
+        couponRowEl?.classList.toggle('applied', isApplied);
+        if (couponInput) {
+            couponInput.readOnly = isApplied;
+            couponInput.setAttribute('aria-readonly', String(isApplied));
+            if (isApplied) {
+                couponInput.value = cleanCode;
+            }
+        }
+        if (applyBtn) applyBtn.hidden = isApplied;
+        if (removeBtn) removeBtn.hidden = !isApplied;
+    }
+
+    /* ══ REFRESH SUMMARY ══ */
+    async function refreshCheckoutSummary(options = {}) {
+        const couponInput = document.getElementById('couponInput');
+        const hasOverride = Object.prototype.hasOwnProperty.call(options, 'couponCode');
+        const code = String(hasOverride ? (options.couponCode || '') : (window.__couponCode || '')).trim().toUpperCase();
         const msg = document.getElementById('couponMsg');
 
         if (msg) {
@@ -3522,6 +3543,10 @@ window.addEventListener("DOMContentLoaded", () => {
         }
 
         if (!tokenState.success) {
+            if (hasOverride) {
+                window.__couponCode = '';
+                syncCouponUiState('');
+            }
             if (msg) {
                 msg.style.color = 'var(--or)';
                 msg.textContent = tokenState.message || 'Error updating totals.';
@@ -3532,18 +3557,21 @@ window.addEventListener("DOMContentLoaded", () => {
         const payload = tokenState.payload || {};
         const pricing = payload.pricing || {};
         window.__latestCheckoutPricing = pricing;
-        window.__couponCode = code;
         window.__checkoutToken = payload.checkout_token;
+
+        const appliedDiscount = Number(pricing.display_coupon_discount || 0);
+        const appliedCode = (code && appliedDiscount > 0) ? code : '';
+        window.__couponCode = appliedCode;
+        syncCouponUiState(appliedCode);
 
         // Update UI
         const totalQuantity = (payload.cart?.items || []).reduce((sum, it) => sum + Number(it.quantity || 0), 0);
         updatePriceUI(pricing, totalQuantity);
 
         if (msg) {
-            if (code && pricing.display_coupon_discount > 0) {
+            if (appliedCode) {
                 msg.style.color = '#00a870';
-                msg.textContent = `✅ Coupon "${code}" applied!`;
-                document.getElementById('couponRow')?.classList.add('applied');
+                msg.textContent = `✅ Coupon "${appliedCode}" applied!`;
             } else if (code) {
                 msg.style.color = 'var(--or)';
                 msg.textContent = 'Coupon code not applicable.';
@@ -3564,13 +3592,44 @@ window.addEventListener("DOMContentLoaded", () => {
 
     /* ══ COUPON ══ */
     async function applyCoupon() {
-        await refreshCheckoutSummary();
+        const couponInput = document.getElementById('couponInput');
+        const msg = document.getElementById('couponMsg');
+        if (window.__couponCode) {
+            syncCouponUiState(window.__couponCode);
+            return;
+        }
+        const enteredCode = couponInput ? couponInput.value.trim().toUpperCase() : '';
+        if (!enteredCode) {
+            syncCouponUiState('');
+            if (msg) {
+                msg.classList.add('show');
+                msg.style.color = 'var(--or)';
+                msg.textContent = 'Please enter a coupon code.';
+            }
+            couponInput?.focus();
+            return;
+        }
+        if (couponInput) couponInput.value = enteredCode;
+        await refreshCheckoutSummary({ couponCode: enteredCode });
     }
 
+    async function removeCoupon() {
+        const couponInput = document.getElementById('couponInput');
+        window.__couponCode = '';
+        window.__checkoutToken = '';
+        if (couponInput) couponInput.value = '';
+        syncCouponUiState('');
+        await refreshCheckoutSummary({ couponCode: '' });
+        couponInput?.focus();
+    }
 
-
-    document.getElementById('couponInput').addEventListener('keydown', e => {
-        if (e.key === 'Enter') applyCoupon();
+    document.getElementById('couponInput')?.addEventListener('keydown', e => {
+        if (e.key === 'Enter') {
+            e.preventDefault();
+            if (!window.__couponCode) {
+                applyCoupon();
+            }
+        }
     });
 
     /* ════════════════════════════════════════
@@ -4329,6 +4388,7 @@ window.addEventListener("DOMContentLoaded", () => {
         autoFillCity,
         selectPayMethod,
         applyCoupon,
+        removeCoupon,
         openOtpModal,
         placeOrder,
         closeCodOtpModal,

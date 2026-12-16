@@ -18107,7 +18107,7 @@ textarea.contact-form-control {
     color: #777;
     font-size: 1rem;
     line-height: 1.75;
-    margin-bottom: 24px;
+    margin-bottom: 12px;
 }
 
 .featured-author {
@@ -18157,6 +18157,46 @@ textarea.contact-form-control {
     min-height: 100%;
     padding: 24px;
     transition: transform .25s ease, box-shadow .25s ease, border-color .25s ease;
+}
+
+.review-card[hidden] {
+    display: none !important;
+}
+
+.nb-testimonials-toggle-wrap {
+    display: flex;
+    justify-content: center;
+    margin-top: 34px;
+}
+
+.nb-testimonials-toggle-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 44px;
+    padding: 11px 28px;
+    border: 0;
+    border-radius: 999px;
+    background: var(--dk);
+    color: #ffffff;
+    font-family: 'Nunito', sans-serif;
+    font-size: .94rem;
+    font-weight: 800;
+    cursor: pointer;
+    box-shadow: 0 10px 24px rgba(13, 0, 32, .14);
+    transition: transform .18s ease, background .18s ease, box-shadow .18s ease;
+}
+
+.nb-testimonials-toggle-btn:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 14px 28px rgba(13, 0, 32, .2);
+}
+
+.nb-testimonials-toggle-btn.is-expanded {
+    background: #ffffff;
+    color: var(--dk);
+    border: 1.5px solid #e2d5ea;
+    box-shadow: 0 8px 20px rgba(13, 0, 32, .07);
 }
 
 .review-card:hover {
@@ -18870,6 +18910,10 @@ textarea.contact-form-control {
 .pay-icon {
     font-size: 1.5rem;
     width: 38px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
     text-align: center
 }
 
@@ -19322,6 +19366,7 @@ textarea.contact-form-control {
 
 .coupon-input {
     flex: 1;
+    min-width: 0;
     border: 2px solid var(--border);
     border-radius: 10px;
     padding: 10px 12px;
@@ -19334,6 +19379,15 @@ textarea.contact-form-control {
 
 .coupon-input:focus {
     border-color: var(--pk)
+}
+
+.coupon-input[readonly] {
+    background: #f0fdf7;
+    border-color: #86efac;
+    color: #065f46;
+    font-weight: 700;
+    letter-spacing: .04em;
+    cursor: not-allowed;
 }
 
 .coupon-apply-btn {
@@ -19352,6 +19406,36 @@ textarea.contact-form-control {
 
 .coupon-apply-btn:hover {
     transform: scale(1.04)
+}
+
+.coupon-apply-btn[hidden],
+.coupon-remove-btn[hidden] {
+    display: none !important;
+}
+
+.coupon-remove-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 44px;
+    padding: 0 12px;
+    border: 1.5px solid #fecdd3;
+    border-radius: 10px;
+    background: #fff1f2;
+    color: #be123c;
+    font-family: 'Nunito', sans-serif;
+    font-size: 1.25rem;
+    font-weight: 900;
+    line-height: 1;
+    cursor: pointer;
+    flex-shrink: 0;
+    transition: background .18s ease, border-color .18s ease, transform .18s ease;
+}
+
+.coupon-remove-btn:hover {
+    background: #ffe4e6;
+    border-color: #fda4af;
+    transform: scale(1.04);
 }
 
 .coupon-applied-msg {

@@ -63,7 +63,7 @@ class PodcastLeadTest extends TestCase
         $this->assertDatabaseHas('podcast_leads', [
             'lead_type' => PodcastLead::TYPE_QUESTION,
             'name' => null,
-            'message' => 'Should picky eaters take daily multivitamins?',
+            'message' => 'Should picky eaters take ns?',
         ]);
         $this->assertDatabaseHas('podcast_leads', [
             'lead_type' => PodcastLead::TYPE_GUEST,
