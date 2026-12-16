@@ -432,6 +432,12 @@ Route::middleware(['auth:admin', 'permission:manage administration,admin'])
     ->name('admin.system.')
     ->group(function () {
         Route::get('notification-templates', [NotificationTemplateController::class, 'index'])->name('notification-templates.index');
+        Route::put('notification-templates/smtp-settings', [NotificationTemplateController::class, 'updateSmtpSettings'])->name('notification-templates.smtp.update');
+        Route::put('notification-templates/whatsapp-settings', [NotificationTemplateController::class, 'updateWhatsappSettings'])->name('notification-templates.whatsapp.update');
         Route::put('notification-templates/aisensy-campaigns', [NotificationTemplateController::class, 'updateCampaigns'])->name('notification-templates.campaigns.update');
+        Route::put('notification-templates/lifecycle-whatsapp/{campaign}', [NotificationTemplateController::class, 'updateLifecycleCampaign'])->name('notification-templates.lifecycle.update');
+        Route::post('notification-templates/test-email', [NotificationTemplateController::class, 'sendTestEmail'])->name('notification-templates.test-email');
+        Route::post('notification-templates/test-whatsapp', [NotificationTemplateController::class, 'sendTestWhatsapp'])->name('notification-templates.test-whatsapp');
+        Route::get('notification-templates/preview-mail/{key}', [NotificationTemplateController::class, 'previewSystemMail'])->name('notification-templates.preview-mail');
         Route::put('notification-templates/{template}', [NotificationTemplateController::class, 'update'])->name('notification-templates.update');
     });

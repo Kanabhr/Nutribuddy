@@ -7,6 +7,7 @@ use App\Models\Product;
 use App\Models\ProductCashfreeSubscriptionPlan;
 use App\Models\ProductSubscriptionPlan;
 use App\Models\Subscription;
+use App\Models\SubscriptionPlan;
 use Illuminate\Http\Client\PendingRequest;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
@@ -69,6 +70,24 @@ class CashfreeSubscriptionService
     }
 
     /**
+     * Checks whether a remote Cashfree PG Plan still matches expected recurring amount, cap, and cycles.
+     * Cashfree plans are immutable once created, so any drift requires registering a new versioned plan_id.
+     */
+    public function gatewayPlanMatchesPayload(array $cfPlan, array $expectedPayload): bool
+    {
+        $remoteRecurring = round((float) ($cfPlan['plan_recurring_amount'] ?? -1), 2);
+        $expectedRecurring = round((float) ($expectedPayload['plan_recurring_amount'] ?? 0), 2);
+        $remoteMax = round((float) ($cfPlan['plan_max_amount'] ?? -1), 2);
+        $expectedMax = round((float) ($expectedPayload['plan_max_amount'] ?? 0), 2);
+        $remoteCycles = (int) ($cfPlan['plan_max_cycles'] ?? -1);
+        $expectedCycles = (int) ($expectedPayload['plan_max_cycles'] ?? 0);
+
+        return abs($remoteRecurring - $expectedRecurring) < 0.01
+            && abs($remoteMax - $expectedMax) < 0.01
+            && ($expectedCycles <= 0 || $remoteCycles <= 0 || $remoteCycles === $expectedCycles);
+    }
+
+    /**
      * Ensures a plan exists on Cashfree (fetch first or create), handling race conflicts idempotently.
      */
     public function ensurePlan(array $planPayload): array
@@ -79,18 +98,32 @@ class CashfreeSubscriptionService
         }
 
         try {
-            return $this->getPlan($planId, logError: false);
+            $existing = $this->getPlan($planId, logError: false);
         } catch (\Throwable) {
-            try {
-                return $this->createPlan($planPayload);
-            } catch (\Throwable $createException) {
-                // Retry GET once in case concurrent save registered the same plan_id first.
-                try {
-                    return $this->getPlan($planId, logError: false);
-                } catch (\Throwable) {
-                    throw $createException;
-                }
+            $existing = null;
+        }
+
+        if (is_array($existing)) {
+            if ($this->gatewayPlanMatchesPayload($existing, $planPayload)) {
+                return $existing;
             }
+
+            throw new RuntimeException("Existing Cashfree plan [{$planId}] pricing differs from payload.");
+        }
+
+        try {
+            return $this->createPlan($planPayload);
+        } catch (\Throwable $createException) {
+            // Retry GET once in case concurrent save registered the matching plan_id first.
+            try {
+                $existing = $this->getPlan($planId, logError: false);
+                if ($this->gatewayPlanMatchesPayload($existing, $planPayload)) {
+                    return $existing;
+                }
+            } catch (\Throwable) {
+            }
+
+            throw $createException;
         }
     }
 
@@ -99,7 +132,7 @@ class CashfreeSubscriptionService
      *
      * @return array{synced: int, failed: int, errors: array<int, string>}
      */
-    public function syncAllPlansForProduct(Product $product): array
+    public function syncAllPlansForProduct(Product $product, bool $verifyExisting = false): array
     {
         $synced = 0;
         $failed = 0;
@@ -110,13 +143,13 @@ class CashfreeSubscriptionService
 
         if ($customPlans->isNotEmpty()) {
             foreach ($customPlans as $plan) {
-                if (! empty($plan->cashfree_plan_id) && $plan->cashfree_plan_synced_at !== null) {
+                if (! $verifyExisting && ! empty($plan->cashfree_plan_id) && $plan->cashfree_plan_synced_at !== null) {
                     $synced++;
 
                     continue;
                 }
 
-                $updated = $this->syncProductPlan($plan, $product);
+                $updated = $this->syncProductPlan($plan, $product, $verifyExisting);
                 if ($updated->cashfree_plan_synced_at) {
                     $synced++;
                 } else {
@@ -137,7 +170,7 @@ class CashfreeSubscriptionService
             ->get();
 
         foreach ($defaultPlans as $defaultPlan) {
-            $mapping = $this->syncDefaultPlanForProduct($defaultPlan, $product);
+            $mapping = $this->syncDefaultPlanForProduct($defaultPlan, $product, false, $verifyExisting);
             if ($mapping->cashfree_plan_synced_at) {
                 $synced++;
             } else {
@@ -164,9 +197,12 @@ class CashfreeSubscriptionService
             'plan_id' => $defaultPlan->id,
         ]);
 
-        $version = max(1, (int) ($mapping->exists ? $mapping->cashfree_plan_version : ($defaultPlan->cashfree_plan_version ?: 1)));
-        if ($mapping->exists && $bumpVersion) {
-            $version++;
+        $previousVersion = (int) ($mapping->exists ? $mapping->cashfree_plan_version : 0);
+        $version = max(1, $previousVersion, (int) ($defaultPlan->cashfree_plan_version ?: 1));
+        if ($mapping->exists && ($bumpVersion || $version > $previousVersion)) {
+            if ($bumpVersion) {
+                $version++;
+            }
             $mapping->cashfree_plan_synced_at = null;
         }
 
@@ -178,9 +214,9 @@ class CashfreeSubscriptionService
     }
 
     /**
-     * Pre-registers a product-scoped ProductSubscriptionPlan on Cashfree and stores its cashfree_plan_id.
+     * Pre-registers (or bumps version if Cashfree has drifted pricing) a product-scoped ProductSubscriptionPlan.
      */
-    public function syncProductPlan(ProductSubscriptionPlan $plan, ?Product $product = null): ProductSubscriptionPlan
+    public function syncProductPlan(ProductSubscriptionPlan $plan, ?Product $product = null, bool $forceVerify = false): ProductSubscriptionPlan
     {
         $product = $product ?: $plan->product()->with('taxRate')->first();
         if (! $product) {
@@ -188,20 +224,43 @@ class CashfreeSubscriptionService
         }
 
         if ($plan->product_id === null) {
-            $this->syncDefaultPlanForProduct($plan, $product);
+            $this->syncDefaultPlanForProduct($plan, $product, false, $forceVerify);
 
             return $plan;
         }
 
         $product->loadMissing('taxRate');
-        $planId = $plan->cashfree_plan_id ?: $plan->expectedCashfreePlanId($product);
+        $version = max(1, (int) ($plan->cashfree_plan_version ?: 1));
+        $planId = $plan->cashfree_plan_id ?: $plan->expectedCashfreePlanId($product, $version);
 
         if ($plan->cashfree_plan_id !== $planId) {
             $plan->forceFill(['cashfree_plan_id' => $planId])->save();
         }
 
-        if ($this->registerPlanOnGateway($plan, $product, $planId)) {
-            $plan->forceFill(['cashfree_plan_synced_at' => now()])->save();
+        for ($attempt = 0; $attempt < 5; $attempt++) {
+            $payload = $plan->buildCashfreePlanPayload($product, null, $planId);
+            if ($this->registerPlanOnGateway($plan, $product, $planId, $payload)) {
+                $plan->forceFill([
+                    'cashfree_plan_version' => $version,
+                    'cashfree_plan_id' => $planId,
+                    'cashfree_plan_synced_at' => now(),
+                ])->save();
+
+                return $plan->refresh();
+            }
+
+            if ($this->lastPlanSyncError && str_contains($this->lastPlanSyncError, 'pricing differs')) {
+                $version++;
+                $planId = $plan->expectedCashfreePlanId($product, $version);
+                $plan->forceFill([
+                    'cashfree_plan_version' => $version,
+                    'cashfree_plan_id' => $planId,
+                    'cashfree_plan_synced_at' => null,
+                ])->save();
+                continue;
+            }
+
+            break;
         }
 
         return $plan->refresh();
@@ -213,7 +272,8 @@ class CashfreeSubscriptionService
     public function syncDefaultPlanForProduct(
         ProductSubscriptionPlan $defaultPlan,
         Product $product,
-        bool $bumpVersion = false
+        bool $bumpVersion = false,
+        bool $forceVerify = false
     ): ProductCashfreeSubscriptionPlan {
         $product->loadMissing('taxRate');
 
@@ -222,9 +282,12 @@ class CashfreeSubscriptionService
             'plan_id' => $defaultPlan->id,
         ]);
 
-        $version = max(1, (int) ($mapping->exists ? $mapping->cashfree_plan_version : ($defaultPlan->cashfree_plan_version ?: 1)));
-        if ($mapping->exists && $bumpVersion) {
-            $version++;
+        $previousVersion = (int) ($mapping->exists ? $mapping->cashfree_plan_version : 0);
+        $version = max(1, $previousVersion, (int) ($defaultPlan->cashfree_plan_version ?: 1));
+        if ($mapping->exists && ($bumpVersion || $version > $previousVersion)) {
+            if ($bumpVersion) {
+                $version++;
+            }
             $mapping->cashfree_plan_synced_at = null;
         }
 
@@ -233,8 +296,31 @@ class CashfreeSubscriptionService
         $mapping->cashfree_plan_id = $planId;
         $mapping->save();
 
-        if (! $mapping->cashfree_plan_synced_at && $this->registerPlanOnGateway($defaultPlan, $product, $planId)) {
-            $mapping->forceFill(['cashfree_plan_synced_at' => now()])->save();
+        if (! $mapping->cashfree_plan_synced_at || $forceVerify) {
+            for ($attempt = 0; $attempt < 5; $attempt++) {
+                $payload = $defaultPlan->buildCashfreePlanPayload($product, null, $planId);
+                if ($this->registerPlanOnGateway($defaultPlan, $product, $planId, $payload)) {
+                    $mapping->forceFill([
+                        'cashfree_plan_version' => $version,
+                        'cashfree_plan_id' => $planId,
+                        'cashfree_plan_synced_at' => now(),
+                    ])->save();
+                    break;
+                }
+
+                if ($this->lastPlanSyncError && str_contains($this->lastPlanSyncError, 'pricing differs')) {
+                    $version++;
+                    $planId = $defaultPlan->expectedCashfreePlanId($product, $version);
+                    $mapping->forceFill([
+                        'cashfree_plan_version' => $version,
+                        'cashfree_plan_id' => $planId,
+                        'cashfree_plan_synced_at' => null,
+                    ])->save();
+                    continue;
+                }
+
+                break;
+            }
         }
 
         return $mapping->refresh();
@@ -242,8 +328,10 @@ class CashfreeSubscriptionService
 
     /**
      * Registers or verifies a subscription plan payload on Cashfree when credentials are configured.
+     *
+     * @param  ?array<string, mixed>  $payloadOverride
      */
-    private function registerPlanOnGateway(ProductSubscriptionPlan $plan, Product $product, string $planId): bool
+    private function registerPlanOnGateway(ProductSubscriptionPlan $plan, Product $product, string $planId, ?array $payloadOverride = null): bool
     {
         $this->lastPlanSyncError = null;
 
@@ -256,7 +344,7 @@ class CashfreeSubscriptionService
         }
 
         try {
-            $this->ensurePlan($plan->buildCashfreePlanPayload($product, null, $planId));
+            $this->ensurePlan($payloadOverride ?: $plan->buildCashfreePlanPayload($product, null, $planId));
 
             return true;
         } catch (\Throwable $e) {
@@ -269,6 +357,81 @@ class CashfreeSubscriptionService
             ]);
 
             return false;
+        }
+    }
+
+    /**
+     * Builds deterministic price-safe Cashfree plan ID for a Diet SubscriptionPlan cycle.
+     */
+    public function dietCashfreePlanId(SubscriptionPlan $plan, string $cycle, float $price): string
+    {
+        $formatted = rtrim(rtrim(number_format(round($price, 2), 2, '.', ''), '0'), '.');
+        $priceSlug = str_replace('.', '_', $formatted);
+
+        return strtolower("{$plan->slug}_{$cycle}_{$priceSlug}");
+    }
+
+    /**
+     * Ensures the priced Cashfree plan for a Diet SubscriptionPlan cycle exists on Cashfree.
+     */
+    public function ensureDietCyclePlan(SubscriptionPlan $plan, string $cycle, float $price): string
+    {
+        $cashfreePlanId = $this->dietCashfreePlanId($plan, $cycle, $price);
+        if (! $this->hasCredentials() || config('services.cashfree.env') === 'testing') {
+            return $cashfreePlanId;
+        }
+
+        $intervalType = $cycle === 'annually' ? 'YEAR' : 'MONTH';
+        $intervals = $cycle === 'quarterly' ? 3 : 1;
+        $maxCycles = match ($cycle) {
+            'annually' => 10,
+            'quarterly' => 20,
+            default => 60,
+        };
+        $planName = ucwords(str_replace('_', ' ', $plan->slug.' '.$cycle.' '.$price));
+
+        $payload = [
+            'plan_id' => $cashfreePlanId,
+            'plan_name' => mb_substr($planName, 0, 40),
+            'plan_type' => 'PERIODIC',
+            'plan_currency' => 'INR',
+            'plan_recurring_amount' => round($price, 2),
+            'plan_max_amount' => round($price, 2),
+            'plan_max_cycles' => $maxCycles,
+            'plan_intervals' => $intervals,
+            'plan_interval_type' => $intervalType,
+            'plan_note' => "NutriBuddy {$planName}",
+        ];
+
+        $this->ensurePlan($payload);
+
+        return $cashfreePlanId;
+    }
+
+    /**
+     * Pre-syncs active cycle prices of a Diet SubscriptionPlan to Cashfree after admin updates.
+     */
+    public function syncDietPlanCycles(SubscriptionPlan $plan): void
+    {
+        if (! $this->hasCredentials() || config('services.cashfree.env') === 'testing' || $plan->slug === 'basic') {
+            return;
+        }
+
+        foreach (['monthly' => 'monthly_price', 'quarterly' => 'quarterly_price', 'annually' => 'annual_price'] as $cycle => $column) {
+            $price = (float) ($plan->{$column} ?? 0);
+            if ($price <= 0) {
+                continue;
+            }
+            try {
+                $this->ensureDietCyclePlan($plan, $cycle, $price);
+            } catch (\Throwable $e) {
+                Log::warning('Diet plan Cashfree sync deferred on admin update.', [
+                    'diet_plan_id' => $plan->id,
+                    'cycle' => $cycle,
+                    'price' => $price,
+                    'message' => $e->getMessage(),
+                ]);
+            }
         }
     }
 

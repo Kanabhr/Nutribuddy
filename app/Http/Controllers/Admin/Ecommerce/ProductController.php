@@ -185,7 +185,7 @@ class ProductController extends Controller
 
     public function syncSubscriptionPlans(Product $product, CashfreeSubscriptionService $cashfree): RedirectResponse
     {
-        $summary = $cashfree->syncAllPlansForProduct($product);
+        $summary = $cashfree->syncAllPlansForProduct($product, true);
 
         if ($summary['failed'] > 0) {
             $reason = ! empty($summary['errors']) ? implode(' | ', array_unique($summary['errors'])) : 'Check Cashfree credentials and logs.';

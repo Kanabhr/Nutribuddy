@@ -10,8 +10,10 @@ use App\Models\ProductSubscriptionPlan;
 use App\Models\Setting;
 use App\Services\Loyalty\CoinRewardCalculator;
 use App\Support\HtmlSanitizer;
+use App\Support\StorefrontCache;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
@@ -43,41 +45,92 @@ class ProductDetailViewService
      */
     public function build(Product $product, ?int $authUserId = null): array
     {
+        $pdpVersion = StorefrontCache::pdpVersion();
         $relatedLimit = max(1, (int) config('storefront.related_products_limit', 8));
-        $relatedProducts = $this->relatedProductsQuery($product->id)
-            ->where('category_id', $product->category_id)
-            ->limit($relatedLimit)
-            ->get();
 
-        if ($relatedProducts->count() < $relatedLimit) {
-            $fallbackProducts = $this->relatedProductsQuery($product->id)
-                ->whereNotIn('id', $relatedProducts->pluck('id'))
-                ->limit($relatedLimit - $relatedProducts->count())
-                ->get();
+        $relatedProducts = Cache::remember(
+            "storefront.pdp.related.{$pdpVersion}.{$product->id}.{$relatedLimit}",
+            now()->addMinutes(10),
+            function () use ($product, $relatedLimit) {
+                $items = $this->relatedProductsQuery($product->id)
+                    ->where('category_id', $product->category_id)
+                    ->limit($relatedLimit)
+                    ->get();
 
-            $relatedProducts = $relatedProducts->concat($fallbackProducts);
-        }
+                if ($items->count() < $relatedLimit) {
+                    $fallbackProducts = $this->relatedProductsQuery($product->id)
+                        ->whereNotIn('id', $items->pluck('id'))
+                        ->limit($relatedLimit - $items->count())
+                        ->get();
 
-        $familyProducts = Product::query()
-            ->where('is_active', true)
-            ->where(function ($query) {
-                $query->where('is_combo', false)->orWhereNull('is_combo');
-            })
-            ->with([
-                'primaryImage',
-                'category',
-                'images',
-                'taxRate',
-                'variants' => fn ($query) => $query
+                    $items = $items->concat($fallbackProducts);
+                }
+
+                return $items;
+            }
+        );
+
+        $sharedCatalog = Cache::remember(
+            "storefront.pdp.shared_catalog.{$pdpVersion}",
+            now()->addMinutes(10),
+            function (): array {
+                $familyProducts = Product::query()
                     ->where('is_active', true)
-                    ->with(['inventory', 'product.taxRate'])
-                    ->orderBy('position')
-                    ->orderBy('id'),
-                'subscriptionPlans' => fn ($query) => $query->where('is_active', true)->orderBy('sort_order')->orderBy('duration_months'),
-            ])
-            ->orderByDesc('is_featured')
-            ->orderBy('id')
-            ->get();
+                    ->where(function ($query) {
+                        $query->where('is_combo', false)->orWhereNull('is_combo');
+                    })
+                    ->with([
+                        'primaryImage',
+                        'category',
+                        'images',
+                        'taxRate',
+                        'variants' => fn ($query) => $query
+                            ->where('is_active', true)
+                            ->with(['inventory', 'product.taxRate'])
+                            ->orderBy('position')
+                            ->orderBy('id'),
+                        'subscriptionPlans' => fn ($query) => $query->where('is_active', true)->orderBy('sort_order')->orderBy('duration_months'),
+                    ])
+                    ->orderByDesc('is_featured')
+                    ->orderBy('id')
+                    ->get();
+
+                $familyComboProducts = Product::query()
+                    ->where('is_active', true)
+                    ->where('is_combo', true)
+                    ->with([
+                        'primaryImage',
+                        'category',
+                        'images',
+                        'taxRate',
+                        'variants' => fn ($query) => $query
+                            ->where('is_active', true)
+                            ->with(['inventory', 'product.taxRate'])
+                            ->orderBy('position')
+                            ->orderBy('id'),
+                        'comboItems.childVariant.product.primaryImage',
+                        'comboItems.childVariant.product.images',
+                        'comboItems.childVariant.inventory',
+                        'subscriptionPlans' => fn ($query) => $query->where('is_active', true)->orderBy('sort_order')->orderBy('duration_months'),
+                    ])
+                    ->orderByDesc('is_featured')
+                    ->orderBy('id')
+                    ->get();
+
+                $storewideSubscriptionPlans = ProductSubscriptionPlan::query()
+                    ->whereNull('product_id')
+                    ->where('is_active', true)
+                    ->orderBy('sort_order')
+                    ->orderBy('duration_months')
+                    ->get();
+
+                return compact('familyProducts', 'familyComboProducts', 'storewideSubscriptionPlans');
+            }
+        );
+
+        $familyProducts = $sharedCatalog['familyProducts'];
+        $familyComboProducts = $sharedCatalog['familyComboProducts'];
+        $storewideSubscriptionPlans = $sharedCatalog['storewideSubscriptionPlans'];
 
         if (! $product->is_combo) {
             $familyProducts = collect([$product])
@@ -85,35 +138,6 @@ class ProductDetailViewService
                 ->unique('id')
                 ->values();
         }
-
-        $familyComboProducts = Product::query()
-            ->where('is_active', true)
-            ->where('is_combo', true)
-            ->with([
-                'primaryImage',
-                'category',
-                'images',
-                'taxRate',
-                'variants' => fn ($query) => $query
-                    ->where('is_active', true)
-                    ->with(['inventory', 'product.taxRate'])
-                    ->orderBy('position')
-                    ->orderBy('id'),
-                'comboItems.childVariant.product.primaryImage',
-                'comboItems.childVariant.product.images',
-                'comboItems.childVariant.inventory',
-                'subscriptionPlans' => fn ($query) => $query->where('is_active', true)->orderBy('sort_order')->orderBy('duration_months'),
-            ])
-            ->orderByDesc('is_featured')
-            ->orderBy('id')
-            ->get();
-
-        $storewideSubscriptionPlans = ProductSubscriptionPlan::query()
-            ->whereNull('product_id')
-            ->where('is_active', true)
-            ->orderBy('sort_order')
-            ->orderBy('duration_months')
-            ->get();
 
         $reviewState = 'guest';
         $userReview = null;
@@ -596,11 +620,15 @@ class ProductDetailViewService
         $tier2Qty = max($tier1Qty + 1, (int) Setting::get('bulk_tier_2_qty', config('storefront.offers.bulk_tier_2_qty', 3)));
         $tier2Pct = max(0, (int) Setting::get('bulk_tier_2_percent', config('storefront.offers.bulk_tier_2_percent', 10)));
 
-        $activeCoupons = Coupon::query()
-            ->where('is_active', true)
-            ->whereNull('user_id')
-            ->orderByDesc('discount_value')
-            ->get()
+        $activeCoupons = Cache::remember(
+            'storefront.pdp.active_coupons.'.StorefrontCache::pdpVersion(),
+            now()->addMinutes(5),
+            fn () => Coupon::query()
+                ->where('is_active', true)
+                ->whereNull('user_id')
+                ->orderByDesc('discount_value')
+                ->get()
+        )
             ->filter(fn (Coupon $coupon) => $coupon->isCurrentlyValid())
             ->map(function (Coupon $coupon) use ($currencySymbol) {
                 $summary = $coupon->discount_type === 'percentage'
@@ -777,13 +805,17 @@ class ProductDetailViewService
             return ['items' => collect(), 'featuredVideo' => null];
         }
 
-        $items = ExpertEndorsement::query()
-            ->where('is_active', true)
-            ->where(fn ($q) => $q->where('product_id', $product->id)->orWhereNull('product_id'))
-            ->orderByRaw('CASE WHEN product_id IS NOT NULL THEN 0 ELSE 1 END')
-            ->orderBy('sort_order')
-            ->orderBy('id')
-            ->get();
+        $items = Cache::remember(
+            'storefront.pdp.endorsements.'.StorefrontCache::pdpVersion().'.'.$product->id,
+            now()->addMinutes(10),
+            fn () => ExpertEndorsement::query()
+                ->where('is_active', true)
+                ->where(fn ($q) => $q->where('product_id', $product->id)->orWhereNull('product_id'))
+                ->orderByRaw('CASE WHEN product_id IS NOT NULL THEN 0 ELSE 1 END')
+                ->orderBy('sort_order')
+                ->orderBy('id')
+                ->get()
+        );
 
         $featuredVideo = $items->first(fn ($item) => filled($item->video_label) || filled($item->video_url));
 

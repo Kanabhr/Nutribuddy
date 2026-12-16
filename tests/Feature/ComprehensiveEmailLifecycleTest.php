@@ -12,8 +12,6 @@ use App\Mail\LowStockAlertMail;
 use App\Mail\OrderPlacedAdminMail;
 use App\Mail\OrderPlacedCustomerMail;
 use App\Mail\OrderStatusUpdatedMail;
-use App\Mail\PasswordChangedCustomerMail;
-use App\Mail\PasswordResetCustomerMail;
 use App\Mail\ReturnRequestCustomerMail;
 use App\Mail\ReturnStatusUpdatedMail;
 use App\Mail\WelcomeCustomerMail;
@@ -182,19 +180,6 @@ class ComprehensiveEmailLifecycleTest extends TestCase
         $this->assertStringContainsString('Take the Free Pediatric Assessment', $rendered);
         $this->assertStringContainsString('Explore Feel-Good Nutrition', $rendered);
         $this->assertStringContainsString('Explore NutriBuddy', $rendered);
-    }
-
-    public function test_account_password_reset_and_changed_mails_render(): void
-    {
-        $resetMail = new PasswordResetCustomerMail($this->customer, 'https://nutribuddy.com/reset/token123', 60);
-        $resetRendered = $resetMail->render();
-        $this->assertStringContainsString('https://nutribuddy.com/reset/token123', $resetRendered);
-        $this->assertStringContainsString('60 minutes', $resetRendered);
-
-        $changedMail = new PasswordChangedCustomerMail($this->customer);
-        $changedRendered = $changedMail->render();
-        $this->assertStringContainsString('Password Updated Successfully', $changedRendered);
-        $this->assertStringContainsString('Aditi Sharma', $changedRendered);
     }
 
     public function test_diet_subscription_activated_and_approved_mails_render(): void

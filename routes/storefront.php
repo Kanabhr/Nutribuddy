@@ -72,11 +72,15 @@ Route::middleware('auth')->group(function () {
     });
 });
 
-Route::match(['get', 'post'], '/diet-chart/payment/cashfree/return', [\App\Http\Controllers\Frontend\Nutrition\DietPaymentController::class, 'handleCashfreeReturn'])->name('diet.payment.cashfree.return');
+Route::match(['get', 'post'], '/diet-chart/payment/cashfree/return', [\App\Http\Controllers\Frontend\Nutrition\DietPaymentController::class, 'handleCashfreeReturn'])
+    ->middleware('throttle:checkout')
+    ->name('diet.payment.cashfree.return');
 Route::post('/diet-chart/payment/cashfree/webhook', [\App\Http\Controllers\Frontend\Nutrition\DietPaymentController::class, 'handleCashfreeWebhook'])->name('diet.payment.cashfree.webhook');
 
 // Section 3 PDF Subscriptions Verification & Webhook
-Route::match(['get', 'post'], '/api/subscriptions/verify', [\App\Http\Controllers\Api\SubscriptionApiController::class, 'verify'])->name('subscription.verify');
+Route::match(['get', 'post'], '/api/subscriptions/verify', [\App\Http\Controllers\Api\SubscriptionApiController::class, 'verify'])
+    ->middleware('throttle:checkout')
+    ->name('subscription.verify');
 Route::post('/api/webhooks/cashfree', [\App\Http\Controllers\Api\SubscriptionApiController::class, 'webhook'])->name('cashfree.subscription.webhook');
 
 Route::get('/blog', [BlogController::class, 'index'])->name('blog');
@@ -94,8 +98,9 @@ Route::post('/contact', [FrontendContactController::class, 'store'])->middleware
 // Product Subscribe & Save Pipeline (Isolated Pipeline)
 Route::middleware('auth')->group(function () {
     Route::get('/subscribe/checkout', [ProductSubscriptionController::class, 'checkout'])->name('subscribe.checkout');
-    Route::post('/subscribe/initiate', [ProductSubscriptionController::class, 'initiate'])->name('subscribe.initiate');
-    Route::get('/subscribe/payment/return', [ProductSubscriptionController::class, 'return'])->name('subscribe.return');
+    Route::post('/subscribe/initiate', [ProductSubscriptionController::class, 'initiate'])->middleware('throttle:checkout')->name('subscribe.initiate');
+    Route::get('/subscribe/payment/return', [ProductSubscriptionController::class, 'return'])->middleware('throttle:checkout')->name('subscribe.return');
+    Route::get('/subscribe/intent/{uuid}/status', [ProductSubscriptionController::class, 'intentStatus'])->middleware('throttle:checkout')->name('subscribe.intent.status');
 });
 // Cashfree cross-site AutoPay redirects may POST back (SameSite=Lax drops cookies on cross-site POST); convert via 303 PRG to authenticated GET.
 Route::post('/subscribe/payment/return', [ProductSubscriptionController::class, 'postReturnRedirect'])

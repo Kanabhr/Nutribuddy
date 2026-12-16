@@ -21,6 +21,7 @@ class ProductSubscription extends Model
         'shipping_address',
         'billing_same_as_shipping',
         'billing_address',
+        'customer_gstin',
         'cashfree_subscription_id',
         'cf_sub_reference',
         'cashfree_plan_id',

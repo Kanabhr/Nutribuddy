@@ -35,6 +35,8 @@ Route::middleware('auth')->group(function () {
         Route::post('/cod/send-otp', [FrontendCheckoutController::class, 'sendCodOtp'])->name('cod.send-otp');
         Route::post('/place-order', [FrontendCheckoutController::class, 'placeOrder'])->middleware('throttle:order-submit')->name('place-order');
         Route::post('/payment-failed', [FrontendCheckoutController::class, 'markPaymentFailed'])->name('payment-failed');
+        Route::get('/intent/{uuid}/processing', [FrontendCheckoutController::class, 'processing'])->name('processing');
+        Route::get('/intent/{uuid}/status', [FrontendCheckoutController::class, 'intentStatus'])->name('intent-status');
     });
 
     Route::prefix('/user/addresses')->name('user.addresses.')->group(function () {

@@ -20,6 +20,7 @@ class InitiateProductSubscriptionRequest extends FormRequest
             'plan_id' => ['required', 'integer', 'exists:product_subscription_plans,id'],
             'variant_id' => ['required', 'integer', 'exists:product_variants,id'],
             'customer_email' => ['nullable', 'email', 'max:255'],
+            'customer_gstin' => ['nullable', 'string', 'size:15', 'regex:/^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/'],
 
             // Billing address (primary when using UI; auto-mirrored for legacy callers passing shipping/address_id only)
             'billing_address_id' => ['nullable', 'integer', 'exists:customer_addresses,id'],
@@ -84,11 +85,17 @@ class InitiateProductSubscriptionRequest extends FormRequest
         if ($this->filled('shipping_phone')) {
             $this->merge(['shipping_phone' => PhoneNumber::with91Prefix((string) $this->input('shipping_phone'))]);
         }
+        if ($this->has('customer_gstin')) {
+            $gst = strtoupper(trim((string) $this->input('customer_gstin')));
+            $this->merge(['customer_gstin' => $gst !== '' ? $gst : null]);
+        }
     }
 
     public function messages(): array
     {
         return [
+            'customer_gstin.size' => 'Please enter a valid 15-character GSTIN (e.g. 24AAAAA0000A1Z5).',
+            'customer_gstin.regex' => 'Please enter a valid 15-character GSTIN (e.g. 24AAAAA0000A1Z5).',
             'billing_phone.regex' => 'Please enter a valid 10-digit billing mobile number (numbers only).',
             'shipping_phone.regex' => 'Please enter a valid 10-digit shipping mobile number (numbers only).',
             'billing_postal_code.regex' => 'Please enter a valid 6-digit billing pincode (numbers only).',

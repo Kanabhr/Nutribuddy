@@ -4,10 +4,12 @@ namespace App\Http\Controllers\Frontend;
 
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Frontend\InitiateProductSubscriptionRequest;
+use App\Models\ProductSubscriptionIntent;
 use App\Services\Subscriptions\ProductSubscriptionService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
 use Illuminate\View\View;
 
@@ -113,6 +115,10 @@ class ProductSubscriptionController extends Controller
      */
     public function return(Request $request): View|RedirectResponse
     {
+        if (! $request->user()) {
+            return redirect()->guest(route('frontend.login'));
+        }
+
         $subRef = (string) $request->query('sub_ref', '');
         $simulated = $request->boolean('simulated')
             && app()->environment('testing')
@@ -128,22 +134,69 @@ class ProductSubscriptionController extends Controller
             ]);
 
             return redirect()->route('order')
-                ->with('warning', 'Unable to verify subscription payment right now. Your order will update automatically once confirmed.');
+                ->with('warning', 'Unable to verify subscription payment right now. Your subscription will activate automatically once confirmed.');
         }
 
-        if (! $result['subscription']) {
+        if (! $result['subscription'] && empty($result['intent'])) {
             return redirect()->route('order')->with('error', 'Subscription not found.');
         }
 
         if (in_array($result['status'], ['FAILED', 'CANCELLED', 'EXPIRED'], true)) {
-            return redirect()->route('order')
-                ->with('warning', $result['message']);
+            return redirect()->route('subscribe.checkout', array_filter([
+                'plan_id' => $result['intent']?->plan_id ?? $result['subscription']?->plan_id,
+                'variant_id' => $result['intent']?->variant_id ?? $result['subscription']?->variant_id,
+            ]))->with('warning', $result['message'] ?: 'Subscription AutoPay was not completed. Please try again.');
         }
 
         return view('frontend.storefront.subscription.confirmation', [
             'subscription' => $result['subscription'],
+            'intent' => $result['intent'] ?? null,
             'fulfilledOrder' => $result['fulfilledOrder'],
             'verificationMessage' => $result['message'],
+            'verificationStatus' => $result['status'],
+        ]);
+    }
+
+    /**
+     * Poll pre-auth ProductSubscriptionIntent status during BANK_APPROVAL_PENDING / INITIALIZED states.
+     * GET /subscribe/intent/{uuid}/status
+     */
+    public function intentStatus(Request $request, string $uuid): JsonResponse
+    {
+        $intent = ProductSubscriptionIntent::with(['product.taxRate', 'variant', 'plan'])
+            ->where('uuid', $uuid)
+            ->where('user_id', $request->user()->id)
+            ->firstOrFail();
+
+        if (! $intent->product_subscription_id && in_array($intent->status, ['initiated', 'bank_approval_pending'], true)) {
+            $cooldownKey = 'poll_cd:psub:'.$intent->uuid;
+            if (Cache::add($cooldownKey, 1, 10)) {
+                $lock = Cache::lock('poll_lock:psub:'.$intent->uuid, 5);
+                if ($lock->get()) {
+                    try {
+                        $intent->refresh();
+                        if (! $intent->product_subscription_id && in_array($intent->status, ['initiated', 'bank_approval_pending'], true)) {
+                            $this->subscriptionService->syncIntentFromGateway($intent);
+                            $intent->refresh();
+                        }
+                    } catch (\Throwable $e) {
+                        Log::warning('ProductSubscription intent status poll transient failure.', [
+                            'intent_uuid' => $intent->uuid,
+                            'message' => $e->getMessage(),
+                        ]);
+                    } finally {
+                        $lock->release();
+                    }
+                }
+            }
+        }
+
+        return response()->json([
+            'status' => $intent->status,
+            'gateway_status' => $intent->gateway_status,
+            'redirect_url' => $intent->product_subscription_id
+                ? route('user.product-subscriptions.show', $intent->product_subscription_id)
+                : null,
         ]);
     }
 }
