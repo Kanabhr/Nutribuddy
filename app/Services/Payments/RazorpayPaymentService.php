@@ -93,26 +93,12 @@ class RazorpayPaymentService
     /** @return array{status: 'completed'|'stock_conflict', order?: Order, intent: CheckoutIntent, already_completed?: bool, message?: string} */
     public function confirmVerifiedIntent(CheckoutIntent $intent, array $data, OrderPlacementService $placement): array
     {
-        $result = $placement->finalizePaidIntent($intent, 'razorpay', [
+        return $placement->finalizePaidIntent($intent, 'razorpay', [
             'gateway_order_id' => $intent->razorpay_order_id ?: ($data['razorpay_order_id'] ?? null),
             'gateway_payment_id' => $data['razorpay_payment_id'] ?? null,
             'gateway_payload' => ['verification_response' => $data],
             'notes' => 'Razorpay payment successful',
         ]);
-
-        if ($result['status'] === 'completed' && ! empty($result['order'])) {
-            $payment = $result['order']->payments()->where('provider', 'razorpay')->latest()->first();
-            $payload = $payment?->gateway_payload ?? [];
-            if ($payment && empty($payload['aisensy_order_paid_sent_at']) && $this->aiSensy->sendOrderPaid($result['order'])) {
-                $payment->forceFill([
-                    'gateway_payload' => array_merge($payload, [
-                        'aisensy_order_paid_sent_at' => now()->toIso8601String(),
-                    ]),
-                ])->save();
-            }
-        }
-
-        return $result;
     }
 
     public function createOrder(Order $order): array
@@ -241,15 +227,6 @@ class RazorpayPaymentService
         );
 
         $this->dispatchPaidEvent($result);
-
-        if (! $result['notificationAlreadySent'] && $this->aiSensy->sendOrderPaid($result['order'])) {
-            $payment = $result['payment'];
-            $payment->forceFill([
-                'gateway_payload' => array_merge($payment->gateway_payload ?? [], [
-                    'aisensy_order_paid_sent_at' => now()->toIso8601String(),
-                ]),
-            ])->save();
-        }
     }
 
     /** Apply a signed webhook payment event once per local order. */
@@ -538,6 +515,121 @@ class RazorpayPaymentService
             'error_message' => null,
             'duration_ms' => $durationMs,
         ];
+    }
+
+    /**
+     * Fetches payment attempts for a Razorpay Order (`GET /v1/orders/{id}/payments`).
+     *
+     * @return list<array<string, mixed>>
+     */
+    public function fetchOrderPayments(string $razorpayOrderId): array
+    {
+        $response = Http::withBasicAuth($this->keyId(), $this->keySecret())
+            ->timeout(20)
+            ->get('https://api.razorpay.com/v1/orders/'.rawurlencode($razorpayOrderId).'/payments');
+
+        if (! $response->successful()) {
+            Log::warning('Unable to fetch Razorpay order payments list.', [
+                'razorpay_order_id' => $razorpayOrderId,
+                'status' => $response->status(),
+            ]);
+
+            return [];
+        }
+
+        $items = $response->json('items');
+
+        return is_array($items) ? $items : [];
+    }
+
+    /**
+     * Reconciles a stuck or unverified Razorpay CheckoutIntent directly against Razorpay Orders/Payments API.
+     *
+     * @return array{status: string, order?: Order, intent: CheckoutIntent, message?: string}
+     */
+    public function syncIntentStatus(CheckoutIntent $intent, OrderPlacementService $placement): array
+    {
+        if (! $intent->razorpay_order_id) {
+            return ['status' => $intent->status, 'intent' => $intent];
+        }
+
+        $attempts = $this->fetchOrderPayments($intent->razorpay_order_id);
+        $expectedAmount = (int) round((float) $intent->amount * 100);
+        $currency = strtoupper((string) ($intent->currency ?: 'INR'));
+
+        $captured = collect($attempts)->first(function ($p) use ($expectedAmount, $currency, $intent) {
+            return is_array($p)
+                && ($p['order_id'] ?? null) === $intent->razorpay_order_id
+                && (($p['status'] ?? null) === 'captured' || ($p['captured'] ?? false) === true)
+                && strtoupper((string) ($p['currency'] ?? '')) === $currency
+                && (int) ($p['amount'] ?? -1) === $expectedAmount;
+        });
+
+        if (is_array($captured) && ! empty($captured['id'])) {
+            return $this->confirmVerifiedIntent($intent, [
+                'razorpay_order_id' => $intent->razorpay_order_id,
+                'razorpay_payment_id' => (string) $captured['id'],
+            ], $placement);
+        }
+
+        $authorized = collect($attempts)->first(fn ($p) => is_array($p) && ($p['status'] ?? null) === 'authorized');
+        if (is_array($authorized)) {
+            if (! in_array($intent->status, ['completed', 'stock_conflict'], true)) {
+                $intent->forceFill([
+                    'status' => 'processing',
+                    'failure_reason' => 'Razorpay payment authorized and awaiting settlement confirmation.',
+                ])->save();
+            }
+
+            return [
+                'status' => 'processing',
+                'intent' => $intent->fresh(),
+                'message' => 'Payment is authorized and being confirmed by the bank.',
+            ];
+        }
+
+        $failed = collect($attempts)->sortByDesc('created_at')->first(fn ($p) => is_array($p) && ($p['status'] ?? null) === 'failed');
+        if (is_array($failed)) {
+            $reason = (string) ($failed['error_description'] ?? $failed['error_reason'] ?? 'Razorpay payment failed.');
+            if (! in_array($intent->status, ['completed', 'stock_conflict'], true)) {
+                $intent->forceFill([
+                    'status' => 'failed',
+                    'failure_reason' => mb_substr($reason, 0, 500),
+                ])->save();
+            }
+
+            return ['status' => 'failed', 'intent' => $intent->fresh(), 'message' => $reason];
+        }
+
+        return ['status' => $intent->status, 'intent' => $intent];
+    }
+
+    /**
+     * Reconciles a legacy Razorpay Order against GET /v1/orders/{id}/payments.
+     */
+    public function syncOrderStatus(Order $order): Order
+    {
+        $payment = $order->payments()->where('provider', 'razorpay')->latest()->first();
+        if (! $payment || ! $payment->gateway_order_id) {
+            return $order->refresh();
+        }
+
+        $attempts = $this->fetchOrderPayments($payment->gateway_order_id);
+        $expectedAmount = (int) round((float) $order->grand_total * 100);
+
+        $captured = collect($attempts)->first(function ($p) use ($expectedAmount, $payment) {
+            return is_array($p)
+                && ($p['order_id'] ?? null) === $payment->gateway_order_id
+                && (($p['status'] ?? null) === 'captured' || ($p['captured'] ?? false) === true)
+                && strtoupper((string) ($p['currency'] ?? '')) === 'INR'
+                && (int) ($p['amount'] ?? -1) === $expectedAmount;
+        });
+
+        if (is_array($captured) && ! empty($captured['id'])) {
+            $this->confirmWebhookPayment($payment, (string) $captured['id']);
+        }
+
+        return $order->refresh();
     }
 
     private function keyId(): string

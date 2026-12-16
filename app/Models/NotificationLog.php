@@ -9,7 +9,17 @@ class NotificationLog extends Model
 {
     public const UPDATED_AT = null;
 
-    protected $fillable = ['order_id', 'event', 'channel', 'dedupe_key', 'status', 'recipient', 'error'];
+    protected $fillable = [
+        'order_id',
+        'entity_type',
+        'entity_id',
+        'event',
+        'channel',
+        'dedupe_key',
+        'status',
+        'recipient',
+        'error',
+    ];
 
     public function order(): BelongsTo
     {

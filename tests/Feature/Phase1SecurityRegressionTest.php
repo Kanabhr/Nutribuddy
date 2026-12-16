@@ -169,9 +169,12 @@ class Phase1SecurityRegressionTest extends TestCase
             ->assertStatus(502)
             ->assertJsonPath('status', 'error');
 
-        $this->assertDatabaseHas('product_subscriptions', [
+        $this->assertDatabaseMissing('product_subscriptions', [
             'user_id' => $user->id,
-            'status' => 'FAILED',
+        ]);
+        $this->assertDatabaseHas('product_subscription_intents', [
+            'user_id' => $user->id,
+            'status' => 'failed',
         ]);
     }
 

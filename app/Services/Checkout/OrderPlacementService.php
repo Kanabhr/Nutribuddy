@@ -16,6 +16,7 @@ use App\Models\User;
 use App\Notifications\NewOrderNotification;
 use App\Services\Ecommerce\InvoiceNumberService;
 use App\Services\Loyalty\CoinLedgerService;
+use App\Services\Payments\RefundProcessingService;
 use App\Services\PricingService;
 use App\Services\StockService;
 use Illuminate\Support\Facades\DB;
@@ -309,7 +310,7 @@ class OrderPlacementService
                     'payload_snapshot' => array_merge($snapshot, ['conflict_gateway_meta' => $gatewayData]),
                 ])->save();
 
-                Log::critical('Online checkout paid after stock ran out — manual/auto refund required.', [
+                Log::critical('Online checkout paid after stock ran out — queuing automated gateway refund.', [
                     'intent_id' => $lockedIntent->id,
                     'gateway_order_ref' => $lockedIntent->gateway_order_ref,
                     'provider' => $provider,
@@ -318,10 +319,21 @@ class OrderPlacementService
                     'reason' => $conflictReason,
                 ]);
 
+                DB::afterCommit(function () use ($lockedIntent, $provider, $gatewayData): void {
+                    try {
+                        app(RefundProcessingService::class)->initiateForStockConflictIntent($lockedIntent, $provider, $gatewayData);
+                    } catch (\Throwable $refundException) {
+                        Log::error('Failed to auto-queue stock_conflict refund.', [
+                            'intent_id' => $lockedIntent->id,
+                            'message' => $refundException->getMessage(),
+                        ]);
+                    }
+                });
+
                 return [
                     'status' => 'stock_conflict',
                     'intent' => $lockedIntent->fresh(),
-                    'message' => 'Payment was captured, but one or more items sold out before confirmation. Please contact support for an immediate refund.',
+                    'message' => 'Payment was captured, but one or more items sold out before confirmation. An automatic refund has been queued to your payment method.',
                 ];
             }
 

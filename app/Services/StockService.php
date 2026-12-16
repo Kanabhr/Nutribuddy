@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Mail\LowStockAlertMail;
 use App\Models\Inventory;
 use App\Models\InventoryBatch;
 use App\Models\OrderItem;
@@ -9,7 +10,11 @@ use App\Models\OrderItemBatchAllocation;
 use App\Models\Product;
 use App\Models\ProductComboItem;
 use App\Models\ProductVariant;
+use App\Models\User;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Mail;
 
 class StockService
 {
@@ -328,7 +333,8 @@ class StockService
                 $snapshot['batch_hold'] = $batchHold;
                 $item->updateQuietly(['item_snapshot' => $snapshot]);
 
-                $this->batches()->recalculateSellableStock($productId, $resolvedVariantId);
+                $sellableAfter = $this->batches()->recalculateSellableStock($productId, $resolvedVariantId);
+                $this->notifyLowStockIfCrossed($inventory->fresh() ?: $inventory, $sellableAfter);
 
                 return;
             }
@@ -407,6 +413,68 @@ class StockService
         if ($resolvedVariantId !== null) {
             $this->batches()->recalculateParentAggregate($productId);
         }
+
+        if ($action === 'deduct') {
+            $sellableAfter = max(0, $newQty - (int) $inventory->reserved_qty);
+            $this->notifyLowStockIfCrossed($inventory, $sellableAfter);
+        }
+    }
+
+    /** Queues one LowStockAlertMail per SKU every 24h when sellable stock hits/drops below threshold. */
+    public function notifyLowStockIfCrossed(Inventory $inventory, int $currentStock): void
+    {
+        $threshold = max(0, (int) ($inventory->low_stock_threshold ?? 5));
+        if (! $inventory->track_stock || $threshold <= 0 || $currentStock > $threshold) {
+            return;
+        }
+
+        $productId = (int) $inventory->product_id;
+        $variantId = $inventory->product_variant_id ? (int) $inventory->product_variant_id : null;
+        $dedupeKey = "low_stock_alert:{$productId}:".($variantId ?? 'base');
+
+        if (! Cache::add($dedupeKey, 1, now()->addHours(24))) {
+            return;
+        }
+
+        DB::afterCommit(function () use ($productId, $variantId, $currentStock, $threshold): void {
+            try {
+                $product = Product::find($productId);
+                if (! $product) {
+                    return;
+                }
+
+                $variant = $variantId ? ProductVariant::find($variantId) : null;
+                $adminEmails = User::query()
+                    ->where('role', 'admin')
+                    ->where('is_active', true)
+                    ->whereNotNull('email')
+                    ->pluck('email')
+                    ->filter()
+                    ->unique()
+                    ->values()
+                    ->all();
+
+                if ($adminEmails === []) {
+                    return;
+                }
+
+                foreach ($adminEmails as $email) {
+                    Mail::to($email)->queue(new LowStockAlertMail(
+                        product: $product,
+                        currentStock: $currentStock,
+                        threshold: $threshold,
+                        variantName: $variant?->name,
+                        sku: $variant?->sku ?: $product->sku,
+                    ));
+                }
+            } catch (\Throwable $e) {
+                Log::warning('Low stock alert mail dispatch failed.', [
+                    'product_id' => $productId,
+                    'variant_id' => $variantId,
+                    'message' => $e->getMessage(),
+                ]);
+            }
+        });
     }
 
     private function resolveSimpleVariantIdIfNeeded(int $productId, ?int $variantId): ?int

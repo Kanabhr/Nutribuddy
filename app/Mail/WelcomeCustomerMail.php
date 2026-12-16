@@ -14,7 +14,11 @@ class WelcomeCustomerMail extends Mailable implements ShouldQueue
 {
     use Queueable, SerializesModels;
 
-    public function __construct(public User $user) {}
+    public function __construct(public User $user)
+    {
+        $this->onQueue('notifications');
+        $this->afterCommit();
+    }
 
     public function envelope(): Envelope
     {

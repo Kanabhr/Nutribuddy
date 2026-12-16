@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api\Webhooks;
 use App\Http\Controllers\Controller;
 use App\Models\CheckoutIntent;
 use App\Models\Payment;
+use App\Models\WebhookEvent;
 use App\Services\Checkout\OrderPlacementService;
 use App\Services\Payments\RazorpayPaymentService;
 use App\Services\Payments\RefundProcessingService;
@@ -31,10 +32,32 @@ class RazorpayWebhookController extends Controller
 
         $payload = $request->json()->all();
         $event = $payload['event'] ?? '';
+        $eventId = $request->header('x-razorpay-event-id')
+            ?: (string) (data_get($payload, 'payload.payment.entity.id')
+                ?? data_get($payload, 'payload.refund.entity.id')
+                ?? data_get($payload, 'payload.order.entity.id')
+                ?? '');
+        $eventKey = 'rzp:'.hash('sha256', "{$event}:{$eventId}:".hash('sha256', $rawBody));
+
+        $existingWebhook = WebhookEvent::where('event_key', $eventKey)->first();
+        if ($existingWebhook && $existingWebhook->processed) {
+            return response()->json(['ok' => true]);
+        }
+
+        $webhookEvent = WebhookEvent::updateOrCreate(
+            ['event_key' => $eventKey],
+            [
+                'event_type' => $event ?: 'UNKNOWN',
+                'payload' => ['event' => $event, 'entity_id' => $eventId ?: null],
+                'processed' => false,
+                'received_at' => now(),
+            ]
+        );
 
         if (in_array($event, ['refund.created', 'refund.processed', 'refund.failed'], true)) {
             try {
                 app(RefundProcessingService::class)->handleRazorpayRefundWebhook($event, $payload);
+                $webhookEvent->update(['processed' => true]);
             } catch (\Throwable $exception) {
                 Log::error('Razorpay refund webhook handling failed.', [
                     'event' => $event,
@@ -77,6 +100,8 @@ class RazorpayWebhookController extends Controller
                     ], $placement);
                 }
 
+                $webhookEvent->update(['processed' => true]);
+
                 return response()->json(['ok' => true]);
             }
 
@@ -110,7 +135,43 @@ class RazorpayWebhookController extends Controller
                     ]);
                 }
             }
+        } elseif ($event === 'payment.authorized') {
+            $razorpayOrderId = data_get($payload, 'payload.payment.entity.order_id');
+            if ($razorpayOrderId && ($intent = CheckoutIntent::where('razorpay_order_id', $razorpayOrderId)->first())) {
+                if (! in_array($intent->status, ['completed', 'stock_conflict'], true)) {
+                    $intent->forceFill([
+                        'status' => 'processing',
+                        'failure_reason' => 'Payment authorized and awaiting capture.',
+                    ])->save();
+                }
+            }
+        } elseif ($event === 'payment.failed') {
+            $paymentEntity = data_get($payload, 'payload.payment.entity');
+            $razorpayOrderId = data_get($paymentEntity, 'order_id');
+            $reason = (string) (data_get($paymentEntity, 'error_description') ?: data_get($paymentEntity, 'error_reason') ?: 'Payment failed at Razorpay.');
+
+            if ($razorpayOrderId && ($intent = CheckoutIntent::where('razorpay_order_id', $razorpayOrderId)->first())) {
+                if (! in_array($intent->status, ['completed', 'stock_conflict'], true)) {
+                    $intent->forceFill([
+                        'status' => 'failed',
+                        'failure_reason' => mb_substr($reason, 0, 500),
+                    ])->save();
+                }
+            } elseif ($razorpayOrderId && ($payment = Payment::where('provider', 'razorpay')->where('gateway_order_id', $razorpayOrderId)->first())) {
+                if ($payment->status !== 'success') {
+                    $payment->forceFill([
+                        'status' => 'failed',
+                        'failure_reason' => mb_substr($reason, 0, 500),
+                        'gateway_payload' => array_merge($payment->gateway_payload ?? [], ['last_failed_webhook' => $paymentEntity]),
+                    ])->save();
+                }
+                if ($payment->order && $payment->order->payment_status !== 'paid') {
+                    $payment->order->forceFill(['payment_status' => 'failed'])->save();
+                }
+            }
         }
+
+        $webhookEvent->update(['processed' => true]);
 
         return response()->json(['ok' => true]);
     }

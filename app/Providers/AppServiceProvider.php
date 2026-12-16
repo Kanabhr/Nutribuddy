@@ -3,24 +3,37 @@
 namespace App\Providers;
 
 use App\Models\Category;
+use App\Models\Coupon;
+use App\Models\ExpertEndorsement;
 use App\Models\Ingredient;
+use App\Models\Inventory;
+use App\Models\InventoryBatch;
+use App\Models\NotificationTemplate;
 use App\Models\Nutrition\QuestionnaireQuestion;
 use App\Models\Order;
 use App\Models\OrderItem;
 use App\Models\Product;
+use App\Models\ProductComboItem;
+use App\Models\ProductSubscriptionPlan;
+use App\Models\ProductVariant;
 use App\Models\Setting;
 use App\Models\SubscriptionPlan;
+use App\Models\TaxRate;
 use App\Models\User;
 use App\Observers\OrderItemObserver;
 use App\Observers\OrderObserver;
+use App\Services\Notifications\NotificationConfigService;
 use App\Services\Payments\CashfreePaymentService;
 use App\Support\StorefrontCache;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
+use Illuminate\Notifications\DatabaseNotification;
 use Illuminate\Pagination\Paginator;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\View;
 use Illuminate\Support\ServiceProvider;
@@ -59,6 +72,11 @@ class AppServiceProvider extends ServiceProvider
 
         Order::observe(OrderObserver::class);
         OrderItem::observe(OrderItemObserver::class);
+
+        try {
+            app(NotificationConfigService::class)->applyRuntimeOverrides();
+        } catch (\Throwable) {
+        }
 
         if (! app()->environment('testing') && ! app()->runningInConsole() && config('services.cashfree.app_id')) {
             try {
@@ -152,18 +170,64 @@ class AppServiceProvider extends ServiceProvider
 
         View::composer('components.navbar', function ($view) {
             $admin = auth('admin')->user();
-            $notifications = $admin?->notifications()->latest()->limit(5)->get() ?? collect();
-            $unreadCount = $admin?->unreadNotifications()->count() ?? 0;
+            if (! $admin) {
+                $view->with([
+                    'navbarNotifications' => collect(),
+                    'unreadNotificationsCount' => 0,
+                ]);
+
+                return;
+            }
+
+            $cached = Cache::remember(
+                StorefrontCache::adminNavbarNotificationsKey((int) $admin->id),
+                now()->addSeconds(30),
+                fn (): array => [
+                    'notifications' => $admin->notifications()->latest()->limit(5)->get(),
+                    'unreadCount' => $admin->unreadNotifications()->count(),
+                ]
+            );
+
             $view->with([
-                'navbarNotifications' => $notifications,
-                'unreadNotificationsCount' => $unreadCount,
+                'navbarNotifications' => $cached['notifications'],
+                'unreadNotificationsCount' => $cached['unreadCount'],
             ]);
+        });
+
+        DatabaseNotification::saved(function (DatabaseNotification $notification): void {
+            if ($notification->notifiable_type === User::class && $notification->notifiable_id) {
+                StorefrontCache::forgetAdminNavbarNotifications((int) $notification->notifiable_id);
+            }
         });
 
         foreach ([Product::class, Category::class] as $catalogModel) {
             $catalogModel::saved(fn () => StorefrontCache::forgetCatalogAndHome());
             $catalogModel::deleted(fn () => StorefrontCache::forgetCatalogAndHome());
         }
+
+        foreach ([ProductVariant::class, ProductComboItem::class, ProductSubscriptionPlan::class, Inventory::class, InventoryBatch::class, TaxRate::class] as $catalogPdpModel) {
+            $catalogPdpModel::saved(function (): void {
+                StorefrontCache::forgetCatalogMeta();
+                StorefrontCache::forgetPdpStatic();
+            });
+            $catalogPdpModel::deleted(function (): void {
+                StorefrontCache::forgetCatalogMeta();
+                StorefrontCache::forgetPdpStatic();
+            });
+        }
+
+        foreach ([ExpertEndorsement::class, Coupon::class] as $pdpModel) {
+            $pdpModel::saved(fn () => StorefrontCache::forgetPdpStatic());
+            $pdpModel::deleted(fn () => StorefrontCache::forgetPdpStatic());
+        }
+
+        NotificationTemplate::saved(fn () => StorefrontCache::forgetNotificationTemplates());
+        NotificationTemplate::deleted(fn () => StorefrontCache::forgetNotificationTemplates());
+
+        Queue::looping(function (): void {
+            StorefrontCache::resetLocalSettingsMemory();
+            app(NotificationConfigService::class)->applyRuntimeOverrides();
+        });
 
         foreach ([Ingredient::class, SubscriptionPlan::class, QuestionnaireQuestion::class] as $homeModel) {
             $homeModel::saved(fn () => StorefrontCache::forgetHomePageData());

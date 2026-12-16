@@ -10,14 +10,28 @@ use Illuminate\Support\Facades\Log;
 use Carbon\Carbon;
 use App\Services\Nutrition\NutritionLeadService;
 
-class ActivateDietSubscription
+class ActivateDietSubscription implements ShouldQueue
 {
+    use InteractsWithQueue;
+
+    public bool $afterCommit = true;
+
+    public string $queue = 'notifications';
+
+    public int $tries = 3;
+
+    /** @var array<int, int> */
+    public array $backoff = [10, 60, 180];
+
     /**
      * Handle the event.
      */
     public function handle(OrderPaid $event): void
     {
-        $order = $event->order;
+        $order = $event->order->fresh(['items.product', 'user']);
+        if (! $order || $order->payment_status !== 'paid' || $order->status === 'cancelled') {
+            return;
+        }
 
         foreach ($order->items as $item) {
             $product = $item->product;

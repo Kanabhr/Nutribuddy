@@ -2,6 +2,7 @@
 
 namespace App\Services\Ecommerce;
 
+use App\Jobs\SendLifecycleWhatsAppJob;
 use App\Models\Order;
 use App\Models\OrderReturn;
 use App\Models\OrderReturnHistory;
@@ -127,6 +128,49 @@ class OrderReturnAdminService
                     $refundService->initiateForReturn($lockedReturn, $adminId, $remark);
                 } elseif ($newStatus === 'completed') {
                     $this->handleManualCompletion($lockedReturn, $order, $adminId, $actorName);
+                }
+            }
+
+            if ($statusChanged && in_array($newStatus, ['approved', 'pickup_scheduled', 'rejected', 'completed'], true)) {
+                $returnId = $lockedReturn->id;
+                $orderId = $order->id;
+                $phone = $order->customer_phone ?: $order->shipping_phone;
+                $customerName = $order->customer_name ?: 'Customer';
+                $returnNumber = (string) $lockedReturn->return_number;
+                $orderNumber = (string) $order->order_number;
+                $refundFormatted = 'Rs. '.number_format((float) $lockedReturn->refund_amount, 2);
+
+                if ($phone) {
+                    $waEvent = match ($newStatus) {
+                        'approved', 'pickup_scheduled' => 'return_approved',
+                        'rejected' => 'return_rejected',
+                        'completed' => 'return_refund_completed',
+                        default => null,
+                    };
+
+                    if ($waEvent) {
+                        $waValues = $waEvent === 'return_refund_completed'
+                            ? [
+                                'customer_name' => $customerName,
+                                'return_number' => $returnNumber,
+                                'refund_amount' => $refundFormatted,
+                            ]
+                            : [
+                                'customer_name' => $customerName,
+                                'return_number' => $returnNumber,
+                                'order_number' => $orderNumber,
+                            ];
+
+                        SendLifecycleWhatsAppJob::dispatch(
+                            event: $waEvent,
+                            entityType: 'order_return',
+                            entityId: $returnId,
+                            phone: $phone,
+                            customerName: $customerName,
+                            values: $waValues,
+                            orderId: $orderId,
+                        );
+                    }
                 }
             }
 

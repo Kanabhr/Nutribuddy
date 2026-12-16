@@ -120,6 +120,11 @@ class DietPaymentService
                 ? $this->createRazorpayOrder($user, $plan, $subscription, $amountInPaise)
                 : $this->createCashfreeOrder($user, $plan, $subscription, $amountInRupees, $data['cycle'] ?? 'monthly');
         } catch (\Throwable $exception) {
+            // Remove orphan pending row if gateway order creation failed before reaching user.
+            if ($subscription->payment_status !== 'paid') {
+                $subscription->delete();
+            }
+
             Log::error('Diet plan payment order failed.', [
                 'subscription_id' => $subscription->id,
                 'exception' => $exception,
@@ -173,7 +178,7 @@ class DietPaymentService
         ];
     }
 
-    public function confirmCashfreeReturn(?string $orderId, ?string $subscriptionId): array
+    public function confirmCashfreeReturn(?string $orderId, ?string $subscriptionId, ?User $actingUser = null): array
     {
         if (! $subscriptionId && ! $orderId) {
             return ['success' => false, 'message' => 'Invalid payment return data.'];
@@ -192,6 +197,10 @@ class DietPaymentService
                 return ['success' => false, 'message' => 'Invalid payment return data.'];
             }
 
+            if ($actingUser && (int) $subscription->user_id !== (int) $actingUser->id) {
+                return ['success' => false, 'forbidden' => true, 'message' => 'Unauthorized payment verification attempt.'];
+            }
+
             $orderRef = ($orderId && ! str_contains($orderId, '{')) ? $orderId : $subscription->razorpay_order_id;
             $cfPaymentId = null;
 
@@ -202,8 +211,20 @@ class DietPaymentService
                 $cfSub = $cfSubService->getSubscription($subToCheck);
                 $status = strtoupper((string) ($cfSub['subscription_status'] ?? ''));
 
-                if (! in_array($status, ['ACTIVE', 'BANK_APPROVAL_PENDING', 'INITIALIZED'], true)) {
-                    return ['success' => false, 'message' => 'Subscription status: ' . ($status ?: 'Failed')];
+                if ($status === 'BANK_APPROVAL_PENDING') {
+                    \App\Models\Subscription::where('cashfree_subscription_id', $subToCheck)
+                        ->update(['status' => 'BANK_APPROVAL_PENDING']);
+
+                    return [
+                        'success' => false,
+                        'pending_approval' => true,
+                        'message' => 'Your bank mandate is awaiting approval. Your diet plan will activate automatically once confirmed.',
+                    ];
+                }
+
+                // Strictly reject INITIALIZED or failed mandates — never activate a subscription before Cashfree confirms ACTIVE!
+                if ($status !== 'ACTIVE') {
+                    return ['success' => false, 'message' => 'Subscription authorization not completed (Status: ' . ($status ?: 'Unknown') . ').'];
                 }
 
                 $cfPaymentId = $cfSub['cf_subscription_id'] ?? null;
@@ -211,7 +232,7 @@ class DietPaymentService
                 // Fallback for one-time Cashfree Orders
                 $baseUrl = \App\Services\Payments\CashfreePaymentService::resolveBaseUrl() . '/orders/';
                 $response = Http::acceptJson()
-                    ->withOptions(['verify' => config('app.env') === 'production'])
+                    ->withOptions(['verify' => ! app()->environment(['local', 'testing'])])
                     ->withHeaders($this->cashfreeHeaders())
                     ->get($baseUrl.urlencode((string) $orderRef));
 

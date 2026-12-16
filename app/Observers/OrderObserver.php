@@ -24,12 +24,17 @@ class OrderObserver
      */
     public function created(Order $order): void
     {
+        $isCod = in_array(strtolower((string) $order->payment_method), ['cod', 'cash_on_delivery'], true);
+
         // Push COD orders to Shiprocket immediately upon creation
-        if (in_array(strtolower($order->payment_method), ['cod', 'cash_on_delivery'])) {
+        if ($isCod) {
             PushOrderToShiprocket::dispatch($order);
         }
 
-        SendOrderNotification::dispatch($order->id, NotificationEvents::PLACED);
+        // Send Order Placed alert immediately only when COD or already paid (never for unpaid pending legacy orders).
+        if ($isCod || $order->payment_status === 'paid') {
+            SendOrderNotification::dispatch($order->id, NotificationEvents::PLACED);
+        }
     }
 
     /**

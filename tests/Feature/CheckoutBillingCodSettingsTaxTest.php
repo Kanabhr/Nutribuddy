@@ -14,6 +14,7 @@ use App\Models\Inventory;
 use App\Models\Order;
 use App\Models\Product;
 use App\Models\ProductSubscription;
+use App\Models\ProductSubscriptionIntent;
 use App\Models\ProductSubscriptionPlan;
 use App\Models\ProductVariant;
 use App\Models\Setting;
@@ -23,6 +24,7 @@ use App\Services\Checkout\CheckoutSummaryService;
 use App\Services\Checkout\OrderPlacementService;
 use App\Services\PricingService;
 use App\Services\ProductSubscriptionFulfillmentService;
+use App\Services\Subscriptions\ProductSubscriptionService;
 use Illuminate\Foundation\Http\Middleware\ValidateCsrfToken;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Storage;
@@ -235,7 +237,8 @@ class CheckoutBillingCodSettingsTaxTest extends TestCase
             ])
             ->assertOk();
 
-        $sub = ProductSubscription::query()->firstOrFail();
+        $intent = ProductSubscriptionIntent::query()->firstOrFail();
+        $sub = app(ProductSubscriptionService::class)->finalizeAuthorizedIntent($intent, 'ACTIVE');
         $this->assertFalse((bool) $sub->billing_same_as_shipping);
         $this->assertSame('Neha Kulkarni', data_get($sub->billing_address, 'name'));
         $this->assertSame('15 FC Road', data_get($sub->billing_address, 'address_line_1'));

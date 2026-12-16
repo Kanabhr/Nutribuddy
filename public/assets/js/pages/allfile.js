@@ -741,7 +741,7 @@
             const subscriptionCta = document.getElementById('pdpSubscriptionCta');
             if (subscriptionCta && selectedPlan) {
                 const m1 = selectedPlan.dataset.planM1 || '0';
-                subscriptionCta.textContent = formatTemplate(pdpI18n.startSubscriptionTemplate || 'Start my subscription · :amount today', {
+                subscriptionCta.textContent = formatTemplate(pdpI18n.startSubscriptionTemplate || 'Start subscription · Month 1 :amount', {
                     amount: formatMoney(m1)
                 });
             }
@@ -764,7 +764,7 @@
                 rowsContainer.innerHTML = Array.from({ length: months }, (_, idx) => {
                     const monthNum = idx + 1;
                     const label = monthNum === 1
-                        ? (pdpI18n.month1Today || 'Month 1 (today)')
+                        ? (pdpI18n.month1Today || 'Month 1 (starts next month)')
                         : formatTemplate(pdpI18n.monthNTemplate || 'Month :number', { number: monthNum });
                     const amount = monthNum === 1 ? m1 : monthly;
                     return `<div data-plan-row="${monthNum}"><span>${label}</span><strong>${formatMoney(amount)}</strong></div>`;
@@ -4144,6 +4144,8 @@ window.addEventListener("DOMContentLoaded", () => {
                         const verifyPayload = await verifyRes.json().catch(() => ({}));
                         if (verifyRes.ok && verifyPayload.success) {
                             window.location.href = verifyPayload.redirect_url || `/user/orders/${verifyPayload.order_id || orderId}/detail`;
+                        } else if (verifyRes.status >= 500 && intentUuid) {
+                            window.location.href = `/user/checkout/intent/${encodeURIComponent(intentUuid)}/processing`;
                         } else {
                             resetBtn();
                             await reportPaymentFailure(intentUuid, verifyPayload.message || 'Payment verification failed.');
@@ -4154,10 +4156,13 @@ window.addEventListener("DOMContentLoaded", () => {
                             }
                         }
                     } catch (e) {
+                        if (intentUuid) {
+                            window.location.href = `/user/checkout/intent/${encodeURIComponent(intentUuid)}/processing`;
+                            return;
+                        }
                         resetBtn();
-                        await reportPaymentFailure(intentUuid, 'Payment verification check failed.');
                         if (typeof window.openPaymentFailedModal === 'function') {
-                            window.openPaymentFailedModal('Payment verification could not complete. Your cart items are preserved — please retry.');
+                            window.openPaymentFailedModal('Payment verification could not complete. Please check My Orders before retrying.');
                         } else if (typeof nbToast === 'function') {
                             nbToast('Payment verification check failed.', 'error');
                         }

@@ -35,13 +35,33 @@ class DietPaymentController extends Controller
 
     public function handleCashfreeReturn(Request $request, DietPaymentService $payments)
     {
-        $orderId = $request->input('order_id') ?: $request->query('order_id');
-        $subscriptionId = $request->input('subscription_id') ?: $request->query('subscription_id');
+        // Convert cross-site Cashfree POST redirects into 303 GET so SameSite=Lax session cookies survive.
+        if ($request->isMethod('post')) {
+            $params = array_filter([
+                'order_id' => $request->input('order_id') ?: $request->query('order_id'),
+                'subscription_id' => $request->input('subscription_id') ?: $request->query('subscription_id'),
+            ], fn ($v) => filled($v));
 
-        $result = $payments->confirmCashfreeReturn($orderId, $subscriptionId);
+            return redirect()->route('diet.payment.cashfree.return', $params, 303);
+        }
+
+        if (! $request->user()) {
+            return redirect()->guest(route('frontend.login'));
+        }
+
+        $orderId = $request->query('order_id');
+        $subscriptionId = $request->query('subscription_id');
+
+        $result = $payments->confirmCashfreeReturn($orderId, $subscriptionId, $request->user());
+
+        if (! empty($result['forbidden'])) {
+            abort(403, $result['message']);
+        }
 
         if (! $result['success']) {
-            return redirect()->route('diet_chart')->with('error', $result['message']);
+            $flashType = ! empty($result['pending_approval']) ? 'info' : 'error';
+
+            return redirect()->route('diet_chart')->with($flashType, $result['message']);
         }
 
         // Rule 1: if the purchased plan needs more answers, send the user to the questionnaire.
@@ -87,10 +107,28 @@ class DietPaymentController extends Controller
         }
 
         $payload = $request->all();
+        $eventType = strtoupper((string) ($payload['type'] ?? $payload['event'] ?? 'UNKNOWN'));
         $subDetails = $payload['data']['subscription_details'] ?? [];
         $subId = $subDetails['subscription_id'] ?? null;
         $orderData = $payload['data']['order'] ?? [];
         $orderId = $orderData['order_id'] ?? $subId;
+        $cfPaymentId = (string) ($payload['data']['payment']['cf_payment_id'] ?? $payload['data']['payment_details']['cf_payment_id'] ?? '');
+        $eventKey = 'cfdiet:'.hash('sha256', "{$eventType}:{$orderId}:{$cfPaymentId}:{$timestamp}");
+
+        $existingWebhook = \App\Models\WebhookEvent::where('event_key', $eventKey)->first();
+        if ($existingWebhook && $existingWebhook->processed) {
+            return response()->json(['status' => 'already_processed']);
+        }
+
+        $webhookEvent = \App\Models\WebhookEvent::updateOrCreate(
+            ['event_key' => $eventKey],
+            [
+                'event_type' => $eventType,
+                'payload' => ['type' => $eventType, 'order_id' => $orderId, 'cf_payment_id' => $cfPaymentId ?: null],
+                'processed' => false,
+                'received_at' => now(),
+            ]
+        );
 
         if ($orderId) {
             $subscription = \App\Models\DietSubscription::where('razorpay_order_id', $orderId)->first();
@@ -98,6 +136,8 @@ class DietPaymentController extends Controller
                 $payments->confirmCashfreeReturn($orderId, (string) $subscription->id);
             }
         }
+
+        $webhookEvent->update(['processed' => true]);
 
         return response()->json(['status' => 'ok']);
     }
