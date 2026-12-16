@@ -27,7 +27,7 @@
         }
         .nb-home-popup-dialog {
             position: relative;
-            width: min(92vw, 480px);
+            width: min(92vw, 575px);
             max-height: 85vh;
             border-radius: 20px;
             overflow: hidden;

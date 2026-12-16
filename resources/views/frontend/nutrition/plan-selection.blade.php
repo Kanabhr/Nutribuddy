@@ -24,7 +24,7 @@
                     </div>
                     <div class="diet-editorial-actions">
                         <a class="diet-hero-btn" href="#pricing">View Plans</a>
-                        <a class="diet-hero-link" href="{{ route('product') }}">Shop Wellness Gummies</a>
+                        <a class="diet-hero-link" href="{{ route('product') }}">Shop Our Products</a>
                     </div>
                 </div>
                 <div class="diet-editorial-collage">

@@ -1108,4 +1108,172 @@ class ProductSectionRegressionTest extends TestCase
         $this->assertMatchesRegularExpression('/\.pdp-family-combo-image \{[^}]*padding:\s*0;/s', $productCss);
         $this->assertMatchesRegularExpression('/\.pdp-family-combo-image img \{[^}]*object-fit:\s*cover;/s', $productCss);
     }
+
+    public function test_variant_modal_places_add_to_cart_beside_more_details_and_qty_stepper_in_summary(): void
+    {
+        $html = $this->get(route('home'))
+            ->assertOk()
+            ->getContent();
+
+        $modalStart = strpos($html, 'id="nbVariantModal"');
+        $this->assertNotFalse($modalStart);
+
+        $moreWrapStart = strpos($html, 'class="nb-variant-modal__more-wrap"', $modalStart);
+        $summaryStart = strpos($html, 'class="nb-variant-modal__summary"', $modalStart);
+        $this->assertNotFalse($moreWrapStart);
+        $this->assertNotFalse($summaryStart);
+        $this->assertGreaterThan($moreWrapStart, $summaryStart);
+
+        $moreWrapHtml = substr($html, $moreWrapStart, $summaryStart - $moreWrapStart);
+        $this->assertStringContainsString('id="nbVariantModalDetailsLink"', $moreWrapHtml);
+        $this->assertStringContainsString('id="nbVariantModalAdd"', $moreWrapHtml);
+        $this->assertLessThan(
+            strpos($moreWrapHtml, 'id="nbVariantModalAdd"'),
+            strpos($moreWrapHtml, 'id="nbVariantModalDetailsLink"')
+        );
+
+        $summaryEnd = strpos($html, '<div class="footer-band"', $summaryStart);
+        $summaryHtml = $summaryEnd !== false
+            ? substr($html, $summaryStart, $summaryEnd - $summaryStart)
+            : substr($html, $summaryStart, 1200);
+        $this->assertStringNotContainsString('id="nbVariantModalAdd"', $summaryHtml);
+        $this->assertStringContainsString('class="nb-variant-modal__price-qty-row"', $summaryHtml);
+        $this->assertStringContainsString('id="nbVariantModalQtyWrap"', $summaryHtml);
+        $this->assertStringContainsString('data-nb-variant-qty-dec', $summaryHtml);
+        $this->assertStringContainsString('id="nbVariantModalQty"', $summaryHtml);
+        $this->assertStringContainsString('data-nb-variant-qty-inc', $summaryHtml);
+
+        $desktopCss = file_get_contents(public_path('assets/css/frontendstyle.css'));
+        $this->assertMatchesRegularExpression('/\.nb-variant-modal__more-wrap\s*\{[^}]*display:\s*flex;/s', $desktopCss);
+        $this->assertStringContainsString('.nb-variant-modal__qty {', $desktopCss);
+
+        $responsiveCss = file_get_contents(public_path('assets/css/frontendresponsive.css'));
+        $this->assertMatchesRegularExpression('/\.nb-variant-modal__price-qty-row\s*\{[^}]*flex-direction:\s*row;[^}]*flex-wrap:\s*nowrap;/s', $responsiveCss);
+        $this->assertMatchesRegularExpression('/\.nb-variant-modal__more-wrap\s*\{[^}]*display:\s*grid;[^}]*grid-template-columns:\s*repeat\(2,\s*minmax\(0,\s*1fr\)\);/s', $responsiveCss);
+
+        $frontendJs = file_get_contents(public_path('assets/js/frontendscript.js'));
+        $this->assertStringContainsString('function updateVariantModalDisplayedPrice(variant, qty = 1)', $frontendJs);
+        $this->assertStringContainsString('updateVariantModalDisplayedPrice(variant, nextQty);', $frontendJs);
+        $this->assertStringContainsString('const selectedQty = syncVariantModalQtyControls();', $frontendJs);
+        $this->assertStringContainsString('addToCart(productId, selectedQty, variant?.id || null, variantModalAdd)', $frontendJs);
+    }
+
+    public function test_explore_family_uses_product_card_markup_and_variant_modal_flow(): void
+    {
+        $category = Category::factory()->create(['name' => 'Gummies', 'slug' => 'multivitamins', 'is_active' => true]);
+
+        $primaryProduct = Product::factory()->create([
+            'category_id' => $category->id,
+            'name' => 'Primary Gummies',
+            'slug' => 'primary-gummies',
+            'is_active' => true,
+            'is_combo' => false,
+            'base_price' => 499.00,
+        ]);
+        ProductVariant::create([
+            'product_id' => $primaryProduct->id,
+            'name' => 'Default',
+            'sku' => 'PRIM-01',
+            'price' => 499.00,
+            'is_active' => true,
+            'is_default' => true,
+        ]);
+
+        $familyProduct = Product::factory()->create([
+            'category_id' => $category->id,
+            'name' => 'Family Choice Gummies',
+            'slug' => 'family-choice-gummies',
+            'is_active' => true,
+            'is_combo' => false,
+            'base_price' => 599.00,
+        ]);
+        $variantOne = ProductVariant::create([
+            'product_id' => $familyProduct->id,
+            'name' => 'Mango 30 pcs',
+            'sku' => 'FAM-01',
+            'price' => 599.00,
+            'attributes' => ['Flavour' => 'Mango', 'Size' => '30 pcs'],
+            'is_active' => true,
+            'is_default' => true,
+        ]);
+        ProductVariant::create([
+            'product_id' => $familyProduct->id,
+            'name' => 'Grape 60 pcs',
+            'sku' => 'FAM-02',
+            'price' => 999.00,
+            'attributes' => ['Flavour' => 'Grape', 'Size' => '60 pcs'],
+            'is_active' => true,
+            'is_default' => false,
+        ]);
+
+        $comboProduct = Product::factory()->create([
+            'category_id' => $category->id,
+            'name' => 'Family Combo Pack',
+            'slug' => 'family-combo-pack',
+            'is_active' => true,
+            'is_combo' => true,
+            'base_price' => 899.00,
+        ]);
+        ProductComboItem::create([
+            'combo_product_id' => $comboProduct->id,
+            'child_variant_id' => $variantOne->id,
+            'quantity' => 1,
+        ]);
+
+        $html = $this->get(route('product.show', $primaryProduct->slug))
+            ->assertOk()
+            ->getContent();
+
+        $familyStart = strpos($html, 'data-pdp-family');
+        $this->assertNotFalse($familyStart);
+        $familyEnd = strpos($html, '</section>', $familyStart);
+        $familyHtml = substr($html, $familyStart, $familyEnd - $familyStart);
+
+        $this->assertStringContainsString('class="pdp-family-card"', $familyHtml);
+        $this->assertStringContainsString('pdp-family-variants', $familyHtml);
+        $this->assertStringContainsString('data-family-add-btn', $familyHtml);
+        $this->assertStringContainsString('Family Choice Gummies', $familyHtml);
+        $this->assertStringContainsString('Family Combo Pack', $familyHtml);
+        $this->assertStringContainsString('&quot;stock_qty&quot;:', $familyHtml);
+        $this->assertStringContainsString('&quot;track_stock&quot;:', $familyHtml);
+
+        $allFileJs = file_get_contents(public_path('assets/js/pages/allfile.js'));
+        $this->assertStringContainsString('window.openVariantModal(card, addBtn)', $allFileJs);
+        $this->assertStringContainsString("card.addEventListener('nb:variant-added'", $allFileJs);
+
+        $frontendJs = file_get_contents(public_path('assets/js/frontendscript.js'));
+        $this->assertStringContainsString('globalThis.openVariantModal = openVariantModal;', $frontendJs);
+        $this->assertStringContainsString("new CustomEvent('nb:variant-added'", $frontendJs);
+        $this->assertStringContainsString('if (card && openVariantModal(card, btn))', $frontendJs);
+
+        $catalogHtml = $this->get(route('product'))->assertOk()->getContent();
+        $this->assertStringContainsString('Family Combo Pack', $catalogHtml);
+        $this->assertStringContainsString('&quot;name&quot;:&quot;Combo Pack&quot;', preg_replace('/\s+/', ' ', $catalogHtml));
+    }
+
+    public function test_return_policy_page_renders_with_privacy_policy_list_styles(): void
+    {
+        $this->get(route('return-policy'))
+            ->assertOk()
+            ->assertSee('return-text-wrap', false)
+            ->assertSee('return-block', false)
+            ->assertSee('Return & Refund Policy', false);
+
+        $styleCss = file_get_contents(public_path('assets/css/frontendstyle.css'));
+        $this->assertMatchesRegularExpression('/\.return-block p,\s*\.return-block li\s*\{[^}]*font-family:\s*\'DM Sans\',\s*sans-serif;[^}]*line-height:\s*1\.8;/s', $styleCss);
+        $this->assertMatchesRegularExpression('/\.return-block ul\s*\{[^}]*margin:\s*0 0 18px 20px;/s', $styleCss);
+    }
+
+    public function test_cart_popup_updates_sync_checkout_and_cart_page_summaries(): void
+    {
+        $frontendJs = file_get_contents(public_path('assets/js/frontendscript.js'));
+        $this->assertStringContainsString('function notifyCartUpdated(source = \'popup\')', $frontendJs);
+        $this->assertStringContainsString("notifyCartUpdated('popup');", $frontendJs);
+        $this->assertStringContainsString('globalThis.nbSyncHeaderCartFromPage =', $frontendJs);
+
+        $allFileJs = file_get_contents(public_path('assets/js/pages/allfile.js'));
+        $this->assertStringContainsString("document.addEventListener('nb:cart-updated'", $allFileJs);
+        $this->assertStringContainsString('await loadCartSummary();', $allFileJs);
+        $this->assertStringContainsString('window.nbSyncHeaderCartFromPage?.();', $allFileJs);
+    }
 }
