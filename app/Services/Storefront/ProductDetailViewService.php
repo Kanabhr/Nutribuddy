@@ -76,55 +76,68 @@ class ProductDetailViewService
             function (): array {
                 $familyProducts = Product::query()
                     ->where('is_active', true)
-                    ->with(['inventory', 'product.taxRate'])
-                    ->orderBy('position')
-                    ->orderBy('id'),
-                'subscriptionPlans' => fn ($query) => $query->where('is_active', true)->orderBy('sort_order')->orderBy('duration_months'),
-            ])
-            ->withCount(['reviews as reviews_count' => fn ($query) => $query->where('is_active', true)])
-            ->withAvg(['reviews as reviews_avg_rating' => fn ($query) => $query->where('is_active', true)], 'rating')
-            ->orderByDesc('is_featured')
-            ->orderBy('id')
-            ->get();
+                    ->where(function ($query) {
+                        $query->where('is_combo', false)->orWhereNull('is_combo');
+                    })
+                    ->with([
+                        'primaryImage',
+                        'category',
+                        'images',
+                        'taxRate',
+                        'variants' => fn ($query) => $query
+                            ->where('is_active', true)
+                            ->with(['inventory', 'product.taxRate'])
+                            ->orderBy('position')
+                            ->orderBy('id'),
+                        'subscriptionPlans' => fn ($query) => $query->where('is_active', true)->orderBy('sort_order')->orderBy('duration_months'),
+                    ])
+                    ->orderByDesc('is_featured')
+                    ->orderBy('id')
+                    ->get();
+
+                $familyComboProducts = Product::query()
+                    ->where('is_active', true)
+                    ->where('is_combo', true)
+                    ->with([
+                        'primaryImage',
+                        'category',
+                        'images',
+                        'taxRate',
+                        'variants' => fn ($query) => $query
+                            ->where('is_active', true)
+                            ->with(['inventory', 'product.taxRate'])
+                            ->orderBy('position')
+                            ->orderBy('id'),
+                        'comboItems.childVariant.product.primaryImage',
+                        'comboItems.childVariant.product.images',
+                        'comboItems.childVariant.inventory',
+                        'subscriptionPlans' => fn ($query) => $query->where('is_active', true)->orderBy('sort_order')->orderBy('duration_months'),
+                    ])
+                    ->orderByDesc('is_featured')
+                    ->orderBy('id')
+                    ->get();
+
+                $storewideSubscriptionPlans = ProductSubscriptionPlan::query()
+                    ->whereNull('product_id')
+                    ->where('is_active', true)
+                    ->orderBy('sort_order')
+                    ->orderBy('duration_months')
+                    ->get();
+
+                return compact('familyProducts', 'familyComboProducts', 'storewideSubscriptionPlans');
+            }
+        );
+
+        $familyProducts = $sharedCatalog['familyProducts'];
+        $familyComboProducts = $sharedCatalog['familyComboProducts'];
+        $storewideSubscriptionPlans = $sharedCatalog['storewideSubscriptionPlans'];
 
         if (! $product->is_combo) {
-            $currentFamilyProduct = $familyProducts->firstWhere('id', $product->id) ?? $product;
-            $familyProducts = collect([$currentFamilyProduct])
+            $familyProducts = collect([$product])
                 ->concat($familyProducts->where('id', '!=', $product->id))
                 ->unique('id')
                 ->values();
         }
-
-        $familyComboProducts = Product::query()
-            ->where('is_active', true)
-            ->where('is_combo', true)
-            ->with([
-                'primaryImage',
-                'category',
-                'images',
-                'taxRate',
-                'variants' => fn ($query) => $query
-                    ->where('is_active', true)
-                    ->with(['inventory', 'product.taxRate'])
-                    ->orderBy('position')
-                    ->orderBy('id'),
-                'comboItems.childVariant.product.primaryImage',
-                'comboItems.childVariant.product.images',
-                'comboItems.childVariant.inventory',
-                'subscriptionPlans' => fn ($query) => $query->where('is_active', true)->orderBy('sort_order')->orderBy('duration_months'),
-            ])
-            ->withCount(['reviews as reviews_count' => fn ($query) => $query->where('is_active', true)])
-            ->withAvg(['reviews as reviews_avg_rating' => fn ($query) => $query->where('is_active', true)], 'rating')
-            ->orderByDesc('is_featured')
-            ->orderBy('id')
-            ->get();
-
-        $storewideSubscriptionPlans = ProductSubscriptionPlan::query()
-            ->whereNull('product_id')
-            ->where('is_active', true)
-            ->orderBy('sort_order')
-            ->orderBy('duration_months')
-            ->get();
 
         $reviewState = 'guest';
         $userReview = null;
@@ -303,6 +316,12 @@ class ProductDetailViewService
             'ingredients.category',
             'comboItems.childVariant.product.primaryImage',
             'comboItems.childVariant.product.images',
+            'comboItems.childVariant.product.ingredients' => fn ($query) => $query
+                ->where('is_active', true)
+                ->orderBy('sort_order')
+                ->orderBy('id'),
+            'comboItems.childVariant.product.ingredients.benefits',
+            'comboItems.childVariant.product.ingredients.category',
             'comboItems.childVariant.inventory',
             'subscriptionPlans' => fn ($query) => $query->where('is_active', true)->orderBy('sort_order')->orderBy('duration_months'),
             'subscriptionPlans.freeGiftVariant',
@@ -319,21 +338,6 @@ class ProductDetailViewService
             ->withAvg(['reviews' => fn ($query) => $query->where('is_active', true)], 'rating');
     }
 
-    /** Resolve the first valid image URL configured on a product without falling back to placeholders. */
-    private function resolveFirstProductImageUrl(?Product $product): ?string
-    {
-        if (! $product) {
-            return null;
-        }
-
-        $candidates = array_merge(
-            [$product->card_image_path, $product->primaryImage?->image_path],
-            $product->images->sortBy([['is_primary', 'desc'], ['sort_order', 'asc'], ['id', 'asc']])->pluck('image_path')->all()
-        );
-
-        return Product::resolveFirstExistingImage($candidates);
-    }
-
     private function resolveGalleryUrls(Product $product, string $defaultImageUrl): Collection
     {
         $galleryUrls = $product->images
@@ -346,22 +350,7 @@ class ProductDetailViewService
             $cardFallback = Product::resolveFirstExistingImage(
                 [$product->card_image_path, $product->card_hover_image_path]
             );
-
-            if ($cardFallback !== null) {
-                $galleryUrls = collect([$cardFallback]);
-            } elseif ($product->is_combo) {
-                $comboChildImages = $product->comboItems
-                    ->map(fn ($comboItem) => $this->resolveFirstProductImageUrl($comboItem->childVariant?->product))
-                    ->filter()
-                    ->unique()
-                    ->values();
-
-                $galleryUrls = $comboChildImages->isNotEmpty()
-                    ? $comboChildImages
-                    : collect([$defaultImageUrl]);
-            } else {
-                $galleryUrls = collect([$defaultImageUrl]);
-            }
+            $galleryUrls = collect([$cardFallback ?: $defaultImageUrl]);
         }
 
         return $galleryUrls;
@@ -748,6 +737,17 @@ class ProductDetailViewService
     {
         $ingredients = $product->ingredients->where('is_active', true)->values();
 
+        if ($ingredients->isEmpty() && $product->is_combo) {
+            $ingredients = $product->comboItems
+                ->map(fn ($item) => $item->childVariant?->product?->ingredients)
+                ->filter()
+                ->flatten(1)
+                ->where('is_active', true)
+                ->unique('id')
+                ->sortBy([['sort_order', 'asc'], ['id', 'asc']])
+                ->values();
+        }
+
         $heading = trim((string) ($product->ingredients_heading ?? ''));
         $rawTitle = trim((string) ($product->ingredients_title ?? ''));
         $title = $rawTitle !== '' ? HtmlSanitizer::clean($rawTitle) : '';
@@ -1059,54 +1059,19 @@ class ProductDetailViewService
             || str_contains(strtolower(trim((string) $attributeName)), 'suitable');
         $isSizeAttribute = static fn ($attributeName) => in_array(strtolower(trim((string) $attributeName)), ['size', 'pack size'], true);
 
-        $resolveFamilyImage = fn (?Product $familyProduct): string => $this->resolveFirstProductImageUrl($familyProduct) ?: $defaultImageUrl;
-
-        $resolveFamilyHoverImage = static function (?Product $familyProduct, string $primaryUrl): string {
+        $resolveFamilyImage = function (?Product $familyProduct) use ($currentProduct, $defaultImageUrl): string {
             if (! $familyProduct) {
-                return $primaryUrl;
+                return $defaultImageUrl;
             }
+            $image = $familyProduct->id === $currentProduct->id
+                ? ($familyProduct->images->firstWhere('is_primary', true) ?: $familyProduct->images->first())
+                : ($familyProduct->primaryImage ?: $familyProduct->images->first());
+            $imagePath = $familyProduct->card_image_path ?: $image?->image_path;
 
-            $candidates = array_merge(
-                [$familyProduct->card_hover_image_path],
-                $familyProduct->images->sortBy([['is_primary', 'desc'], ['sort_order', 'asc'], ['id', 'asc']])->pluck('image_path')->all()
-            );
-
-            foreach ($candidates as $candidate) {
-                $resolved = Product::resolveImageUrl($candidate);
-                if ($resolved !== null && $resolved !== $primaryUrl) {
-                    return $resolved;
-                }
-            }
-
-            return $primaryUrl;
+            return Product::resolveImageUrl($imagePath, (string) config('storefront.default_product_image', 'img/product2.png')) ?: $defaultImageUrl;
         };
 
-        $mapVariantsPayload = static fn (Collection $pool): array => $pool->map(function ($v) {
-            $inv = $v->inventory;
-            $sq = (int) ($inv?->stock_qty ?? 0);
-            $ts = (bool) ($inv?->track_stock ?? false);
-            $reserved = (int) ($inv?->reserved_qty ?? 0);
-            $cleanAttrs = [];
-            foreach ($v->attributes ?? [] as $k => $val) {
-                $cleanVal = trim((string) $val);
-                if ($cleanVal !== '') {
-                    $cleanAttrs[(string) $k] = $cleanVal;
-                }
-            }
-
-            return [
-                'id' => $v->id,
-                'name' => $v->name,
-                'attributes' => $cleanAttrs,
-                'price' => (float) $v->display_price,
-                'compare_price' => (float) ($v->display_compare_price ?? 0),
-                'stock_qty' => max(0, $sq - $reserved),
-                'track_stock' => $ts,
-                'available' => ! $ts || (($inv?->is_in_stock ?? true) && ($sq - $reserved) > 0),
-            ];
-        })->values()->all();
-
-        $individual = $familyProducts->map(function (Product $familyProduct) use ($isAgeAttribute, $isSizeAttribute, $resolveFamilyImage, $resolveFamilyHoverImage, $mapVariantsPayload) {
+        $individual = $familyProducts->map(function (Product $familyProduct) use ($isAgeAttribute, $isSizeAttribute, $resolveFamilyImage) {
             $activeVariants = $familyProduct->variants
                 ->filter(fn ($v) => $v->is_active)
                 ->sortBy([['is_default', 'desc'], ['position', 'asc'], ['id', 'asc']])
@@ -1175,12 +1140,31 @@ class ProductDetailViewService
                 $defaultLabel = trim((string) ($defaultVariant->name ?? ''));
             }
 
-            $variantsPayload = $mapVariantsPayload($pool);
+            $variantsPayload = $pool->map(function ($v) {
+                $inv = $v->inventory;
+                $sq = (int) ($inv?->stock_qty ?? 0);
+                $ts = (bool) ($inv?->track_stock ?? false);
+                $cleanAttrs = [];
+                foreach ($v->attributes ?? [] as $k => $val) {
+                    $cleanVal = trim((string) $val);
+                    if ($cleanVal !== '') {
+                        $cleanAttrs[(string) $k] = $cleanVal;
+                    }
+                }
+
+                return [
+                    'id' => $v->id,
+                    'name' => $v->name,
+                    'attributes' => $cleanAttrs,
+                    'price' => (float) $v->display_price,
+                    'compare_price' => (float) ($v->display_compare_price ?? 0),
+                    'available' => ! $ts || (($inv?->is_in_stock ?? true) && ($sq - (int) ($inv?->reserved_qty ?? 0)) > 0),
+                ];
+            })->values()->all();
 
             $defaultInv = $defaultVariant?->inventory;
             $isAvailable = ! $defaultInv || ! $defaultInv->track_stock
                 || (($defaultInv->is_in_stock ?? true) && ((int) $defaultInv->stock_qty - (int) $defaultInv->reserved_qty) > 0);
-            $primaryImageUrl = $resolveFamilyImage($familyProduct);
 
             return [
                 'product' => $familyProduct,
@@ -1199,16 +1183,13 @@ class ProductDetailViewService
                 'defaultLabel' => $defaultLabel,
                 'variantsPayload' => $variantsPayload,
                 'isAvailable' => $isAvailable,
-                'imageUrl' => $primaryImageUrl,
-                'hoverImageUrl' => $resolveFamilyHoverImage($familyProduct, $primaryImageUrl),
-                'reviewCount' => (int) ($familyProduct->reviews_count ?? 0),
-                'rating' => (float) ($familyProduct->reviews_avg_rating ?? 0),
+                'imageUrl' => $resolveFamilyImage($familyProduct),
             ];
         });
 
         $comboImageLimit = max(1, (int) config('storefront.family_combo_image_limit', 3));
 
-        $combos = $familyComboProducts->map(function (Product $comboPack) use ($storewideSubscriptionPlans, $defaultImageUrl, $comboImageLimit, $mapVariantsPayload) {
+        $combos = $familyComboProducts->map(function (Product $comboPack) use ($storewideSubscriptionPlans, $resolveFamilyImage, $comboImageLimit) {
             $activeVariants = $comboPack->variants
                 ->filter(fn ($v) => $v->is_active)
                 ->sortBy([['is_default', 'desc'], ['position', 'asc'], ['id', 'asc']])
@@ -1219,36 +1200,23 @@ class ProductDetailViewService
             $saving = max(0, $comparePrice - $price);
 
             $images = collect();
-            $comboOwnImage = $this->resolveFirstProductImageUrl($comboPack);
-
-            if ($comboOwnImage !== null) {
-                $images->push([
-                    'src' => $comboOwnImage,
-                    'alt' => $comboPack->name,
-                ]);
-            } else {
-                foreach ($comboPack->comboItems as $comboItem) {
-                    $childProd = $comboItem->childVariant?->product;
-                    if (! $childProd) {
-                        continue;
-                    }
-                    $childImgUrl = $this->resolveFirstProductImageUrl($childProd);
-                    if ($childImgUrl === null) {
-                        continue;
-                    }
-                    $repeatCount = max(1, (int) $comboItem->quantity);
-                    for ($qIdx = 0; $qIdx < $repeatCount && $images->count() < $comboImageLimit; $qIdx++) {
-                        $images->push([
-                            'src' => $childImgUrl,
-                            'alt' => $childProd->name,
-                        ]);
-                    }
+            foreach ($comboPack->comboItems as $comboItem) {
+                $childProd = $comboItem->childVariant?->product;
+                if (! $childProd) {
+                    continue;
+                }
+                $childImgUrl = $resolveFamilyImage($childProd);
+                $repeatCount = max(1, (int) $comboItem->quantity);
+                for ($qIdx = 0; $qIdx < $repeatCount && $images->count() < $comboImageLimit; $qIdx++) {
+                    $images->push([
+                        'src' => $childImgUrl,
+                        'alt' => $childProd->name,
+                    ]);
                 }
             }
-
             if ($images->isEmpty()) {
                 $images->push([
-                    'src' => $defaultImageUrl,
+                    'src' => $resolveFamilyImage($comboPack),
                     'alt' => $comboPack->name,
                 ]);
             }
@@ -1283,34 +1251,10 @@ class ProductDetailViewService
             $selfAvailable = ! $inv || ! $inv->track_stock
                 || (($inv->is_in_stock ?? true) && ((int) $inv->stock_qty - (int) $inv->reserved_qty) > 0);
             $isAvailable = $selfAvailable && $this->isComboChildrenAvailable($comboPack);
-            $primaryImg = $images->first()['src'] ?? $defaultImageUrl;
-            $hoverImg = collect($images)->skip(1)->pluck('src')->first(fn ($src) => $src && $src !== $primaryImg) ?? $primaryImg;
-            $comboVariantsPayload = collect($mapVariantsPayload($activeVariants))
-                ->map(function (array $item) use ($isAvailable) {
-                    $item['available'] = $item['available'] && $isAvailable;
-
-                    return $item;
-                })
-                ->values()
-                ->all();
-
-            if (empty($comboVariantsPayload)) {
-                $comboVariantsPayload = [[
-                    'id' => $variant?->id,
-                    'name' => trim((string) ($variant?->name ?: ($comboPack->pack_size ?: 'Combo Pack'))),
-                    'attributes' => [],
-                    'price' => $price,
-                    'compare_price' => $comparePrice,
-                    'stock_qty' => (int) ($inv?->stock_qty ?? 0),
-                    'track_stock' => (bool) ($inv?->track_stock ?? false),
-                    'available' => $isAvailable,
-                ]];
-            }
 
             return [
                 'product' => $comboPack,
                 'variant' => $variant,
-                'variantsPayload' => $comboVariantsPayload,
                 'price' => $price,
                 'comparePrice' => $comparePrice,
                 'saving' => $saving,
@@ -1320,10 +1264,7 @@ class ProductDetailViewService
                 'factLabel' => $factLabel,
                 'minRenewal' => $minRenewal,
                 'isAvailable' => $isAvailable,
-                'primaryImg' => $primaryImg,
-                'hoverImageUrl' => $hoverImg,
-                'reviewCount' => (int) ($comboPack->reviews_count ?? 0),
-                'rating' => (float) ($comboPack->reviews_avg_rating ?? 0),
+                'primaryImg' => $images->first()['src'] ?? $resolveFamilyImage($comboPack),
             ];
         });
 
