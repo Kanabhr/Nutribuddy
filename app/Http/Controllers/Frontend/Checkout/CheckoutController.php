@@ -17,8 +17,13 @@ use App\Services\Checkout\CodOtpService;
 use App\Services\Checkout\OrderPlacementService;
 use App\Services\Checkout\StateCityService;
 use App\Services\Payments\CashfreePaymentService;
+use App\Services\Payments\RazorpayPaymentService;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Log;
+use Illuminate\View\View;
 
 class CheckoutController extends Controller
 {
@@ -211,6 +216,7 @@ class CheckoutController extends Controller
                 ->where('uuid', $validated['intent_uuid'])
                 ->first();
 
+            // Never clobber an intent that is already completed, stock_conflict, or actively processing bank auth.
             if ($intent && $intent->status === 'initiated') {
                 $intent->forceFill([
                     'status' => 'failed',
@@ -223,6 +229,91 @@ class CheckoutController extends Controller
             'success' => true,
             'can_retry' => true,
             'message' => 'Your cart is preserved. You can retry payment or pick another method.',
+        ]);
+    }
+
+    /**
+     * Waiting screen for online checkout intents awaiting async bank / UPI confirmation.
+     * GET /user/checkout/intent/{uuid}/processing
+     */
+    public function processing(Request $request, string $uuid): View|RedirectResponse
+    {
+        $intent = CheckoutIntent::query()
+            ->where('user_id', $request->user()->id)
+            ->where('uuid', $uuid)
+            ->firstOrFail();
+
+        if ($intent->status === 'completed' && $intent->order_id) {
+            return redirect()->route('user.orders.detail-page', $intent->order_id)
+                ->with('success', 'Payment successful. Your order is confirmed.');
+        }
+
+        if ($intent->status === 'stock_conflict') {
+            return redirect()->route('checkout.index', ['payment_conflict' => 1, 'intent' => $intent->uuid])
+                ->with('error', $intent->failure_reason ?: 'Item went out of stock during payment; an automatic refund is queued.');
+        }
+
+        if (in_array($intent->status, ['failed', 'expired'], true)) {
+            return redirect()->route('checkout.index', ['payment_failed' => 1, 'intent' => $intent->uuid])
+                ->with('error', ($intent->failure_reason ?: 'Payment was not completed.').' Your cart items are safe — please retry.');
+        }
+
+        return view('frontend.storefront.checkout.processing', compact('intent'));
+    }
+
+    /**
+     * Live status polling endpoint used by checkout verification recovery screens.
+     * GET /user/checkout/intent/{uuid}/status
+     */
+    public function intentStatus(
+        Request $request,
+        string $uuid,
+        CashfreePaymentService $cashfree,
+        RazorpayPaymentService $razorpay,
+        OrderPlacementService $placement
+    ): JsonResponse {
+        $intent = CheckoutIntent::query()
+            ->where('user_id', $request->user()->id)
+            ->where('uuid', $uuid)
+            ->firstOrFail();
+
+        if (in_array($intent->status, ['initiated', 'processing'], true)) {
+            $cooldownKey = 'poll_cd:checkout:'.$intent->uuid;
+            if (Cache::add($cooldownKey, 1, 10)) {
+                $lock = Cache::lock('poll_lock:checkout:'.$intent->uuid, 5);
+                if ($lock->get()) {
+                    try {
+                        $intent->refresh();
+                        if (in_array($intent->status, ['initiated', 'processing'], true)) {
+                            if ($intent->payment_method === 'cashfree' && $cashfree->hasCredentials()) {
+                                $cashfree->syncIntentStatus($intent, $placement);
+                            } elseif ($intent->payment_method === 'razorpay' && config('services.razorpay.key_id') && config('services.razorpay.key_secret')) {
+                                $razorpay->syncIntentStatus($intent, $placement);
+                            }
+                            $intent->refresh();
+                        }
+                    } catch (\Throwable $e) {
+                        Log::warning('Checkout intent status poll transient failure.', [
+                            'intent_uuid' => $intent->uuid,
+                            'message' => $e->getMessage(),
+                        ]);
+                    } finally {
+                        $lock->release();
+                    }
+                }
+            }
+        }
+
+        return response()->json([
+            'status' => $intent->status,
+            'order_id' => $intent->order_id,
+            'message' => $intent->failure_reason,
+            'redirect_url' => match (true) {
+                $intent->status === 'completed' && $intent->order_id => route('user.orders.detail-page', $intent->order_id),
+                $intent->status === 'stock_conflict' => route('checkout.index', ['payment_conflict' => 1, 'intent' => $intent->uuid]),
+                in_array($intent->status, ['failed', 'expired'], true) => route('checkout.index', ['payment_failed' => 1, 'intent' => $intent->uuid]),
+                default => null,
+            },
         ]);
     }
 }

@@ -4,6 +4,7 @@ namespace App\Services\Nutrition;
 
 use App\Models\DietSubscription;
 use App\Models\SubscriptionPlan;
+use App\Services\Payments\CashfreeSubscriptionService;
 
 class SubscriptionPlanService
 {
@@ -66,6 +67,8 @@ class SubscriptionPlanService
             'annual_price' => $validated['annual_price'] ?? null,
             'is_active' => $isActive,
         ]);
+
+        app(CashfreeSubscriptionService::class)->syncDietPlanCycles($plan->fresh());
     }
 
     public function delete(SubscriptionPlan $plan): bool

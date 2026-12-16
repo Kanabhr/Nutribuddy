@@ -24,6 +24,7 @@ class SendOrderNotification implements ShouldQueue
     {
         // Wait for the surrounding database transaction, so the order is fully saved first.
         $this->afterCommit();
+        $this->onQueue('notifications');
     }
 
     public function handle(OrderNotificationService $service): void

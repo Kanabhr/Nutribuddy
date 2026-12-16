@@ -863,7 +863,4 @@
         @endif
     </section>
 
-    <!-- Parent Reviews & FAQ -->
-    @include('partials.parent-reviews')
-    @include('partials.faq-section')
 @endsection

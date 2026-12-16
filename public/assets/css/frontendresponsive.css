@@ -508,21 +508,22 @@
 
 @media (max-width: 992px) {
     .nb-variant-modal__dialog {
-        width: min(92vw, 760px);
+        width: min(92vw, 680px);
     }
 
     .nb-variant-modal__grid {
-        grid-template-columns: minmax(210px, 260px) minmax(0, 1fr);
+        grid-template-columns: minmax(195px, 226px) minmax(0, 1fr);
         gap: 16px;
-        padding: 20px;
+        padding: 18px;
     }
 
     .nb-variant-modal__image {
-        min-height: 160px;
+        min-height: 140px;
+        max-height: 170px;
     }
 
     .nb-variant-modal__image img {
-        max-height: 170px;
+        max-height: 100%;
     }
 
     .product-listing-layout {
@@ -556,31 +557,33 @@
 @media (max-width: 640px) {
     .nb-variant-modal {
         align-items: center;
-        padding: 14px;
+        padding: 12px;
     }
 
     .nb-variant-modal__dialog {
-        width: min(100%, 430px);
+        width: min(100%, 380px);
         max-height: 86vh;
-        border-radius: 20px;
+        max-height: 86dvh;
+        border-radius: 18px;
         overflow-y: auto;
     }
 
     .nb-variant-modal__grid {
         grid-template-columns: 1fr;
-        gap: 12px;
-        padding: 18px 14px 14px;
+        gap: 10px;
+        padding: 14px 12px;
     }
 
     .nb-variant-modal__summary {
         order: -1;
-        padding: 14px;
+        padding: 12px;
+        border-radius: 16px;
     }
 
     .nb-variant-modal__image {
         aspect-ratio: auto;
-        height: 180px;
-        max-height: 180px;
+        height: 200px;
+        max-height: 200px;
         padding: 0;
     }
 
@@ -589,51 +592,92 @@
     }
 
     .nb-variant-modal__options {
-        padding: 4px 0 0;
+        padding: 2px 0 0;
     }
 
     .nb-variant-modal__options h3 {
-        font-size: 1.24rem;
-        margin: 10px 0 14px;
+        font-size: 1.16rem;
+        margin: 8px 0 12px;
     }
 
     .nb-variant-modal__groups {
         grid-template-columns: repeat(2, minmax(0, 1fr));
-        gap: 10px;
+        gap: 8px;
     }
 
     .nb-variant-modal__label {
-        margin-bottom: 6px;
-        font-size: .74rem;
+        margin-bottom: 5px;
+        font-size: .72rem;
     }
 
     .nb-variant-modal__select {
-        min-height: 44px;
-        font-size: .86rem;
+        min-height: 40px;
+        font-size: .84rem;
+    }
+
+    .nb-variant-modal__price-qty-row {
+        margin-top: 8px;
+        flex-direction: row;
+        align-items: center;
+        justify-content: center;
+        gap: 12px;
+        flex-wrap: nowrap;
     }
 
     .nb-variant-modal__price {
-        font-size: 1.32rem;
-        margin-top: 6px;
+        font-size: 1.08rem;
+        margin-top: 0;
+        gap: 5px;
+        white-space: nowrap;
+        min-width: 0;
+    }
+
+    .nb-variant-modal__price s {
+        font-size: .78rem;
+    }
+
+    .nb-variant-modal__qty {
+        margin-top: 0;
+        flex-shrink: 0;
+        padding: 3px;
+        border-radius: 11px;
+        gap: 4px;
+    }
+
+    .nb-variant-modal__qty-btn {
+        width: 28px;
+        height: 28px;
+        border-radius: 8px;
+        font-size: .96rem;
+    }
+
+    .nb-variant-modal__qty-val {
+        width: 34px;
+        height: 28px;
+        border-radius: 8px;
+        font-size: .84rem;
     }
 
     .nb-variant-modal__more-wrap {
-        margin-top: 16px;
+        margin-top: 14px;
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 8px;
     }
 
-    .nb-variant-modal__more-btn {
-        width: 100%;
-    }
-
+    .nb-variant-modal__more-btn,
     .nb-variant-modal__add {
-        min-height: 44px;
-        margin-top: 12px;
-        font-size: .94rem;
+        width: 100%;
+        min-width: 0;
+        min-height: 40px;
+        margin-top: 0;
+        padding: 9px 10px;
+        font-size: .82rem;
     }
 
     .nb-variant-modal__name {
-        font-size: 1rem;
-        margin-top: 10px;
+        font-size: .92rem;
+        margin-top: 8px;
     }
 
     .nb-variant-modal__stock {

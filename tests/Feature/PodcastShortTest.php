@@ -60,6 +60,8 @@ class PodcastShortTest extends TestCase
         $broadcast->assertSee('data-nb-shorts-filter="sleep-routine"', false);
         $broadcast->assertSee('data-nb-short-categories="all sleep-routine "', false);
         $broadcast->assertSee('https://www.youtube-nocookie.com/embed/xyz98765432?rel=0', false);
+        $broadcast->assertSee('nb-short-mobile-link', false);
+        $broadcast->assertSee('https://img.youtube.com/vi/xyz98765432/hqdefault.jpg', false);
     }
 
     public function test_admin_can_update_and_delete_categories_and_shorts(): void
@@ -184,6 +186,7 @@ class PodcastShortTest extends TestCase
         $this->assertMatchesRegularExpression('/\.nb-short-video-wrap iframe \{[^}]*width:\s*100% !important;[^}]*height:\s*100% !important;/s', $css);
         $this->assertMatchesRegularExpression('/\.nb-shorts-grid \{[^}]*display:\s*flex;[^}]*scroll-snap-type:\s*x mandatory;/s', $css);
         $this->assertMatchesRegularExpression('/@media \(max-width: 640px\).*?\.nb-shorts-actions \{[^}]*display:\s*none;/s', $css);
+        $this->assertMatchesRegularExpression('/@media \(max-width: 640px\).*?\.nb-short-mobile-link \{[^}]*display:\s*block;/s', $css);
     }
 
     private function adminWithContentPermission(): User

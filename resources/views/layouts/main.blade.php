@@ -584,6 +584,7 @@
                         <a href="{{ route('product') }}" class="nb-variant-modal__more-btn" id="nbVariantModalDetailsLink">
                             More Details <span aria-hidden="true">&rarr;</span>
                         </a>
+                        <button type="button" class="nb-variant-modal__add" id="nbVariantModalAdd">Add to Cart</button>
                     </div>
                 </div>
                 <div class="nb-variant-modal__summary">
@@ -591,8 +592,14 @@
                         <img src="{{ asset('img/product2.png') }}" alt="" id="nbVariantModalImage">
                     </div>
                     <div class="nb-variant-modal__name" id="nbVariantModalName">Product</div>
-                    <div class="nb-variant-modal__price" id="nbVariantModalPrice">Rs. 0</div>
-                    <button type="button" class="nb-variant-modal__add" id="nbVariantModalAdd">Add to Cart</button>
+                    <div class="nb-variant-modal__price-qty-row">
+                        <div class="nb-variant-modal__price" id="nbVariantModalPrice">Rs. 0</div>
+                        <div class="nb-variant-modal__qty" id="nbVariantModalQtyWrap" aria-label="Quantity selector">
+                            <button type="button" class="nb-variant-modal__qty-btn" data-nb-variant-qty-dec aria-label="Decrease quantity">&minus;</button>
+                            <input type="number" class="nb-variant-modal__qty-val" id="nbVariantModalQty" value="1" min="1" inputmode="numeric" aria-label="Quantity">
+                            <button type="button" class="nb-variant-modal__qty-btn" data-nb-variant-qty-inc aria-label="Increase quantity">+</button>
+                        </div>
+                    </div>
                 </div>
             </div>
         </div>

@@ -3,7 +3,10 @@
 namespace App\Services\Payments;
 
 use App\Jobs\ProcessGatewayRefundJob;
+use App\Jobs\SendLifecycleWhatsAppJob;
+use App\Mail\OrderStockConflictRefundMail;
 use App\Mail\ReturnStatusUpdatedMail;
+use App\Models\CheckoutIntent;
 use App\Models\Order;
 use App\Models\OrderReturn;
 use App\Models\OrderReturnHistory;
@@ -193,6 +196,118 @@ class RefundProcessingService
         }
 
         return ['queued' => false, 'mode' => $mode];
+    }
+
+    /**
+     * Automatically queues a full Cashfree/Razorpay refund when an online payment was captured
+     * for a CheckoutIntent whose stock depleted concurrently (`stock_conflict`).
+     *
+     * @param  array<string, mixed>  $gatewayData
+     * @return array{queued: bool, payment?: Payment}
+     */
+    public function initiateForStockConflictIntent(CheckoutIntent $intent, string $provider, array $gatewayData = []): array
+    {
+        $provider = strtolower(trim($provider));
+        if (! in_array($provider, ['cashfree', 'razorpay'], true)) {
+            return ['queued' => false];
+        }
+
+        $paymentToDispatch = null;
+
+        DB::transaction(function () use ($intent, $provider, $gatewayData, &$paymentToDispatch): void {
+            $lockedIntent = CheckoutIntent::query()->whereKey($intent->id)->lockForUpdate()->first();
+            if (! $lockedIntent || $lockedIntent->status !== 'stock_conflict') {
+                return;
+            }
+
+            $existing = Payment::query()
+                ->where('checkout_intent_id', $lockedIntent->id)
+                ->where('transaction_type', 'refund')
+                ->whereIn('status', ['initiated', 'processing', 'refunded'])
+                ->lockForUpdate()
+                ->first();
+
+            if ($existing) {
+                if ($existing->status === 'initiated') {
+                    $paymentToDispatch = $existing;
+                }
+
+                return;
+            }
+
+            $merchantRefundId = substr('RFCI'.$lockedIntent->id.strtoupper(Str::random(6)), 0, 40);
+            $gatewayOrderId = (string) ($gatewayData['gateway_order_id']
+                ?: ($provider === 'razorpay' ? $lockedIntent->razorpay_order_id : $lockedIntent->gateway_order_ref));
+            $gatewayPaymentId = ! empty($gatewayData['gateway_payment_id']) ? (string) $gatewayData['gateway_payment_id'] : null;
+
+            $payment = Payment::create([
+                'order_id' => null,
+                'order_return_id' => null,
+                'checkout_intent_id' => $lockedIntent->id,
+                'provider' => $provider,
+                'transaction_type' => 'refund',
+                'status' => 'initiated',
+                'currency' => $lockedIntent->currency ?: 'INR',
+                'amount' => round((float) $lockedIntent->amount, 2),
+                'gateway_order_id' => $gatewayOrderId ?: $lockedIntent->gateway_order_ref,
+                'gateway_payment_id' => $gatewayPaymentId,
+                'merchant_refund_id' => $merchantRefundId,
+                'initiated_by' => $lockedIntent->user_id,
+                'notes' => 'Auto-refund queued due to stock_conflict during online capture.',
+            ]);
+
+            RefundApiLog::create([
+                'order_id' => null,
+                'order_return_id' => null,
+                'payment_id' => $payment->id,
+                'provider' => $provider,
+                'direction' => 'outbound_api',
+                'action' => 'create_refund',
+                'gateway_order_id' => $payment->gateway_order_id,
+                'gateway_payment_id' => $gatewayPaymentId,
+                'merchant_refund_id' => $merchantRefundId,
+                'amount' => $payment->amount,
+                'currency' => $payment->currency,
+                'status' => 'queued',
+                'request_payload' => [
+                    'checkout_intent_uuid' => $lockedIntent->uuid,
+                    'gateway_order_ref' => $lockedIntent->gateway_order_ref,
+                    'refund_amount' => (float) $payment->amount,
+                    'merchant_refund_id' => $merchantRefundId,
+                    'reason' => 'stock_conflict_auto_refund',
+                ],
+                'initiated_by' => $lockedIntent->user_id,
+            ]);
+
+            $paymentToDispatch = $payment;
+        });
+
+        if ($paymentToDispatch) {
+            ProcessGatewayRefundJob::dispatch($paymentToDispatch->id, $intent->user_id);
+
+            $intent->loadMissing('user');
+            if ($intent->user?->email) {
+                Mail::to($intent->user->email)->queue(new OrderStockConflictRefundMail($intent, $paymentToDispatch));
+            }
+            if ($intent->user?->phone) {
+                SendLifecycleWhatsAppJob::dispatch(
+                    event: 'order_stock_conflict_refund',
+                    entityType: 'checkout_intent',
+                    entityId: $intent->id,
+                    phone: $intent->user->phone,
+                    customerName: $intent->user->name,
+                    values: [
+                        'customer_name' => $intent->user->name ?: 'Customer',
+                        'reference_number' => (string) ($intent->gateway_order_ref ?: $intent->uuid),
+                        'refund_amount' => 'Rs. '.number_format((float) $paymentToDispatch->amount, 2),
+                    ],
+                );
+            }
+
+            return ['queued' => true, 'payment' => $paymentToDispatch];
+        }
+
+        return ['queued' => false];
     }
 
     /**
@@ -416,15 +531,20 @@ class RefundProcessingService
 
         $order = $refundPayment->order;
         $orderReturn = $refundPayment->orderReturn;
-        if (! $order) {
+        $checkoutIntent = $refundPayment->checkoutIntent;
+        if (! $order && ! $checkoutIntent) {
             return;
         }
 
         $provider = strtolower((string) $refundPayment->provider);
-        $capturePayment = $this->resolveCapturePayment($order, $provider);
-        $gatewayOrderId = $refundPayment->gateway_order_id ?: $capturePayment?->gateway_order_id ?: $order->order_number;
+        $capturePayment = $order ? $this->resolveCapturePayment($order, $provider) : null;
+        $gatewayOrderId = $refundPayment->gateway_order_id
+            ?: $capturePayment?->gateway_order_id
+            ?: $order?->order_number
+            ?: ($provider === 'razorpay' ? $checkoutIntent?->razorpay_order_id : $checkoutIntent?->gateway_order_ref);
         $gatewayPaymentId = $refundPayment->gateway_payment_id ?: $capturePayment?->gateway_payment_id;
-        $merchantRefundId = $refundPayment->merchant_refund_id ?: $this->generateMerchantRefundId($order->id, $orderReturn?->id);
+        $merchantRefundId = $refundPayment->merchant_refund_id
+            ?: ($order ? $this->generateMerchantRefundId($order->id, $orderReturn?->id) : substr('RFCI'.($checkoutIntent?->id ?? $refundPayment->id).strtoupper(Str::random(6)), 0, 40));
 
         if ($provider === 'razorpay' && empty($gatewayPaymentId)) {
             $resolvedId = $gatewayOrderId ? $this->razorpay->resolveCapturedPaymentId($gatewayOrderId) : null;
@@ -432,9 +552,9 @@ class RefundProcessingService
                 $gatewayPaymentId = $resolvedId;
                 $refundPayment->forceFill(['gateway_payment_id' => $resolvedId])->save();
             } else {
-                $msg = 'Missing Razorpay payment ID (`pay_...`) on order capture record. Cannot invoke Razorpay refund API.';
+                $msg = 'Missing Razorpay payment ID (`pay_...`) on capture record. Cannot invoke Razorpay refund API.';
                 RefundApiLog::create([
-                    'order_id' => $order->id,
+                    'order_id' => $order?->id,
                     'order_return_id' => $orderReturn?->id,
                     'payment_id' => $refundPayment->id,
                     'provider' => 'razorpay',
@@ -459,9 +579,9 @@ class RefundProcessingService
             if ($provider === 'cashfree') {
                 $note = $orderReturn
                     ? "Refund for return #{$orderReturn->return_number}"
-                    : "Refund for order #{$order->order_number}";
+                    : ($order ? "Refund for order #{$order->order_number}" : "Stock-conflict refund for checkout #{$checkoutIntent?->gateway_order_ref}");
                 $res = $this->cashfree->createRefund(
-                    $gatewayOrderId,
+                    (string) $gatewayOrderId,
                     (float) $refundPayment->amount,
                     $merchantRefundId,
                     $note
@@ -472,16 +592,16 @@ class RefundProcessingService
                     (float) $refundPayment->amount,
                     $merchantRefundId,
                     array_filter([
-                        'order_number' => (string) $order->order_number,
+                        'order_number' => $order ? (string) $order->order_number : (string) ($checkoutIntent?->gateway_order_ref ?? ''),
                         'return_number' => $orderReturn ? (string) $orderReturn->return_number : '',
-                        'reason' => $orderReturn ? substr((string) $orderReturn->reason, 0, 120) : 'Order refund',
+                        'reason' => $orderReturn ? substr((string) $orderReturn->reason, 0, 120) : ($checkoutIntent ? 'Stock conflict auto-refund' : 'Order refund'),
                     ])
                 );
             }
         } catch (\Throwable $e) {
             // Configuration error (missing keys etc.) — log explicitly so Admin sees it and do not spin endlessly.
             RefundApiLog::create([
-                'order_id' => $order->id,
+                'order_id' => $order?->id,
                 'order_return_id' => $orderReturn?->id,
                 'payment_id' => $refundPayment->id,
                 'provider' => $provider,
@@ -516,7 +636,7 @@ class RefundProcessingService
             : ($isImmediatelySettled ? 'success' : ($isGatewayRejected ? 'failed' : 'pending'));
 
         RefundApiLog::create([
-            'order_id' => $order->id,
+            'order_id' => $order?->id,
             'order_return_id' => $orderReturn?->id,
             'payment_id' => $refundPayment->id,
             'provider' => $provider,
@@ -960,8 +1080,10 @@ class RefundProcessingService
                 return;
             }
 
-            $lockedOrder = Order::query()->whereKey($lockedPayment->order_id)->lockForUpdate()->first();
-            if (! $lockedOrder) {
+            $lockedOrder = $lockedPayment->order_id
+                ? Order::query()->whereKey($lockedPayment->order_id)->lockForUpdate()->first()
+                : null;
+            if (! $lockedOrder && ! $lockedPayment->checkout_intent_id) {
                 return;
             }
 
@@ -984,6 +1106,23 @@ class RefundProcessingService
                 ->where('payment_id', $lockedPayment->id)
                 ->whereNull('resolved_at')
                 ->update(['resolved_at' => now()]);
+
+            if ($lockedPayment->checkout_intent_id) {
+                $lockedIntent = CheckoutIntent::query()->whereKey($lockedPayment->checkout_intent_id)->lockForUpdate()->first();
+                if ($lockedIntent) {
+                    $snapshot = is_array($lockedIntent->payload_snapshot) ? $lockedIntent->payload_snapshot : [];
+                    $lockedIntent->forceFill([
+                        'payload_snapshot' => array_merge($snapshot, [
+                            'conflict_refund_settled_at' => now()->toIso8601String(),
+                            'conflict_refund_arn' => $arn,
+                        ]),
+                    ])->save();
+                }
+            }
+
+            if (! $lockedOrder) {
+                return;
+            }
 
             $receivedAmount = OrderReturnService::receivedAmountForOrder($lockedOrder);
             $settledSum = (float) Payment::query()
@@ -1052,9 +1191,30 @@ class RefundProcessingService
         if ($mailReturnId) {
             DB::afterCommit(function () use ($mailReturnId): void {
                 $freshReturn = OrderReturn::with('order')->find($mailReturnId);
-                $email = $freshReturn?->order?->customer_email;
-                if ($freshReturn && $email) {
+                if (! $freshReturn) {
+                    return;
+                }
+
+                $email = $freshReturn->order?->customer_email;
+                if ($email) {
                     Mail::to($email)->queue(new ReturnStatusUpdatedMail($freshReturn));
+                }
+
+                $phone = $freshReturn->order?->customer_phone ?: $freshReturn->order?->shipping_phone;
+                if ($phone) {
+                    SendLifecycleWhatsAppJob::dispatch(
+                        event: 'return_refund_completed',
+                        entityType: 'order_return',
+                        entityId: $freshReturn->id,
+                        phone: $phone,
+                        customerName: $freshReturn->order?->customer_name,
+                        values: [
+                            'customer_name' => $freshReturn->order?->customer_name ?: 'Customer',
+                            'return_number' => (string) $freshReturn->return_number,
+                            'refund_amount' => 'Rs. '.number_format((float) $freshReturn->refund_amount, 2),
+                        ],
+                        orderId: $freshReturn->order_id,
+                    );
                 }
             });
         }

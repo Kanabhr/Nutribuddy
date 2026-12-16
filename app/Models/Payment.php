@@ -14,6 +14,7 @@ class Payment extends Model
     protected $fillable = [
         'order_id',
         'order_return_id',
+        'checkout_intent_id',
         'subscription_id',
         'provider',
         'transaction_type',
@@ -51,6 +52,11 @@ class Payment extends Model
     public function orderReturn(): BelongsTo
     {
         return $this->belongsTo(OrderReturn::class);
+    }
+
+    public function checkoutIntent(): BelongsTo
+    {
+        return $this->belongsTo(CheckoutIntent::class);
     }
 
     public function subscription(): BelongsTo

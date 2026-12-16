@@ -47,7 +47,7 @@ class UserOrderController extends Controller
             ], 422);
         }
 
-        $baseQuery = Order::with(['items.returnItems.returnRequest'])
+        $baseQuery = Order::with(['items.returnItems.returnRequest', 'payments', 'returns'])
             ->withCount('items')
             ->where('user_id', $request->user()->id)
             ->when($validated['date_from'] ?? null, function ($query, string $dateFrom) {

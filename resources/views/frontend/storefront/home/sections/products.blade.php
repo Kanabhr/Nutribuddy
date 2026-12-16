@@ -70,6 +70,8 @@
                     $isAvailable = $product->isAvailableForPurchase($selectedVariant);
                     $hasVariantOptions = !empty($variantGroups) || !empty($variationLabels);
                     $showInlineVariants = false;
+                    $cardPrice = (float) ($selectedVariant?->display_price ?? $product->display_price);
+                    $cardComparePrice = (float) ($selectedVariant?->display_compare_price ?? $product->display_compare_price ?? 0);
                     $frontendVariants = $activeVariants
                         ->map(function ($variant) {
                             $vLive = $variant->liveSellableStock();
@@ -87,8 +89,18 @@
                         })
                         ->values()
                         ->all();
-                    $cardPrice = (float) ($selectedVariant?->display_price ?? $product->display_price);
-                    $cardComparePrice = (float) ($selectedVariant?->display_compare_price ?? $product->display_compare_price ?? 0);
+                    if (empty($frontendVariants)) {
+                        $frontendVariants = [[
+                            'id' => $selectedVariant?->id,
+                            'name' => $product->pack_size ?: ($product->is_combo ? 'Combo Pack' : 'Standard Pack'),
+                            'attributes' => [],
+                            'price' => $cardPrice,
+                            'compare_price' => $cardComparePrice,
+                            'stock_qty' => $stockQty,
+                            'track_stock' => $trackStock,
+                            'available' => $isAvailable,
+                        ]];
+                    }
                     $defaultImageUrl = $product->defaultCardImageUrl('img/product2.png');
                     $hoverImageUrl = $product->hoverCardImageUrl('img/product2.png');
                 @endphp

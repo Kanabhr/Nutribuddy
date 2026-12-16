@@ -7,8 +7,11 @@ use App\Models\NotificationLog;
 use App\Models\NotificationTemplate;
 use App\Models\Order;
 use App\Support\NotificationEvents;
+use App\Support\StorefrontCache;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Str;
@@ -77,10 +80,20 @@ class OrderNotificationService
     /** Reserve the (order, event, channel) slot. Returns null when it must not be sent again. */
     private function claim(Order $order, string $event, string $channel, string $key): ?NotificationLog
     {
-        $attributes = ['order_id' => $order->id, 'event' => $event, 'channel' => $channel, 'dedupe_key' => $key];
+        $attributes = [
+            'order_id' => $order->id,
+            'entity_type' => 'order',
+            'entity_id' => $order->id,
+            'event' => $event,
+            'channel' => $channel,
+            'dedupe_key' => $key,
+        ];
 
         try {
-            $log = NotificationLog::firstOrCreate($attributes, ['status' => 'sending']);
+            $log = NotificationLog::firstOrCreate(
+                ['order_id' => $order->id, 'event' => $event, 'channel' => $channel, 'dedupe_key' => $key],
+                $attributes + ['status' => 'sending']
+            );
         } catch (QueryException) {
             return null; // another worker created it at the same moment
         }
@@ -164,7 +177,20 @@ class OrderNotificationService
     /** @return array<string, string> */
     public function values(Order $order): array
     {
-        $refund = null; // Refund amounts are no longer recorded separately; falls back to the order total below.
+        $refundAmount = $order->payments()
+            ->where('transaction_type', 'refund')
+            ->whereIn('status', ['refunded', 'success', 'paid'])
+            ->latest('id')
+            ->value('amount');
+
+        if ($refundAmount === null) {
+            $refundAmount = $order->returns()
+                ->whereIn('status', ['refund_processed', 'completed'])
+                ->latest('id')
+                ->value('refund_amount');
+        }
+
+        $resolvedRefund = $refundAmount !== null ? (float) $refundAmount : (float) $order->grand_total;
 
         return [
             'customer_name' => $order->customer_name ?: 'Customer',
@@ -176,7 +202,7 @@ class OrderNotificationService
             'tracking_line' => filled($order->awb_code)
                 ? 'Tracking number (AWB): '.$order->awb_code
                 : 'Tracking details will be shared shortly.',
-            'refund_amount' => 'Rs. '.number_format((float) ($refund ?? $order->grand_total), 2),
+            'refund_amount' => 'Rs. '.number_format($resolvedRefund, 2),
         ];
     }
 

@@ -2836,7 +2836,7 @@
         padding: 0 0 12px;
         border-bottom: 1px solid #e9d7ed;
         color: #6b5879;
-        font-size: 14px;
+        font-size: 13px;
         line-height: 1.5;
     }
 
@@ -3111,7 +3111,7 @@
         .pdp-hero .pdp-info .pdp-variant-select {
             min-height: 48px;
             padding: 8px 32px 8px 10px;
-            font-size: 18px;
+            font-size: 16px;
             background: #fbf5ff;
         }
 

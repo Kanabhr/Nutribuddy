@@ -38,6 +38,9 @@
             Ref: {{ $subscription->cf_sub_reference }}<br>
             Cashfree Plan: {{ $subscription->cashfree_plan_id ?: 'N/A' }}<br>
             Status: {{ strtoupper((string) $subscription->status) }}<br>
+            @if ($subscription->customer_gstin)
+                Buyer GSTIN: {{ $subscription->customer_gstin }}<br>
+            @endif
             Progress: {{ $subscription->cycles_completed }} / {{ $subscription->max_cycles }} Monthly Cycles
         </td>
         <td>

@@ -47,7 +47,7 @@
 
                 <div class="plp-sidebar-head">
                     <h2>Filters</h2>
-                    <button type="button" id="plpClear">Clear</button>
+                    <!-- <button type="button" id="plpClear">Clear</button> -->
                 </div>
 
                 <div class="plp-filter-block">
@@ -145,7 +145,8 @@
                             $categoryKey = $product->category->slug ?? \Illuminate\Support\Str::slug($categoryName);
 
                             $activeVariants = $product->variants
-                                ->filter(fn($v) => $v->is_active && !empty($v->attributes))
+                                ->filter(fn($v) => $v->is_active)
+                                ->sortBy([['is_default', 'desc'], ['position', 'asc'], ['id', 'asc']])
                                 ->values();
 
                             $selectedVariant = $product->resolveDefaultActiveVariant();
@@ -153,6 +154,11 @@
                             $stockQty = (int) ($liveStock ?? 0);
                             $trackStock = $liveStock !== null;
                             $isAvailable = $product->isAvailableForPurchase($selectedVariant);
+
+                            $cardPrice = (float) ($selectedVariant?->display_price ?? $product->display_price);
+                            $cardComparePrice =
+                                (float) ($selectedVariant?->display_compare_price ??
+                                    ($product->display_compare_price ?? 0));
 
                             $frontendVariants = $activeVariants
                                 ->map(function ($v) {
@@ -171,10 +177,18 @@
                                 ->values()
                                 ->all();
 
-                            $cardPrice = (float) ($selectedVariant?->display_price ?? $product->display_price);
-                            $cardComparePrice =
-                                (float) ($selectedVariant?->display_compare_price ??
-                                    ($product->display_compare_price ?? 0));
+                            if (empty($frontendVariants)) {
+                                $frontendVariants = [[
+                                    'id' => $selectedVariant?->id,
+                                    'name' => $product->pack_size ?: ($product->is_combo ? 'Combo Pack' : 'Standard Pack'),
+                                    'attributes' => [],
+                                    'price' => $cardPrice,
+                                    'compare_price' => $cardComparePrice,
+                                    'stock_qty' => $stockQty,
+                                    'track_stock' => $trackStock,
+                                    'available' => $isAvailable,
+                                ]];
+                            }
                             $reviewCount = $product->reviews_count ?? 0;
                             $rating = (float) ($product->reviews_avg_rating ?? 0);
                             $defaultImageUrl = $product->defaultCardImageUrl('img/product2.png');
@@ -672,7 +686,7 @@
                 border-bottom: 1px solid rgba(13, 0, 32, .08);
                 display: flex;
                 justify-content: space-between;
-                margin: -2px 0 14px;
+                margin: -2px 0 0px;
                 padding-bottom: 14px;
             }
 
@@ -712,7 +726,7 @@
             }
 
             .plp-sidebar-head {
-                padding-bottom: 12px;
+                padding-bottom: 0px;
             }
 
             .plp-sidebar-head h2 {

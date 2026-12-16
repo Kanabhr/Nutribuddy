@@ -79,7 +79,7 @@
                     <tr>
                         <td align="center" style="padding: 24px 24px; background-color: #fffbf5; color: #6b6b80; font-size: 12px; line-height: 1.7; border-top: 1px solid #f4e7ed;">
                             <p style="margin: 0 0 4px; color: #5b21b6; font-family: 'Nunito', Arial, sans-serif; font-size: 13px; font-weight: 800;">
-                                KD's NutriBuddy
+                                KD's Nutri Buddy
                             </p>
                             <p style="margin: 0 0 4px;">
                                 Thoughtful pediatric nutrition & wellness for growing champions.

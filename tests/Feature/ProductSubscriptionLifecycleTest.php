@@ -10,6 +10,7 @@ use App\Models\Payment;
 use App\Models\Product;
 use App\Models\ProductCashfreeSubscriptionPlan;
 use App\Models\ProductSubscription;
+use App\Models\ProductSubscriptionIntent;
 use App\Models\ProductSubscriptionPlan;
 use App\Models\ProductVariant;
 use App\Models\Setting;
@@ -329,16 +330,17 @@ class ProductSubscriptionLifecycleTest extends TestCase
                 'subscription_session_id' => 'sub_sess_abc123',
             ]);
 
-        $sub = ProductSubscription::findOrFail($response->json('subscription_id'));
-        $this->assertSame('NB_PRE_SYNCED_PLAN_V1', $sub->cashfree_plan_id);
-        $this->assertSame('sub_sess_abc123', $sub->subscription_session_id);
+        $intent = ProductSubscriptionIntent::where('uuid', $response->json('intent_uuid'))->firstOrFail();
+        $this->assertSame('NB_PRE_SYNCED_PLAN_V1', $intent->cashfree_plan_id);
+        $this->assertSame('sub_sess_abc123', $intent->subscription_session_id);
+        $this->assertDatabaseMissing('product_subscriptions', ['cf_sub_reference' => $intent->cf_sub_reference]);
 
         // Only POST /pg/subscriptions should be called — NO /pg/plans calls, and NO synthetic email sent!
         Http::assertSentCount(1);
         Http::assertSent(fn ($request) => $request->url() === 'https://sandbox.cashfree.com/pg/subscriptions'
             && ($request['plan_details']['plan_id'] ?? null) === 'NB_PRE_SYNCED_PLAN_V1'
-            && (float) ($request['authorization_details']['authorization_amount'] ?? 0) === 590.00
-            && ($request['authorization_details']['authorization_amount_refund'] ?? null) === false
+            && (float) ($request['authorization_details']['authorization_amount'] ?? 0) === 1.00
+            && ($request['authorization_details']['authorization_amount_refund'] ?? null) === true
             && ! empty($request['subscription_first_charge_time'])
             && ! array_key_exists('customer_email', $request['customer_details'] ?? []));
     }
@@ -736,8 +738,9 @@ class ProductSubscriptionLifecycleTest extends TestCase
             ->assertOk()
             ->assertJsonPath('subscription_session_id', 'sub_sess_global_1');
 
-        $created = ProductSubscription::latest('id')->firstOrFail();
+        $created = ProductSubscriptionIntent::latest('id')->firstOrFail();
         $this->assertSame($globalPlan->expectedCashfreePlanId($product), $created->cashfree_plan_id);
+        $this->assertDatabaseMissing('product_subscriptions', ['user_id' => $user->id]);
         $this->assertNull($globalPlan->fresh()->cashfree_plan_id);
         $this->assertDatabaseHas('product_cashfree_subscription_plans', [
             'product_id' => $product->id,
@@ -960,5 +963,127 @@ class ProductSubscriptionLifecycleTest extends TestCase
                 && preg_match('/^[A-Za-z0-9 \-]+$/', $planName) === 1
                 && str_ends_with($planName, '3 Months');
         });
+    }
+
+    public function test_product_subscription_checkout_renders_gstin_state_dropdown_validates_gstin_and_propagates_to_cycle_orders(): void
+    {
+        $this->withoutMiddleware(ValidateCsrfToken::class);
+        config([
+            'services.cashfree.subscription_app_id' => 'cf-sub-app',
+            'services.cashfree.subscription_secret_key' => 'cf-sub-secret',
+            'services.cashfree.env' => 'sandbox',
+        ]);
+
+        $taxRate = TaxRate::factory()->create(['rate' => 18, 'code' => 'GST18']);
+        $category = Category::factory()->create(['is_active' => true]);
+        $product = Product::factory()->create([
+            'category_id' => $category->id,
+            'tax_rate_id' => $taxRate->id,
+            'name' => 'B2B Gummy Pack',
+            'sku' => 'SUB-GSTIN-1',
+            'is_active' => true,
+        ]);
+        $variant = ProductVariant::create([
+            'product_id' => $product->id,
+            'name' => '60 Count',
+            'sku' => 'SUB-GSTIN-1-60',
+            'price' => 649,
+            'is_active' => true,
+        ]);
+        Inventory::create([
+            'product_id' => $product->id,
+            'product_variant_id' => $variant->id,
+            'track_stock' => true,
+            'stock_qty' => 25,
+            'reserved_qty' => 0,
+            'is_in_stock' => true,
+        ]);
+        $plan = ProductSubscriptionPlan::create([
+            'product_id' => $product->id,
+            'duration_months' => 3,
+            'month_1_price' => 500,
+            'recurring_price' => 450,
+            'cashfree_plan_id' => 'NB_GSTIN_TEST_V1',
+            'cashfree_plan_synced_at' => now(),
+            'is_active' => true,
+        ]);
+
+        $user = User::factory()->create(['role' => 'customer', 'phone' => '9876543210', 'email' => 'b2b@example.com']);
+
+        // 1. Checkout page renders GSTIN input, email box, canonical states dropdown, and 10-digit +91 mobile input.
+        $checkoutHtml = $this->actingAs($user)
+            ->get(route('subscribe.checkout', [
+                'product_id' => $product->id,
+                'plan_id' => $plan->id,
+                'variant_id' => $variant->id,
+            ]))
+            ->assertOk()
+            ->getContent();
+
+        $this->assertStringContainsString('name="customer_gstin"', $checkoutHtml);
+        $this->assertStringContainsString('id="subCustomerGstin"', $checkoutHtml);
+        $this->assertStringContainsString('name="customer_email"', $checkoutHtml);
+        $this->assertStringContainsString('<select name="billing_state"', $checkoutHtml);
+        $this->assertStringContainsString('Chandigarh</option>', $checkoutHtml);
+        $this->assertStringContainsString('>+91<', $checkoutHtml);
+
+        // 2. Invalid GSTIN is rejected with 422.
+        $basePayload = [
+            'plan_id' => $plan->id,
+            'variant_id' => $variant->id,
+            'use_new_billing_address' => 1,
+            'billing_name' => 'Acme Wellness Pvt Ltd',
+            'billing_phone' => '9876543210',
+            'billing_address_line_1' => '101 Business Hub',
+            'billing_city' => 'Ahmedabad',
+            'billing_state' => 'Gujarat',
+            'billing_postal_code' => '380009',
+            'shipping_same_as_billing' => 1,
+        ];
+
+        $this->actingAs($user)
+            ->postJson(route('subscribe.initiate'), array_merge($basePayload, [
+                'customer_gstin' => 'INVALID_GSTIN',
+            ]))
+            ->assertStatus(422)
+            ->assertJsonValidationErrors(['customer_gstin']);
+
+        // 3. Valid lowercase GSTIN normalizes uppercase, saves on ProductSubscription, and propagates to Cycle Orders & PDFs.
+        Http::fake([
+            'https://sandbox.cashfree.com/pg/subscriptions' => Http::response([
+                'subscription_id' => 'PSUB_B2B_OK',
+                'cf_subscription_id' => '9988776655',
+                'subscription_session_id' => 'sub_sess_gstin_1',
+            ], 200),
+        ]);
+
+        $res = $this->actingAs($user)
+            ->postJson(route('subscribe.initiate'), array_merge($basePayload, [
+                'customer_gstin' => ' 24aaaaa0000a1z5 ',
+            ]))
+            ->assertOk();
+
+        $intent = ProductSubscriptionIntent::where('uuid', $res->json('intent_uuid'))->firstOrFail();
+        $this->assertSame('24AAAAA0000A1Z5', data_get($intent->payload_snapshot, 'customer_gstin'));
+        $this->assertDatabaseMissing('product_subscriptions', ['cf_sub_reference' => $intent->cf_sub_reference]);
+
+        $sub = app(ProductSubscriptionService::class)->finalizeAuthorizedIntent($intent, 'ACTIVE');
+        $this->assertSame('24AAAAA0000A1Z5', $sub->customer_gstin);
+
+        $order = app(ProductSubscriptionFulfillmentService::class)
+            ->fulfillCycle($sub, 1, 590.00, 'CF_PAY_GSTIN_1');
+
+        $this->assertNotNull($order);
+        $this->assertSame('24AAAAA0000A1Z5', $order->customer_gstin);
+
+        $this->actingAs($user)
+            ->get(route('user.product-subscriptions.show', $sub))
+            ->assertOk()
+            ->assertSee('24AAAAA0000A1Z5');
+
+        $invoiceHtml = view('pdf.invoices.order', [
+            'order' => $order->fresh(['items.product', 'items.productVariant', 'payments']),
+        ])->render();
+        $this->assertStringContainsString('24AAAAA0000A1Z5', $invoiceHtml);
     }
 }

@@ -108,6 +108,33 @@ class CashfreePaymentService
         return $cashfreeOrder;
     }
 
+    /**
+     * Fetches individual payment attempts for a Cashfree PG order (`GET /pg/orders/{order_id}/payments`).
+     *
+     * @return list<array<string, mixed>>
+     */
+    public function fetchOrderPayments(string $cashfreeOrderId): array
+    {
+        $this->validateConfiguration();
+        $response = $this->client()->get($this->baseUrl().'/orders/'.rawurlencode($cashfreeOrderId).'/payments');
+
+        if (! $response->successful()) {
+            Log::warning('Unable to fetch Cashfree order payments list.', [
+                'order_id' => $cashfreeOrderId,
+                'status' => $response->status(),
+            ]);
+
+            return [];
+        }
+
+        $decoded = $response->json();
+        if (is_array($decoded) && array_is_list($decoded)) {
+            return $decoded;
+        }
+
+        return is_array($decoded['payments'] ?? null) ? $decoded['payments'] : [];
+    }
+
     public function syncIntentStatus(CheckoutIntent $intent, OrderPlacementService $placement, ?array $cashfreeOrder = null): array
     {
         $cashfreeOrder ??= $this->fetchOrder($intent->gateway_order_ref);
@@ -137,36 +164,77 @@ class CashfreePaymentService
                 ];
             }
 
+            $attempts = $this->fetchOrderPayments($intent->gateway_order_ref);
+            $successAttempt = collect($attempts)->first(fn ($p) => is_array($p) && strtoupper((string) ($p['payment_status'] ?? '')) === 'SUCCESS');
+            $gatewayPaymentId = is_array($successAttempt) && ! empty($successAttempt['cf_payment_id'])
+                ? (string) $successAttempt['cf_payment_id']
+                : (isset($cashfreeOrder['cf_order_id']) ? (string) $cashfreeOrder['cf_order_id'] : null);
+
             $result = $placement->finalizePaidIntent($intent, 'cashfree', [
                 'gateway_order_id' => $cashfreeOrder['order_id'] ?? $intent->gateway_order_ref,
-                'gateway_payment_id' => isset($cashfreeOrder['cf_order_id']) ? (string) $cashfreeOrder['cf_order_id'] : null,
-                'gateway_payload' => ['verified_order' => $cashfreeOrder],
+                'gateway_payment_id' => $gatewayPaymentId,
+                'gateway_payload' => ['verified_order' => $cashfreeOrder, 'payments' => $attempts],
                 'notes' => 'Cashfree payment successful',
             ]);
-
-            if ($result['status'] === 'completed' && !empty($result['order'])) {
-                $payment = $result['order']->payments()->where('provider', 'cashfree')->latest()->first();
-                $paymentPayload = $payment?->gateway_payload ?? [];
-                if ($payment && empty($paymentPayload['aisensy_order_paid_sent_at']) && $this->aiSensy->sendOrderPaid($result['order'])) {
-                    $payment->forceFill([
-                        'gateway_payload' => array_merge($paymentPayload, [
-                            'aisensy_order_paid_sent_at' => now()->toIso8601String(),
-                        ]),
-                    ])->save();
-                }
-            }
 
             return $result;
         }
 
-        $reason = in_array($status, ['EXPIRED', 'TERMINATED', 'TERMINATION_REQUESTED'], true)
-            ? 'Cashfree payment ' . strtolower($status) . '.'
-            : 'Payment was cancelled or not completed (' . ($status ?: 'pending') . ').';
+        if (in_array($status, ['EXPIRED', 'TERMINATED', 'TERMINATION_REQUESTED'], true)) {
+            $reason = 'Cashfree payment '.strtolower($status).'.';
+            if (! in_array($intent->status, ['completed', 'stock_conflict'], true)) {
+                $intent->forceFill([
+                    'status' => $status === 'EXPIRED' ? 'expired' : 'failed',
+                    'failure_reason' => $reason,
+                ])->save();
+            }
 
-        if ($intent->status !== 'completed') {
+            return [
+                'status' => $status === 'EXPIRED' ? 'expired' : 'failed',
+                'intent' => $intent->fresh(),
+                'message' => $reason,
+            ];
+        }
+
+        // Order status is ACTIVE: distinguish genuine in-flight PENDING bank/UPI confirmation vs USER_DROPPED / FAILED.
+        $attempts = $this->fetchOrderPayments($intent->gateway_order_ref);
+        $latestAttempt = collect($attempts)->sortByDesc(fn ($p) => (string) ($p['payment_time'] ?? $p['cf_payment_id'] ?? ''))->first();
+        $attemptStatus = is_array($latestAttempt) ? strtoupper((string) ($latestAttempt['payment_status'] ?? '')) : '';
+
+        if ($attemptStatus === 'SUCCESS') {
+            $cfPaymentId = ! empty($latestAttempt['cf_payment_id']) ? (string) $latestAttempt['cf_payment_id'] : null;
+
+            return $placement->finalizePaidIntent($intent, 'cashfree', [
+                'gateway_order_id' => $cashfreeOrder['order_id'] ?? $intent->gateway_order_ref,
+                'gateway_payment_id' => $cfPaymentId,
+                'gateway_payload' => ['verified_order' => $cashfreeOrder, 'payments' => $attempts],
+                'notes' => 'Cashfree payment successful (recovered via attempt check)',
+            ]);
+        }
+
+        if (in_array($attemptStatus, ['PENDING', 'FLAGGED'], true)) {
+            if (! in_array($intent->status, ['completed', 'stock_conflict'], true)) {
+                $intent->forceFill([
+                    'status' => 'processing',
+                    'failure_reason' => 'Awaiting payment confirmation from bank / UPI provider.',
+                ])->save();
+            }
+
+            return [
+                'status' => 'processing',
+                'intent' => $intent->fresh(),
+                'message' => 'Your payment is being confirmed by the bank. We will automatically create your order once confirmed.',
+            ];
+        }
+
+        $reason = is_array($latestAttempt) && ! empty($latestAttempt['error_details']['error_description'] ?? $latestAttempt['payment_message'] ?? null)
+            ? (string) ($latestAttempt['error_details']['error_description'] ?? $latestAttempt['payment_message'])
+            : 'Payment was cancelled or not completed ('.($attemptStatus ?: ($status ?: 'pending')).').';
+
+        if (! in_array($intent->status, ['completed', 'stock_conflict'], true)) {
             $intent->forceFill([
                 'status' => 'failed',
-                'failure_reason' => $reason,
+                'failure_reason' => mb_substr($reason, 0, 500),
             ])->save();
         }
 
@@ -477,51 +545,64 @@ class CashfreePaymentService
                 return $order->refresh();
             }
 
-            $previousStatus = $order->status;
-            $previousFulfillmentStatus = $order->fulfillment_status;
-            $previousPaymentStatus = $order->payment_status;
-            $paymentPayload = $payment?->gateway_payload ?? [];
-            $aiSensyAlreadySent = !empty($paymentPayload['aisensy_order_paid_sent_at']);
+            $syncOutcome = DB::transaction(function () use ($order, $cashfreeOrder): array {
+                $lockedOrder = Order::query()->whereKey($order->id)->lockForUpdate()->firstOrFail();
+                $lockedPayment = $lockedOrder->payments()->where('provider', 'cashfree')->latest()->first();
 
-            $order->forceFill([
-                'status' => $order->status === 'pending' ? 'confirmed' : $order->status,
-                'payment_status' => 'paid',
-                'payment_method' => 'cashfree',
-            ])->save();
+                $previousStatus = $lockedOrder->status;
+                $previousFulfillmentStatus = $lockedOrder->fulfillment_status;
+                $previousPaymentStatus = $lockedOrder->payment_status;
+                $paymentPayload = $lockedPayment?->gateway_payload ?? [];
+                $aiSensyAlreadySent = ! empty($paymentPayload['aisensy_order_paid_sent_at']);
 
-            if ($payment) {
-                $payment->forceFill([
-                    'status' => 'success',
-                    'gateway_payload' => array_merge($payment->gateway_payload ?? [], ['verified_order' => $cashfreeOrder]),
-                    'paid_at' => now(),
-                    'notes' => 'Cashfree payment successful',
+                if ($previousPaymentStatus === 'paid' && ! in_array($previousStatus, ['pending'], true)) {
+                    return [
+                        'order' => $lockedOrder,
+                        'payment' => $lockedPayment,
+                        'wasUnpaid' => false,
+                        'aiSensyAlreadySent' => $aiSensyAlreadySent,
+                    ];
+                }
+
+                $lockedOrder->forceFill([
+                    'status' => in_array($previousStatus, ['pending'], true) ? 'confirmed' : $previousStatus,
+                    'payment_status' => 'paid',
+                    'payment_method' => 'cashfree',
                 ])->save();
+
+                if ($lockedPayment) {
+                    $lockedPayment->forceFill([
+                        'status' => 'success',
+                        'gateway_payload' => array_merge($paymentPayload, ['verified_order' => $cashfreeOrder]),
+                        'paid_at' => $lockedPayment->paid_at ?: now(),
+                        'notes' => 'Cashfree payment successful',
+                    ])->save();
+                }
+
+                if ($previousStatus !== $lockedOrder->status) {
+                    $lockedOrder->statusHistories()->create([
+                        'from_status' => $previousStatus,
+                        'to_status' => $lockedOrder->status,
+                        'from_fulfillment_status' => $previousFulfillmentStatus,
+                        'to_fulfillment_status' => $lockedOrder->fulfillment_status,
+                        'updated_by' => $lockedOrder->user_id,
+                        'note' => 'Cashfree payment confirmed.',
+                    ]);
+                }
+
+                return [
+                    'order' => $lockedOrder->fresh(),
+                    'payment' => $lockedPayment?->fresh(),
+                    'wasUnpaid' => $previousPaymentStatus !== 'paid',
+                    'aiSensyAlreadySent' => $aiSensyAlreadySent,
+                ];
+            });
+
+            if ($syncOutcome['wasUnpaid']) {
+                event(new \App\Events\OrderPaid($syncOutcome['order']));
             }
 
-            if ($payment && !$aiSensyAlreadySent && $this->aiSensy->sendOrderPaid($order->refresh())) {
-                $payment->forceFill([
-                    'gateway_payload' => array_merge($payment->gateway_payload ?? [], [
-                        'aisensy_order_paid_sent_at' => now()->toIso8601String(),
-                    ]),
-                ])->save();
-            }
-
-            if ($previousStatus !== $order->status) {
-                $order->statusHistories()->create([
-                    'from_status' => $previousStatus,
-                    'to_status' => $order->status,
-                    'from_fulfillment_status' => $previousFulfillmentStatus,
-                    'to_fulfillment_status' => $order->fulfillment_status,
-                    'updated_by' => $order->user_id,
-                    'note' => 'Cashfree payment confirmed.',
-                ]);
-            }
-
-            if ($previousPaymentStatus !== 'paid') {
-                event(new \App\Events\OrderPaid($order->refresh()));
-            }
-
-            return $order->refresh();
+            return $syncOutcome['order']->refresh();
         }
 
         if (in_array($status, ['EXPIRED', 'TERMINATED', 'TERMINATION_REQUESTED'], true)) {
@@ -685,6 +766,12 @@ class CashfreePaymentService
             throw new RuntimeException('Cashfree configuration mismatch: Production secret key (cfsk_ma_prod_...) cannot be used with sandbox base URL (' . $baseUrl . ').');
         }
 
+    }
+
+    public function hasCredentials(): bool
+    {
+        return filled(config('services.cashfree.app_id'))
+            && filled(config('services.cashfree.secret_key'));
     }
 
     public function validateConfiguration(): void

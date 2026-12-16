@@ -16,19 +16,27 @@
                 @if ($basicDietQuestions->isNotEmpty())
                     <form id="homeDietQuestionnaire" method="post" onsubmit="event.preventDefault(); return false;" novalidate>
                         @csrf
+                        @php
+                            $hasFoodFrame = $basicDietQuestions->contains(
+                                fn ($question) => str_contains(strtolower((string) $question->section), 'food frame')
+                            );
+                        @endphp
                         @foreach ($basicDietQuestions->groupBy('section') as $section => $questions)
                             @php
                                 $isFoodFrame = str_contains(strtolower((string) $section), 'food frame');
                             @endphp
                             @if ($isFoodFrame)
-                                <button
-                                    type="button"
-                                    id="homeDietDetailsToggle"
-                                    class="btn-next home-diet-details-toggle"
-                                    aria-expanded="false"
-                                    aria-controls="homeDietFoodFrame"
-                                    data-home-diet-details-toggle
-                                >Show more details</button>
+                                <div class="step-nav home-diet-nav" id="homeDietContinueNav">
+                                    <span>Only the questions marked optional may be left blank.</span>
+                                    <button
+                                        type="button"
+                                        id="homeDietDetailsToggle"
+                                        class="btn-next home-diet-details-toggle"
+                                        aria-expanded="false"
+                                        aria-controls="homeDietFoodFrame"
+                                        data-home-diet-details-toggle
+                                    >Continue Next <span aria-hidden="true">&rarr;</span></button>
+                                </div>
                             @endif
                             <fieldset
                                 @if ($isFoodFrame) id="homeDietFoodFrame" hidden @endif
@@ -117,7 +125,7 @@
                             $homeConsentSvc = app(\App\Services\Nutrition\ParentalConsentService::class);
                             $homeConsentVersion = $homeConsentSvc->currentVersion();
                         @endphp
-                        <div class="home-diet-question home-diet-question-wide" style="margin-top:16px;padding:14px 16px;border:1.5px solid #d1fae5;border-radius:12px;background:#f0fdf4;">
+                        <div class="home-diet-question home-diet-question-wide" id="homeDietConsentSection"@if ($hasFoodFrame) hidden @endif style="margin-top:16px;padding:14px 16px;border:1.5px solid #d1fae5;border-radius:12px;background:#f0fdf4;">
                             <label style="display:flex;align-items:flex-start;gap:10px;cursor:pointer;font-size:.9rem;color:#1f2937;">
                                 <input type="checkbox" id="homeDietParentalConsent" name="parental_consent" value="1" data-consent-version="{{ $homeConsentVersion }}" style="margin-top:3px;width:18px;height:18px;accent-color:#059669;" required>
                                 <span>
@@ -129,7 +137,7 @@
                         </div>
 
                         <div class="home-diet-message" id="homeDietMessage" role="alert" hidden></div>
-                        <div class="step-nav home-diet-nav">
+                        <div class="step-nav home-diet-nav" id="homeDietNav"@if ($hasFoodFrame) hidden @endif>
                             <span>Only the questions marked optional may be left blank.</span>
                             <button type="button" id="homeDietShowPlans" class="btn-next" onclick="if (!document.getElementById('homeDietQuestionnaire').dataset.enhanced) { document.getElementById('homeDietQuestionStep').hidden = true; document.getElementById('homeDietPlansStep').hidden = false; }">See available plans <span aria-hidden="true">→</span></button>
                         </div>
