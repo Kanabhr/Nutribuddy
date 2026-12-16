@@ -443,14 +443,27 @@
                             {{ $companyAddress }}<br>
                         @endif
                         State: <strong>{{ $sellerState }}</strong> &nbsp;|&nbsp; Country: India<br>
-                        @if($companyPhone)
-                            <img src="{{ $phoneIconUri }}" alt="" style="width:10px;height:10px;vertical-align:middle;margin-right:3px;"> {{ $companyPhone }}
-                        @endif
-                        @if($companyEmail)
-                            &nbsp;|&nbsp; <img src="{{ $emailIconUri }}" alt="" style="width:10px;height:10px;vertical-align:middle;margin-right:3px;"> {{ $companyEmail }}
-                        @endif
-                        @if($companyWebsite)
-                            <br><img src="{{ $webIconUri }}" alt="" style="width:10px;height:10px;vertical-align:middle;margin-right:3px;"> {{ $companyWebsite }}
+                        @if($companyPhone || $companyEmail || $companyWebsite)
+                            <table style="width:auto;table-layout:auto;border-collapse:collapse;margin-top:3px;">
+                                @if($companyPhone || $companyEmail)
+                                    <tr>
+                                        @if($companyPhone)
+                                            <td style="width:14px;padding:1px 0;vertical-align:middle;"><img src="{{ $phoneIconUri }}" width="10" height="10" alt="" style="display:block;width:10px;height:10px;"></td>
+                                            <td style="width:auto;padding:1px 10px 1px 4px;vertical-align:middle;white-space:nowrap;">{{ $companyPhone }}</td>
+                                        @endif
+                                        @if($companyEmail)
+                                            <td style="width:14px;padding:1px 0;vertical-align:middle;"><img src="{{ $emailIconUri }}" width="10" height="10" alt="" style="display:block;width:10px;height:10px;"></td>
+                                            <td style="width:auto;padding:1px 0 1px 4px;vertical-align:middle;white-space:nowrap;">{{ $companyEmail }}</td>
+                                        @endif
+                                    </tr>
+                                @endif
+                                @if($companyWebsite)
+                                    <tr>
+                                        <td style="width:14px;padding:1px 0;vertical-align:middle;"><img src="{{ $webIconUri }}" width="10" height="10" alt="" style="display:block;width:10px;height:10px;"></td>
+                                        <td colspan="{{ ($companyPhone && $companyEmail) ? 3 : 1 }}" style="width:auto;padding:1px 0 1px 4px;vertical-align:middle;">{{ $companyWebsite }}</td>
+                                    </tr>
+                                @endif
+                            </table>
                         @endif
                     </div>
                     <div style="margin-top: 6px;">

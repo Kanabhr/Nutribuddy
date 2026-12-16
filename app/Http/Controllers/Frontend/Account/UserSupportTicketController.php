@@ -15,7 +15,11 @@ class UserSupportTicketController extends Controller
 {
     public function index()
     {
-        $tickets = SupportTicket::where('user_id', auth()->id())->latest()->get();
+        $tickets = SupportTicket::where('user_id', auth()->id())
+            ->latest()
+            ->latest('id')
+            ->paginate(10)
+            ->withQueryString();
 
         return view('frontend.account.support-tickets.index', compact('tickets'));
     }

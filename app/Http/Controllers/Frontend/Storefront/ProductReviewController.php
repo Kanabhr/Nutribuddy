@@ -30,25 +30,36 @@ class ProductReviewController extends Controller
     public function userIndex(Request $request)
     {
         $userId = Auth::id();
+        $statusFilter = $request->string('status')->toString();
 
         $purchasedProducts = OrderItem::whereHas('order', function ($query) use ($userId) {
             $query->where('user_id', $userId)
                 ->whereIn('status', ['delivered', 'completed']);
         })
-            ->with(['product' => function ($query) {
-                $query->with(['primaryImage', 'reviews' => function ($reviewQuery) {
-                    $reviewQuery->where('user_id', Auth::id());
-                }]);
+            ->with(['product' => function ($query) use ($userId) {
+                $query->with([
+                    'primaryImage',
+                    'category:id,name',
+                    'reviews' => function ($reviewQuery) use ($userId) {
+                        $reviewQuery->where('user_id', $userId);
+                    },
+                ]);
             }])
             ->get()
             ->unique('product_id')
-            ->pluck('product');
+            ->pluck('product')
+            ->filter(fn ($product) => $product && $product->reviews->isEmpty())
+            ->values();
 
         $userReviews = ProductReview::where('user_id', $userId)
             ->with('product.primaryImage')
-            ->orderBy('created_at', 'desc')
-            ->paginate(10);
+            ->when($statusFilter === 'published', fn ($q) => $q->where('is_active', true))
+            ->when($statusFilter === 'pending', fn ($q) => $q->where('is_active', false))
+            ->orderByDesc('created_at')
+            ->orderByDesc('id')
+            ->paginate(10)
+            ->withQueryString();
 
-        return view('frontend.account.reviews', compact('purchasedProducts', 'userReviews'));
+        return view('frontend.account.reviews', compact('purchasedProducts', 'userReviews', 'statusFilter'));
     }
 }

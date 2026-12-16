@@ -21,17 +21,16 @@
 }
 
 .panel-growth-signal>.user-panel-page-hero {
-  width: calc(100% - 64px);
-  max-width: 1100px;
-  margin-right: auto;
-  margin-left: auto;
+  width: auto;
+  max-width: none;
+  margin: 24px 16px 0;
 }
 
 .growth-signals-page {
   width: 100%;
-  max-width: 1100px;
-  margin: 0 auto;
-  padding: 8px 32px 56px;
+  max-width: 100%;
+  margin: 0;
+  padding: 20px 16px 40px;
   display: flex;
   flex-direction: column;
   gap: 18px;
@@ -266,23 +265,22 @@
 
 @media (max-width: 900px) {
   .panel-growth-signal>.user-panel-page-hero {
-    width: calc(100% - 44px);
-    margin-right: auto;
-    margin-left: auto;
+    width: auto;
+    margin: 16px 16px 0;
   }
 
   .growth-signals-page {
-    padding: 8px 22px 40px;
+    padding: 16px 16px 32px;
   }
 }
 
 @media (max-width: 600px) {
   .panel-growth-signal>.user-panel-page-hero {
-    width: calc(100% - 32px);
+    width: auto;
   }
 
   .growth-signals-page {
-    padding: 8px 16px 32px;
+    padding: 16px 16px 28px;
   }
 
   .growth-signals-topic-button {

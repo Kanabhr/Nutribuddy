@@ -164,7 +164,8 @@
                         </tr>
                     </thead>
                     <tbody>
-                        @forelse ($subscription->orders as $cycleOrder)
+                        @php $cycleRows = $cycleOrders ?? $subscription->orders; @endphp
+                        @forelse ($cycleRows as $cycleOrder)
                             <tr>
                                 <td><strong>Cycle #{{ $cycleOrder->subscription_cycle ?: $loop->iteration }}</strong></td>
                                 <td>#{{ $cycleOrder->order_number }}</td>
@@ -195,6 +196,8 @@
                     </tbody>
                 </table>
             </div>
+
+            @include('partials.user-panel-pagination', ['paginator' => $cycleOrders ?? null, 'label' => 'cycles'])
         </div>
     </div>
 @endsection

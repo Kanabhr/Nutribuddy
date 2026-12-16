@@ -644,23 +644,37 @@ nav.scrolled {
     padding: 14px 6% 20px;
 }
 
-.mobile-cta-wrap a {
+.mobile-cta-wrap a,
+.mobile-cta-wrap .mobile-logout-cta {
     display: block;
+    width: 100%;
     text-align: center;
     background: var(--btn);
     color: #fff;
     padding: 14px 24px;
+    border: 0;
     border-radius: 50px;
     font-family: 'Nunito', sans-serif;
     font-weight: 900;
     font-size: .95rem;
     text-decoration: none;
+    cursor: pointer;
     box-shadow: 0 6px 20px rgba(255, 77, 143, .35);
     transition: transform .2s, background .2s;
 }
 
 .mobile-cta-wrap a:hover {
     background: #e0306f;
+    transform: translateY(-2px);
+}
+
+.mobile-cta-wrap .mobile-logout-cta {
+    background: linear-gradient(135deg, #ef4444, #dc2626);
+    box-shadow: 0 6px 20px rgba(239, 68, 68, .3);
+}
+
+.mobile-cta-wrap .mobile-logout-cta:hover {
+    background: linear-gradient(135deg, #dc2626, #b91c1c);
     transform: translateY(-2px);
 }
 
@@ -20255,10 +20269,22 @@ textarea.contact-form-control {
     grid-column: 1 / -1;
 }
 
+.panel-personal-info .nb-type-group {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+}
+
 .panel-personal-info .nb-type-pill {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    white-space: nowrap;
+    line-height: 1.2;
     border: 2px solid #f1f5f9;
     border-radius: 50px;
-    padding: 12px 24px;
+    padding: 11px 20px;
     font-family: 'Nunito', sans-serif;
     font-weight: 800;
     font-size: .88rem;
@@ -20345,6 +20371,23 @@ textarea.contact-form-control {
 .panel-personal-info .nb-btn-cancel:hover {
     background: #e2e8f0;
     color: #1e293b;
+}
+
+@media (max-width: 640px) {
+    .panel-personal-info .nb-form-container {
+        padding: 24px 18px !important;
+        border-radius: 22px !important;
+    }
+
+    .panel-personal-info .nb-type-group {
+        gap: 8px;
+    }
+
+    .panel-personal-info .nb-type-pill {
+        padding: 9px 14px;
+        font-size: .84rem;
+        gap: 5px;
+    }
 }
 
 /* User panel invoices */
@@ -20621,12 +20664,14 @@ textarea.contact-form-control {
 .panel-order-invoice .inv-wrap .inv-table-wrap {
     border: 1px solid #e5e7eb !important;
     border-radius: 16px !important;
-    overflow: hidden !important;
+    overflow-x: auto !important;
+    -webkit-overflow-scrolling: touch;
     margin-bottom: 30px !important;
 }
 
 .panel-order-invoice .inv-wrap .inv-table {
     width: 100% !important;
+    min-width: 640px !important;
     border-collapse: collapse !important;
 }
 
@@ -20653,11 +20698,13 @@ textarea.contact-form-control {
 .panel-order-invoice .inv-wrap .inv-table th.c,
 .panel-order-invoice .inv-wrap .inv-table td.c {
     text-align: center !important;
+    white-space: nowrap !important;
 }
 
 .panel-order-invoice .inv-wrap .inv-table th.r,
 .panel-order-invoice .inv-wrap .inv-table td.r {
     text-align: right !important;
+    white-space: nowrap !important;
 }
 
 .panel-order-invoice .inv-wrap .inv-tax-wrap {
@@ -23740,6 +23787,9 @@ textarea.contact-form-control {
     .problem-grid {
         grid-template-columns: repeat(2, minmax(0, 1fr));
     }
+    .panel-order-invoice .inv-wrap .inv-body {
+    padding: 10px !important;
+}
 }
 
 @media (max-width: 680px) {

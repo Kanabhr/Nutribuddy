@@ -118,6 +118,8 @@
                         </tbody>
                     </table>
                 </div>
+
+                @include('partials.user-panel-pagination', ['paginator' => $tickets, 'label' => 'tickets'])
             </div>
         </div>
     </div>

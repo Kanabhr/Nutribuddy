@@ -41,9 +41,9 @@ class AuthController extends Controller
             ], 403);
         }
 
-        if (! $user) {
+        if (!$user) {
             $user = User::create([
-                'name' => 'Customer '.substr($phone, -4),
+                'name' => 'Customer ' . substr($phone, -4),
                 'phone' => $phone,
                 'email' => null,
                 'password' => Hash::make(Str::random(16)),
@@ -54,17 +54,17 @@ class AuthController extends Controller
         $user->otp = Hash::make($otp);
         $user->otp_expires_at = $expiresAt;
         $user->save();
-        Cache::forget(self::OTP_ATTEMPTS_PREFIX.$phone);
+        Cache::forget(self::OTP_ATTEMPTS_PREFIX . $phone);
 
-        $localDebugOnly = app()->environment('local') && config('app.debug') && ! (bool) config('services.aisensy.enabled', true);
+        $localDebugOnly = app()->environment('local') && config('app.debug') && !(bool) config('services.aisensy.enabled', true);
 
-        if (! $isUnitTest) {
+        if (!$isUnitTest) {
             if ($localDebugOnly) {
                 Log::debug('Local OTP generated without AiSensy delivery.', [
                     'phone_last4' => substr((string) $phone, -4),
                     'otp' => $otp,
                 ]);
-            } elseif (! $aiSensy->sendOtp($phone, $otp)) {
+            } elseif (!$aiSensy->sendOtp($phone, $otp)) {
                 $user->forceFill(['otp' => null, 'otp_expires_at' => null])->save();
 
                 return response()->json([
@@ -83,7 +83,7 @@ class AuthController extends Controller
     public function verifyOtp(VerifyOtpRequest $request)
     {
         $phone = (string) $request->phone;
-        $attemptsKey = self::OTP_ATTEMPTS_PREFIX.$phone;
+        $attemptsKey = self::OTP_ATTEMPTS_PREFIX . $phone;
         $attempts = (int) Cache::get($attemptsKey, 0);
 
         if ($attempts >= self::MAX_OTP_VERIFY_ATTEMPTS) {
@@ -107,7 +107,7 @@ class AuthController extends Controller
                 ], 403);
             }
 
-            if (! $user->is_active) {
+            if (!$user->is_active) {
                 return response()->json([
                     'success' => false,
                     'message' => 'Your account has been deactivated. Please contact support.',
@@ -164,11 +164,11 @@ class AuthController extends Controller
 
     private function safeRedirect(?string $redirectTo): string
     {
-        if (! $redirectTo) {
+        if (!$redirectTo) {
             return route('userdashboard');
         }
 
-        if (str_starts_with($redirectTo, '/') && ! str_starts_with($redirectTo, '//')) {
+        if (str_starts_with($redirectTo, '/') && !str_starts_with($redirectTo, '//')) {
             return $redirectTo;
         }
 

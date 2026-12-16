@@ -49,7 +49,8 @@ class UserDashboardController extends Controller
         $activeProductSubscriptionsCount = ProductSubscription::where('user_id', $user->id)
             ->where('status', 'ACTIVE')
             ->count();
-        $featuredProductSubscription = ProductSubscription::with([
+        $totalProductSubscriptionsCount = ProductSubscription::where('user_id', $user->id)->count();
+        $recentProductSubscriptions = ProductSubscription::with([
             'product.primaryImage',
             'product.images',
             'variant',
@@ -58,7 +59,9 @@ class UserDashboardController extends Controller
             ->where('user_id', $user->id)
             ->orderByRaw("CASE WHEN UPPER(status) = 'ACTIVE' THEN 0 ELSE 1 END")
             ->latest('id')
-            ->first();
+            ->limit(2)
+            ->get();
+        $featuredProductSubscription = $recentProductSubscriptions->first();
 
         return view('frontend.account.dashboard', compact(
             'recentReviews',
@@ -70,6 +73,8 @@ class UserDashboardController extends Controller
             'dashboardLatestPlan',
             'dashboardDietSubscription',
             'activeProductSubscriptionsCount',
+            'totalProductSubscriptionsCount',
+            'recentProductSubscriptions',
             'featuredProductSubscription'
         ));
     }

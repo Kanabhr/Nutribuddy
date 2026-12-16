@@ -171,7 +171,7 @@
                             <button type="button" id="btnDownloadPdf" class="nutri-action-btn nutri-action-btn--pdf" onclick="togglePdfDownloadMenu(event)">
                                 Download PDF <span style="font-size:10px; margin-left:2px;">▼</span>
                             </button>
-                            <div id="pdfDownloadDropdown" style="display:none; position:absolute; right:0; top:calc(100% + 8px); background:white; border-radius:14px; box-shadow:0 14px 40px rgba(26,10,62,0.16); border:1.5px solid #ebe4f7; min-width:280px; z-index:50; padding:8px 0;">
+                            <div id="pdfDownloadDropdown" class="nutri-pdf-dropdown" style="display:none;">
                                 <a id="pdfDownloadActiveDayLink" href="{{ route('child.diet-chart.download-pdf', ['child' => $child->id, 'day_index' => $activeDayIndex ?? 0]) }}" style="display:flex; flex-direction:column; padding:10px 16px; text-decoration:none; color:#333; border-bottom:1px solid #f0f0f0; transition:background 0.15s;" onmouseover="this.style.background='#F3E8FF'" onmouseout="this.style.background='white'">
                                     <span style="font-weight:700; font-size:13px; color:#7B2CBF;">📄 Download Selected Day</span>
                                     <span id="pdfActiveDayLabel" style="font-size:11px; color:#666; margin-top:2px;">Day {{ ($activeDayIndex ?? 0) + 1 }} ({{ $activeDayLabel ?? 'Today' }})</span>
@@ -570,23 +570,9 @@
                             <div>
                                 <span class="nv-eyebrow">Meal plan</span>
                                 <h2>Nutrition by day</h2>
-                                <p>Choose a day, then open a food to inspect its full nutrient breakdown.</p>
+                                <p>Select a day above, then open a food to inspect its full nutrient breakdown.</p>
                             </div>
                             <span class="nv-plan-label">Planned values</span>
-                        </div>
-
-                        <div class="nv-day-switcher" role="tablist" aria-label="Meal plan days">
-                            @foreach($nutriDays as $nvDay)
-                                @php $nvIdx = $nvDay['index']; $nvLabel = $nvDay['label']; @endphp
-                                <button type="button" class="nv-day-button {{ $nvIdx === $selectedNutriIndex ? 'active' : '' }}"
-                                        id="nv-day-tab-{{ $nvIdx }}" role="tab"
-                                        aria-selected="{{ $nvIdx === $selectedNutriIndex ? 'true' : 'false' }}"
-                                        aria-controls="nv-day-panel-{{ $nvIdx }}"
-                                        data-nv-day="{{ $nvIdx }}">
-                                    <span>{{ substr($nvLabel, 0, 3) }}</span>
-                                    <small>{{ count($nvDay['meals']) }} {{ count($nvDay['meals']) === 1 ? 'meal' : 'meals' }}</small>
-                                </button>
-                            @endforeach
                         </div>
 
                         @foreach($nutriDays as $nvDay)
@@ -604,7 +590,7 @@
                                 }
                             @endphp
                             <section class="nv-day-panel" id="nv-day-panel-{{ $nvIdx }}"
-                                     role="tabpanel" aria-labelledby="nv-day-tab-{{ $nvIdx }}"
+                                     aria-label="{{ $nvLabel }} nutrition breakdown"
                                      data-nv-panel="{{ $nvIdx }}" {{ $nvIdx === $selectedNutriIndex ? '' : 'hidden' }}>
                                 <div class="nv-day-summary">
                                     <div>
@@ -1397,13 +1383,49 @@ window.NutriCurrentWeekNo     = {{ $activeWeekNo ?? 1 }};
 window.NutriCurrentDayLabel   = "{{ $activeDayLabel ?? 'Today' }}";
 let currentShoppingScope       = 'day';
 
+function positionPdfDownloadMenu() {
+    const wrap = document.getElementById('downloadPdfDropdownWrap');
+    const dropdown = document.getElementById('pdfDownloadDropdown');
+    if (!wrap || !dropdown || dropdown.style.display !== 'block') return;
+
+    const margin = 12;
+    const viewportW = window.innerWidth || document.documentElement.clientWidth;
+    const wrapRect = wrap.getBoundingClientRect();
+
+    dropdown.style.left = '';
+    dropdown.style.right = '';
+
+    const ddWidth = dropdown.getBoundingClientRect().width || 280;
+    const preferLeftAlign = viewportW <= 900 || (wrapRect.right - ddWidth) < margin;
+
+    if (preferLeftAlign) {
+        let leftOffset = 0;
+        if (wrapRect.left + ddWidth > viewportW - margin) {
+            leftOffset = (viewportW - margin - ddWidth) - wrapRect.left;
+        }
+        if (wrapRect.left + leftOffset < margin) {
+            leftOffset = margin - wrapRect.left;
+        }
+        dropdown.style.left = leftOffset + 'px';
+        dropdown.style.right = 'auto';
+    } else {
+        dropdown.style.right = '0';
+        dropdown.style.left = 'auto';
+    }
+}
+
 function togglePdfDownloadMenu(e) {
     if (e) e.stopPropagation();
     const dropdown = document.getElementById('pdfDownloadDropdown');
     if (!dropdown) return;
     const isShown = dropdown.style.display === 'block';
     dropdown.style.display = isShown ? 'none' : 'block';
+    if (!isShown) {
+        positionPdfDownloadMenu();
+    }
 }
+
+window.addEventListener('resize', positionPdfDownloadMenu);
 
 document.addEventListener('click', function(e) {
     const wrap = document.getElementById('downloadPdfDropdownWrap');

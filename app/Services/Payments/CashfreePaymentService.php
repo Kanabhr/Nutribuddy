@@ -49,7 +49,7 @@ class CashfreePaymentService
                 'customer_name' => $billing['full_name'] ?? ($shipping['full_name'] ?? ($user->name ?: 'Customer')),
                 'customer_email' => ($snapshot['customer_email'] ?? $user->email) ?: null,
                 'customer_phone' => preg_replace('/\D+/', '', (string) ($billing['phone'] ?? ($shipping['phone'] ?? $user->phone))) ?: '9999999999',
-            ], fn ($value) => $value !== null && $value !== ''),
+            ], fn($value) => $value !== null && $value !== ''),
             'order_meta' => [
                 'return_url' => route('cashfree.return') . '?order_id={order_id}',
                 'notify_url' => route('cashfree.webhook'),
@@ -81,7 +81,7 @@ class CashfreePaymentService
             ->withHeaders(['x-idempotency-key' => hash('sha256', $idempotencySeed)])
             ->post($this->baseUrl() . '/orders', $payload);
 
-        if (! $response->successful()) {
+        if (!$response->successful()) {
             $body = $response->json() ?: $response->body();
             Log::error('Cashfree order creation failed.', [
                 'ref_id' => $localRefId,
@@ -89,7 +89,7 @@ class CashfreePaymentService
                 'body' => is_array($body) ? $body : ['raw' => (string) $body],
             ]);
 
-            $gatewayMessage = is_array($body) && ! empty($body['message'])
+            $gatewayMessage = is_array($body) && !empty($body['message'])
                 ? $body['message']
                 : 'Unable to start Cashfree payment. Please try again.';
 
@@ -97,9 +97,11 @@ class CashfreePaymentService
         }
 
         $cashfreeOrder = $response->json();
-        if (! is_array($cashfreeOrder)
+        if (
+            !is_array($cashfreeOrder)
             || empty($cashfreeOrder['order_id'])
-            || empty($cashfreeOrder['payment_session_id'])) {
+            || empty($cashfreeOrder['payment_session_id'])
+        ) {
             throw new RuntimeException('Cashfree did not return a usable payment session. Please try again.');
         }
 
@@ -144,9 +146,11 @@ class CashfreePaymentService
             $gatewayCurrency = strtoupper((string) ($cashfreeOrder['order_currency'] ?? ''));
             $localCurrency = strtoupper((string) ($intent->currency ?: 'INR'));
 
-            if (($cashfreeOrder['order_id'] ?? null) !== $intent->gateway_order_ref
+            if (
+                ($cashfreeOrder['order_id'] ?? null) !== $intent->gateway_order_ref
                 || $gatewayAmount !== $localAmount
-                || $gatewayCurrency !== $localCurrency) {
+                || $gatewayCurrency !== $localCurrency
+            ) {
                 Log::warning('Cashfree payment does not match checkout intent.', [
                     'intent_id' => $intent->id,
                     'cashfree_order_id' => $cashfreeOrder['order_id'] ?? null,
@@ -270,7 +274,7 @@ class CashfreePaymentService
                 'customer_name' => $order->customer_name ?: 'Customer',
                 'customer_email' => $order->customer_email ?: null,
                 'customer_phone' => preg_replace('/\D+/', '', (string) $order->customer_phone) ?: '9999999999',
-            ], fn ($value) => $value !== null && $value !== ''),
+            ], fn($value) => $value !== null && $value !== ''),
             'order_meta' => [
                 'return_url' => route('cashfree.return') . '?order_id={order_id}',
                 'notify_url' => route('cashfree.webhook'),
@@ -302,9 +306,11 @@ class CashfreePaymentService
         }
 
         $cashfreeOrder = $response->json();
-        if (! is_array($cashfreeOrder)
+        if (
+            !is_array($cashfreeOrder)
             || empty($cashfreeOrder['order_id'])
-            || empty($cashfreeOrder['payment_session_id'])) {
+            || empty($cashfreeOrder['payment_session_id'])
+        ) {
             throw new RuntimeException('Cashfree did not return a usable payment session. Please try again.');
         }
 
@@ -399,7 +405,7 @@ class CashfreePaymentService
         $body = is_array($decoded) ? $decoded : ['raw' => (string) $response->body()];
         $status = $response->status();
 
-        if (! $response->successful()) {
+        if (!$response->successful()) {
             return [
                 'ok' => false,
                 'retryable' => $status >= 500 || $status === 429,
@@ -472,7 +478,7 @@ class CashfreePaymentService
         $body = is_array($decoded) ? $decoded : ['raw' => (string) $response->body()];
         $status = $response->status();
 
-        if (! $response->successful()) {
+        if (!$response->successful()) {
             return [
                 'ok' => false,
                 'http_status' => $status,
@@ -525,9 +531,11 @@ class CashfreePaymentService
             $gatewayCurrency = strtoupper((string) ($cashfreeOrder['order_currency'] ?? ''));
             $localCurrency = strtoupper((string) ($order->currency ?: 'INR'));
 
-            if (($cashfreeOrder['order_id'] ?? null) !== $order->order_number
+            if (
+                ($cashfreeOrder['order_id'] ?? null) !== $order->order_number
                 || $gatewayAmount !== $localAmount
-                || $gatewayCurrency !== $localCurrency) {
+                || $gatewayCurrency !== $localCurrency
+            ) {
                 Log::warning('Cashfree payment does not match the local order.', [
                     'order_id' => $order->id,
                     'cashfree_order_id' => $cashfreeOrder['order_id'] ?? null,
@@ -640,7 +648,7 @@ class CashfreePaymentService
 
     public function webhookTimestampIsValid(?string $timestamp, int $toleranceSeconds = 300): bool
     {
-        if (! $timestamp || ! is_numeric($timestamp)) {
+        if (!$timestamp || !is_numeric($timestamp)) {
             return false;
         }
 
@@ -670,7 +678,7 @@ class CashfreePaymentService
     {
         return Http::acceptJson()
             ->asJson()
-            ->withOptions(['proxy' => ''])
+            ->withOptions(['proxy' => '', 'verify' => !app()->environment(['local', 'testing']),])
             ->withHeaders([
                 'x-client-id' => $this->appId(),
                 'x-client-secret' => $this->secretKey(),

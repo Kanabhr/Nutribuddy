@@ -47,7 +47,7 @@ class UserOrderController extends Controller
             ], 422);
         }
 
-        $orders = Order::with(['items.returnItems.returnRequest', 'payments', 'returns'])
+        $baseQuery = Order::with(['items.returnItems.returnRequest', 'payments', 'returns'])
             ->withCount('items')
             ->where('user_id', $request->user()->id)
             ->when($validated['date_from'] ?? null, function ($query, string $dateFrom) {
@@ -71,8 +71,23 @@ class UserOrderController extends Controller
                                 ->whereDate('created_at', '<=', $dateTo);
                         });
                 });
-            })
+            });
+
+        $status = $validated['status'] ?? 'all';
+        $search = trim((string) ($validated['search'] ?? ''));
+
+        $counts = [
+            'total' => (clone $baseQuery)->count(),
+            'pending' => (clone $baseQuery)->where('status', 'pending')->count(),
+            'delivered' => (clone $baseQuery)->where('status', 'delivered')->count(),
+            'cancelled' => (clone $baseQuery)->where('status', 'cancelled')->count(),
+        ];
+
+        $orders = (clone $baseQuery)
+            ->when($status !== 'all', fn ($query) => $query->where('status', $status))
+            ->when($search !== '', fn ($query) => $query->where('order_number', 'like', '%' . $search . '%'))
             ->latest()
+            ->latest('id')
             ->paginate(10);
 
         $orders->getCollection()->transform(function (Order $order) {
@@ -91,7 +106,7 @@ class UserOrderController extends Controller
             return $order->makeHidden(['admin_note', 'pricing_snapshot']);
         });
 
-        return response()->json($orders);
+        return response()->json(array_merge($orders->toArray(), ['counts' => $counts]));
     }
 
     public function show(Request $request, Order $order): JsonResponse

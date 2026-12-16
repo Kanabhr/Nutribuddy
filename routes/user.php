@@ -58,7 +58,13 @@ Route::middleware('auth')->group(function () {
         Route::get('/subscriptions', function (\Illuminate\Http\Request $request) {
             $user          = auth()->user();
             $children      = $user->children()->latest()->get();
-            $subscriptions = $user->dietSubscriptions()->with('child', 'subscriptionPlan')->latest()->get();
+            $subscriptions = $user->dietSubscriptions()->with('child', 'subscriptionPlan')->latest()->latest('id')->get();
+            $billingHistory = $user->dietSubscriptions()
+                ->with('child', 'subscriptionPlan')
+                ->latest()
+                ->latest('id')
+                ->paginate(10)
+                ->withQueryString();
             $gatewayStatuses = \App\Models\Subscription::where('user_id', $user->id)
                 ->pluck('status', 'cashfree_subscription_id')
                 ->all();
@@ -71,18 +77,26 @@ Route::middleware('auth')->group(function () {
                 ? 'new'
                 : ($request->filled('child_id') ? $request->integer('child_id') : null);
 
-            // Rule 5: find subscriptions where the child still needs to answer the questionnaire.
+            // Rule 5: find paid, holding subscriptions where the child still needs to answer the questionnaire.
             $pendingQuestionnaires = $subscriptions
                 ->filter(function ($sub) {
                     if (! $sub->child) {
                         return false;
                     }
-                    $assessment = $sub->child->assessments()->latest()->first();
+                    if (! in_array($sub->status, ['active', 'paused'], true) || $sub->payment_status !== 'paid') {
+                        return false;
+                    }
+                    if ($sub->expires_at && $sub->expires_at->lte(now())) {
+                        return false;
+                    }
+
+                    $assessment = $sub->child->assessments()->latest('id')->first();
                     $planSlug   = $sub->subscriptionPlan?->slug;
 
                     return \App\Support\PlanAccess::rank($planSlug) > \App\Support\PlanAccess::rank('basic')
                         && ! \App\Support\PlanAccess::assessmentCoversPlan($assessment?->model_level, $planSlug);
                 })
+                ->unique('child_id')
                 ->map(fn ($sub) => [
                     'subscription' => $sub,
                     'url'          => route('frontend.nutrition.questionnaire.child', $sub->child_id)
@@ -90,7 +104,7 @@ Route::middleware('auth')->group(function () {
                 ])
                 ->values();
 
-            return view('frontend.account.subscriptions', compact('subscriptions', 'pendingQuestionnaires', 'gatewayStatuses', 'plans', 'children', 'selectedChildId'));
+            return view('frontend.account.subscriptions', compact('subscriptions', 'billingHistory', 'pendingQuestionnaires', 'gatewayStatuses', 'plans', 'children', 'selectedChildId'));
         })->name('subscription');
         Route::view('/returns', 'frontend.account.returns.show')->name('user-return');
         Route::get('/dashboard', [UserDashboardController::class, 'index'])->name('userdashboard');
@@ -128,6 +142,7 @@ Route::middleware('auth')->group(function () {
         Route::get('/product-subscriptions', [UserProductSubscriptionController::class, 'index'])->name('user.product-subscriptions.index');
         Route::get('/product-subscriptions/{subscription}', [UserProductSubscriptionController::class, 'show'])->name('user.product-subscriptions.show');
         Route::get('/returns/list', [UserReturnController::class, 'index'])->name('user.orders.returns.index');
+        Route::get('/returns/{orderReturn}', [UserReturnController::class, 'show'])->whereNumber('orderReturn')->name('user.orders.returns.show');
         Route::get('/orders/{order}/detail', [UserOrderController::class, 'detailPage'])->name('user.orders.detail-page');
         Route::get('/orders/{order}/invoice-page', [UserInvoiceController::class, 'page'])->name('user.orders.invoice-page');
         Route::get('/assessment', [AssessmentController::class, 'index'])->name('user.assessment.index');

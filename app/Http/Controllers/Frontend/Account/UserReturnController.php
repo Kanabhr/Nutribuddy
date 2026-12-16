@@ -18,10 +18,25 @@ class UserReturnController extends Controller
 {
     public function index(Request $request)
     {
-        $returns = OrderReturn::with(['order', 'items.orderItem', 'histories'])
+        $statusFilter = strtolower(trim((string) $request->query('status', '')));
+
+        $returns = OrderReturn::with(['order', 'items.orderItem.product', 'histories'])
             ->whereHas('order', fn ($query) => $query->where('user_id', $request->user()->id))
+            ->when($statusFilter === 'pending', fn ($query) => $query->where('status', 'pending'))
+            ->when($statusFilter === 'in_progress', fn ($query) => $query->whereIn('status', [
+                'approved',
+                'pickup_scheduled',
+                'pickup_done',
+                'in_transit',
+                'product_received',
+                'received',
+                'refund_processed',
+            ]))
+            ->when($statusFilter === 'completed', fn ($query) => $query->where('status', 'completed'))
+            ->when($statusFilter === 'rejected', fn ($query) => $query->where('status', 'rejected'))
             ->latest()
-            ->paginate(10);
+            ->paginate(10)
+            ->withQueryString();
 
         if ($request->wantsJson()) {
             $returns->getCollection()->each(function (OrderReturn $ret): void {
@@ -32,7 +47,32 @@ class UserReturnController extends Controller
             return response()->json($returns);
         }
 
-        return view('frontend.account.returns.index', compact('returns'));
+        return view('frontend.account.returns.index', [
+            'returns' => $returns,
+            'statusFilter' => $statusFilter,
+        ]);
+    }
+
+    public function show(Request $request, OrderReturn $orderReturn)
+    {
+        $orderReturn->loadMissing('order');
+        abort_unless($orderReturn->order && (int) $orderReturn->order->user_id === (int) $request->user()->id, 403);
+
+        $orderReturn->load([
+            'order.items.product',
+            'items.orderItem.product',
+            'items.orderItem.productVariant',
+            'histories',
+        ]);
+
+        if ($request->wantsJson()) {
+            $orderReturn->makeHidden(['admin_note', 'refund_payout_snapshot', 'refund_failure_reason']);
+            $orderReturn->order?->makeHidden(['admin_note', 'pricing_snapshot']);
+
+            return response()->json($orderReturn);
+        }
+
+        return view('frontend.account.returns.detail', compact('orderReturn'));
     }
     public function store(ReturnStoreRequest $request, Order $order, OrderReturnService $returns)
     {

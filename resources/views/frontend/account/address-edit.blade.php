@@ -22,10 +22,10 @@
             <div style="max-width: 700px;">
                 <div style="margin-bottom:32px;">
                     <label class="nb-form-label">Select Address Type</label>
-                    <div style="display:flex;gap:12px;">
-                        <button class="nb-type-pill {{ $address->label === 'Home' ? 'active' : '' }}" data-type="Home" onclick="selectType(this)">🏠 Home</button>
-                        <button class="nb-type-pill {{ $address->label === 'Work' ? 'active' : '' }}" data-type="Work" onclick="selectType(this)">💼 Work</button>
-                        <button class="nb-type-pill {{ $address->label === 'Other' ? 'active' : '' }}" data-type="Other" onclick="selectType(this)">📍 Other</button>
+                    <div class="nb-type-group">
+                        <button type="button" class="nb-type-pill {{ $address->label === 'Home' ? 'active' : '' }}" data-type="Home" onclick="selectType(this)">🏠 Home</button>
+                        <button type="button" class="nb-type-pill {{ $address->label === 'Work' ? 'active' : '' }}" data-type="Work" onclick="selectType(this)">💼 Work</button>
+                        <button type="button" class="nb-type-pill {{ $address->label === 'Other' ? 'active' : '' }}" data-type="Other" onclick="selectType(this)">📍 Other</button>
                     </div>
                 </div>
 
@@ -49,26 +49,14 @@
                         <label class="nb-form-label">Landmark (Optional)</label>
                         <input type="text" class="nb-form-input" id="addrLandmark" value="{{ $address->landmark }}" placeholder="Near park, opposite school…">
                     </div>
-                    <div class="nb-form-group">
-                        <label class="nb-form-label">Pincode *</label>
-                        <input type="tel" class="nb-form-input" id="addrPincode" value="{{ $address->postal_code }}" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" data-nb-digits="6" placeholder="6-digit pincode" autocomplete="postal-code">
-                    </div>
-                    <div class="nb-form-group">
-                        <label class="nb-form-label">City *</label>
-                        <input type="text" class="nb-form-input" id="addrCity" value="{{ $address->city }}" placeholder="City">
-                    </div>
-                    <div class="nb-form-group nb-full">
-                        <label class="nb-form-label">State *</label>
-                        <select class="nb-form-input" id="addrState">
-                            <option value="">Select State</option>
-                            @php
-                                $states = ['Andhra Pradesh','Assam','Bihar','Delhi','Goa','Gujarat','Haryana','Himachal Pradesh','Jharkhand','Karnataka','Kerala','Madhya Pradesh','Maharashtra','Odisha','Punjab','Rajasthan','Tamil Nadu','Telangana','Uttar Pradesh','Uttarakhand','West Bengal'];
-                            @endphp
-                            @foreach($states as $state)
-                                <option {{ $address->state === $state ? 'selected' : '' }}>{{ $state }}</option>
-                            @endforeach
-                        </select>
-                    </div>
+                    @include('partials.user-address-location-fields', [
+                        'states' => $states ?? app(\App\Services\Checkout\StateCityService::class)->checkoutStates(),
+                        'selectedState' => $selectedState ?? $address->state,
+                        'selectedStateCode' => $selectedStateCode ?? '',
+                        'selectedCity' => $address->city,
+                        'initialCities' => $initialCities ?? [],
+                        'pincode' => $address->postal_code,
+                    ])
                 </div>
 
                 <div style="margin-top:40px;display:flex;gap:15px;max-width: 450px;">
@@ -115,7 +103,8 @@ async function updateAddress(){
         landmark: document.getElementById('addrLandmark').value.trim(),
         postal_code: rawPincode,
         city: document.getElementById('addrCity').value.trim(),
-        state: document.getElementById('addrState').value
+        state: document.getElementById('addrState').value,
+        enforce_catalog_city: 1
     };
 
     if(!fields.full_name||!fields.phone||!fields.address_line_1||!fields.postal_code||!fields.city||!fields.state){

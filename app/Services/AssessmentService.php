@@ -6,6 +6,7 @@ use App\Models\AssessmentAnswer;
 use App\Models\AssessmentAttempt;
 use App\Models\AssessmentQuestion;
 use App\Models\AssessmentSectionScore;
+use App\Models\Nutrition\Child;
 use App\Models\User;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -70,7 +71,7 @@ class AssessmentService
      *
      * @param  array  $answers  [ question_id => option_id, … ]
      */
-    public function calculateAndStore(User $user, array $answers): AssessmentAttempt
+    public function calculateAndStore(User $user, array $answers, ?Child $child = null): AssessmentAttempt
     {
         // Eager-load questions + options for the answered question IDs.
         $questions = AssessmentQuestion::active()
@@ -125,9 +126,10 @@ class AssessmentService
 
         $resultLevel = $this->getResultLevel($percentage);
 
-        return DB::transaction(function () use ($user, $totalScore, $maxScore, $percentage, $resultLevel, $answersToInsert, $sectionData): AssessmentAttempt {
+        return DB::transaction(function () use ($user, $child, $totalScore, $maxScore, $percentage, $resultLevel, $answersToInsert, $sectionData): AssessmentAttempt {
             $attempt = AssessmentAttempt::create([
                 'user_id' => $user->id,
+                'child_id' => $child?->id,
                 'total_score' => $totalScore,
                 'max_score' => $maxScore,
                 'percentage' => $percentage,

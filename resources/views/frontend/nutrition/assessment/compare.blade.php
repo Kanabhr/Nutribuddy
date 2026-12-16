@@ -12,11 +12,11 @@
     {{-- PAGE HEADER --}}
     <div class="page-header fade-in d1">
       <div class="page-header-left">
-        <h1>⚖️ Assessment Comparison</h1>
-        <p>See how your child's health score changed between the two most recent attempts.</p>
+        <h1>⚖️ Assessment Comparison {{ $selectedChild ? '— ' . $selectedChild->name : '' }}</h1>
+        <p>See how {{ $selectedChild ? $selectedChild->name . '\'s' : 'your child\'s' }} health score changed between the two most recent attempts.</p>
       </div>
       <div class="page-header-right">
-        <a href="{{ route('user.assessment.history') }}" class="asmnt-btn-outline" style="text-decoration:none;">
+        <a href="{{ route('user.assessment.history', $selectedChild ? ['child_id' => $selectedChild->id] : []) }}" class="asmnt-btn-outline" style="text-decoration:none;">
           ← Back to History
         </a>
       </div>
@@ -112,7 +112,7 @@
     {{-- ACTIONS --}}
     <div class="asmnt-cta-row fade-in d5">
       <a href="{{ route('user.assessment.result', $latest) }}" class="asmnt-btn-primary">View Latest Result</a>
-      <a href="{{ route('user.assessment.index') }}" class="asmnt-btn-outline">Retake Assessment</a>
+      <a href="{{ route('user.assessment.index', $selectedChild ? ['child_id' => $selectedChild->id] : []) }}" class="asmnt-btn-outline">Retake Assessment</a>
     </div>
 
   </div>{{-- /page --}}

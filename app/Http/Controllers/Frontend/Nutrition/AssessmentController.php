@@ -6,7 +6,6 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Frontend\StoreAssessmentRequest;
 use App\Models\AssessmentAttempt;
 use App\Services\AssessmentService;
-use App\Support\PlanAccess;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
 
@@ -17,32 +16,30 @@ class AssessmentController extends Controller
     // ─── Quiz Page ────────────────────────────────────────────────────────────
 
     /**
-     * Show the quiz.
+     * Show the quiz (always loads all active sections & questions; supports multi-child selection).
      */
     public function index(Request $request): View
     {
-        $childId = $request->route('child') ?? $request->query('child_id');
+        $user = $request->user();
+        $children = $user->children()->orderBy('id')->get();
+        $requestedChildId = $request->route('child') ?? $request->query('child_id');
 
-        $slug = null;
-        if ($childId) {
-            $child = $request->user()->children()->find($childId);
-            if ($child) {
-                $slug = PlanAccess::slugForChild($child);
-            }
-        }
-        $slug ??= PlanAccess::slugForUser($request->user());
-        $limit = $slug ? PlanAccess::questionLimit($slug) : null;
+        $selectedChild = $requestedChildId
+            ? $user->children()->findOrFail($requestedChildId)
+            : $children->first();
 
-        $questionsGrouped = $this->service->getActiveQuestionsGrouped($limit);
-        $questions = $this->service->getActiveQuestions($limit);
+        $questionsGrouped = $this->service->getActiveQuestionsGrouped();
+        $questions = $this->service->getActiveQuestions();
         $totalQuestions = $questions->count();
-
-        // We will no longer abort, so the view can display a friendly empty state message.
+        $sectorWeights = AssessmentService::SECTORS;
 
         return view('frontend.nutrition.assessment.index', compact(
             'questionsGrouped',
             'questions',
             'totalQuestions',
+            'sectorWeights',
+            'children',
+            'selectedChild',
         ));
     }
 
@@ -53,11 +50,14 @@ class AssessmentController extends Controller
      */
     public function store(StoreAssessmentRequest $request)
     {
-        $answers = $request->validated()['answers']; // [ question_id => option_id ]
+        $validated = $request->validated();
+        $childId = $validated['child_id'] ?? null;
+        $child = $childId ? $request->user()->children()->findOrFail($childId) : null;
 
         $attempt = $this->service->calculateAndStore(
             user: $request->user(),
-            answers: $answers,
+            answers: $validated['answers'],
+            child: $child,
         );
 
         return redirect()
@@ -71,11 +71,16 @@ class AssessmentController extends Controller
     {
         $attempt = $request->user()->assessmentAttempts()->findOrFail($attempt->id);
 
-        $attempt->load(['sectionScores', 'answers.question', 'answers.option']);
+        $attempt->load(['child', 'sectionScores', 'answers.question', 'answers.option']);
 
-        // Fetch prev attempt for comparison hint.
+        // Fetch previous attempt for the same child (or unscoped bucket if child_id is null).
         $previousAttempt = AssessmentAttempt::where('user_id', auth()->id())
             ->where('id', '<', $attempt->id)
+            ->when(
+                $attempt->child_id,
+                fn ($q) => $q->where('child_id', $attempt->child_id),
+                fn ($q) => $q->whereNull('child_id')
+            )
             ->latest()
             ->first();
 
@@ -86,24 +91,96 @@ class AssessmentController extends Controller
 
     public function history(Request $request): View
     {
-        $attempts = AssessmentAttempt::where('user_id', auth()->id())
-            ->latest()
-            ->paginate(10);
+        $user = $request->user();
+        $children = $user->children()->orderBy('id')->get();
+        $selectedChildId = $request->integer('child_id') ?: null;
+        $selectedChild = $selectedChildId ? $user->children()->findOrFail($selectedChildId) : null;
 
-        return view('frontend.nutrition.assessment.history', compact('attempts'));
+        $attempts = AssessmentAttempt::where('user_id', $user->id)
+            ->with('child')
+            ->when($selectedChildId, fn ($q) => $q->where('child_id', $selectedChildId))
+            ->latest()
+            ->paginate(10)
+            ->withQueryString();
+
+        $compareChildId = $selectedChildId;
+        $canCompare = false;
+        if ($selectedChildId) {
+            $canCompare = $attempts->total() >= 2;
+        } else {
+            $matchingChildId = AssessmentAttempt::where('user_id', $user->id)
+                ->whereNotNull('child_id')
+                ->select('child_id')
+                ->groupBy('child_id')
+                ->havingRaw('COUNT(*) >= 2')
+                ->orderByRaw('MAX(id) DESC')
+                ->value('child_id');
+
+            if ($matchingChildId) {
+                $canCompare = true;
+                $compareChildId = (int) $matchingChildId;
+            } else {
+                $canCompare = AssessmentAttempt::where('user_id', $user->id)
+                    ->whereNull('child_id')
+                    ->count() >= 2;
+            }
+        }
+
+        return view('frontend.nutrition.assessment.history', compact(
+            'attempts',
+            'children',
+            'selectedChild',
+            'selectedChildId',
+            'canCompare',
+            'compareChildId',
+        ));
     }
 
     // ─── Comparison ───────────────────────────────────────────────────────────
 
     public function compare(Request $request): View
     {
-        $userAttempts = AssessmentAttempt::where('user_id', auth()->id())
-            ->with('sectionScores')
-            ->latest()
-            ->take(2)
-            ->get();
+        $user = $request->user();
+        $children = $user->children()->orderBy('id')->get();
+        $requestedChildId = $request->integer('child_id') ?: null;
 
-        abort_if($userAttempts->count() < 2, 404, 'You need at least 2 attempts to compare.');
+        $selectedChild = null;
+        if ($requestedChildId) {
+            $selectedChild = $user->children()->findOrFail($requestedChildId);
+            $userAttempts = AssessmentAttempt::where('user_id', $user->id)
+                ->where('child_id', $selectedChild->id)
+                ->with(['sectionScores', 'child'])
+                ->latest()
+                ->take(2)
+                ->get();
+        } else {
+            $bestChildId = AssessmentAttempt::where('user_id', $user->id)
+                ->whereNotNull('child_id')
+                ->select('child_id')
+                ->groupBy('child_id')
+                ->havingRaw('COUNT(*) >= 2')
+                ->orderByRaw('MAX(id) DESC')
+                ->value('child_id');
+
+            if ($bestChildId) {
+                $selectedChild = $children->firstWhere('id', $bestChildId);
+                $userAttempts = AssessmentAttempt::where('user_id', $user->id)
+                    ->where('child_id', $bestChildId)
+                    ->with(['sectionScores', 'child'])
+                    ->latest()
+                    ->take(2)
+                    ->get();
+            } else {
+                $userAttempts = AssessmentAttempt::where('user_id', $user->id)
+                    ->whereNull('child_id')
+                    ->with(['sectionScores', 'child'])
+                    ->latest()
+                    ->take(2)
+                    ->get();
+            }
+        }
+
+        abort_if($userAttempts->count() < 2, 404, 'You need at least 2 attempts for this child to compare.');
 
         [$latest, $previous] = [$userAttempts->first(), $userAttempts->last()];
 
@@ -113,6 +190,8 @@ class AssessmentController extends Controller
             'latest',
             'previous',
             'comparison',
+            'children',
+            'selectedChild',
         ));
     }
 
@@ -123,6 +202,7 @@ class AssessmentController extends Controller
         $attempt = $request->user()->assessmentAttempts()->findOrFail($attempt->id);
 
         $attempt->load([
+            'child',
             'answers.question.options',
             'answers.option',
             'sectionScores',

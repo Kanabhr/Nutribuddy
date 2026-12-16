@@ -40,6 +40,12 @@
         <div class="asmnt-level-badge {{ $attempt->resultLevelClass() }}">
           {{ $attempt->resultLevelEmoji() }} {{ $attempt->result_level }}
         </div>
+        @if($attempt->child)
+          <div style="display:inline-flex;align-items:center;gap:6px;margin-left:8px;padding:5px 12px;border-radius:999px;background:rgba(255,255,255,0.16);color:#fff;font-size:0.8rem;font-weight:700;">
+            <span>{{ $attempt->child->sex === 'girl' ? '👧' : '👦' }}</span>
+            <span>{{ $attempt->child->name }}</span>
+          </div>
+        @endif
         <h2 class="asmnt-result-title">Health Assessment Complete!</h2>
         <p class="asmnt-result-sub">
           <strong>Overall Weighted Health Score: {{ number_format($attempt->percentage, 1) }}%</strong>
@@ -58,13 +64,14 @@
           </div>
         @endif
 
+        @php $childParam = $attempt->child_id ? ['child_id' => $attempt->child_id] : []; @endphp
         <div class="asmnt-result-actions">
-          <a href="{{ route('user.assessment.history') }}" class="asmnt-btn-outline">📋 History</a>
+          <a href="{{ route('user.assessment.history', $childParam) }}" class="asmnt-btn-outline">📋 History</a>
           @if($previousAttempt)
-            <a href="{{ route('user.assessment.compare') }}" class="asmnt-btn-outline">⚖️ Compare</a>
+            <a href="{{ route('user.assessment.compare', $childParam) }}" class="asmnt-btn-outline">⚖️ Compare</a>
           @endif
           <a href="{{ route('user.assessment.detail', $attempt) }}" class="asmnt-btn-outline">🔍 Full Detail</a>
-          <a href="{{ route('user.assessment.index') }}" class="asmnt-btn-primary">🔄 Retake</a>
+          <a href="{{ route('user.assessment.index', $childParam) }}" class="asmnt-btn-primary">🔄 Retake</a>
         </div>
       </div>
     </div>

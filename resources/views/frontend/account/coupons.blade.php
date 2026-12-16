@@ -19,7 +19,7 @@
                     <div class="coupon-code">{{ $coupon->code ?? 'Coupon removed' }}</div>
                     <div class="coupon-value">
                         @if($coupon)
-                            {{ $coupon->discount_type === 'percentage' ? $coupon->discount_value . '%' : 'Rs. ' . number_format($coupon->discount_value, 2) }} OFF
+                            {{ $coupon->discount_type === 'percentage' ? $coupon->discount_value . '%' : '₹' . number_format($coupon->discount_value, 2) }} OFF
                         @else
                             Used
                         @endif

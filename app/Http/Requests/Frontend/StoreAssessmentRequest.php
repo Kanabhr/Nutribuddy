@@ -5,6 +5,7 @@ namespace App\Http\Requests\Frontend;
 use App\Models\AssessmentOption;
 use App\Models\AssessmentQuestion;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rule;
 
 class StoreAssessmentRequest extends FormRequest
 {
@@ -19,6 +20,11 @@ class StoreAssessmentRequest extends FormRequest
         $questions = AssessmentQuestion::active()->pluck('id');
 
         $rules = [
+            'child_id'  => [
+                'nullable',
+                'integer',
+                Rule::exists('children', 'id')->where('user_id', auth()->id()),
+            ],
             'answers'   => ['required', 'array'],
         ];
 
@@ -44,6 +50,7 @@ class StoreAssessmentRequest extends FormRequest
     public function messages(): array
     {
         return [
+            'child_id.exists'  => 'Please select a valid child profile.',
             'answers.required' => 'Please answer all questions before submitting.',
             'answers.array'    => 'Invalid submission format.',
         ];
