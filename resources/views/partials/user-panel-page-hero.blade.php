@@ -70,7 +70,7 @@
             'subtitle' => 'Track your coin balance, rewards, and redemption history.',
             'stats' => [
                 ['value' => number_format((int) ($user?->coins_balance ?? 0)), 'label' => 'Coins'],
-                ['value' => 'Rs. ' . number_format(((int) ($user?->coins_balance ?? 0)) / 10, 0), 'label' => 'Value'],
+                ['value' => '₹' . number_format(((int) ($user?->coins_balance ?? 0)) / 10, 0), 'label' => 'Value'],
             ],
         ];
     } elseif (request()->routeIs('growth-signal')) {
@@ -159,7 +159,7 @@
             'subtitle' => 'Download and review invoices for your paid orders.',
             'stats' => [
                 ['value' => number_format($paidInvoices), 'label' => 'Paid'],
-                ['value' => 'Rs. ' . number_format((float) $spentTotal, 0), 'label' => 'Spent'],
+                ['value' => '₹' . number_format((float) $spentTotal, 0), 'label' => 'Spent'],
             ],
         ];
     } elseif (request()->routeIs('user.orders.returns.show')) {
@@ -292,6 +292,30 @@
             'stats' => [
                 ['value' => $attempt ? $attempt->total_score . '/' . $attempt->max_score : '-', 'label' => 'Score'],
                 ['value' => $attempt?->result_level ?? '-', 'label' => 'Rating'],
+            ],
+        ];
+    } elseif (request()->routeIs('user.product-subscriptions.index')) {
+        $activeProdSubCount = (int) ($counts['active'] ?? ($user ? \App\Models\ProductSubscription::where('user_id', $user->id)->where('status', 'ACTIVE')->count() : 0));
+        $totalProdSubCount = (int) ($counts['total'] ?? ($user ? \App\Models\ProductSubscription::where('user_id', $user->id)->count() : 0));
+        $hero = [
+            'title' => 'Product Subscriptions',
+            'subtitle' => 'Manage monthly AutoPay deliveries, pause or resume plans, and download GST invoices.',
+            'stats' => [
+                ['value' => $activeProdSubCount, 'label' => 'Active'],
+                ['value' => $totalProdSubCount, 'label' => 'Total Plans'],
+            ],
+        ];
+    } elseif (request()->routeIs('user.product-subscriptions.show')) {
+        $subObj = $subscription ?? request()->route('subscription');
+        $completedCycles = (int) ($subObj?->cycles_completed ?? 0);
+        $maxCycles = $subObj?->max_cycles;
+        $refLabel = $subObj?->cashfree_subscription_id ? 'Ref: ' . $subObj->cashfree_subscription_id : 'AutoPay Plan';
+        $hero = [
+            'title' => $subObj?->product?->name ?: 'Product Subscription',
+            'subtitle' => $refLabel . ' · Track AutoPay renewals, delivery cycles, and GST invoices.',
+            'stats' => [
+                ['value' => $completedCycles . '/' . ($maxCycles ?: '∞'), 'label' => 'Cycles'],
+                ['value' => ucwords(strtolower(str_replace('_', ' ', (string) ($subObj?->status ?? 'Active')))), 'label' => 'Status'],
             ],
         ];
     }

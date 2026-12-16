@@ -213,9 +213,10 @@
         $dashDietCtaLabel = ($dashboardChild && ($dashboardDietPlan || $dashboardLatestPlan))
           ? 'View diet chart'
           : 'Explore diet plans';
-        $featuredSubImg = $featuredProductSubscription?->product?->defaultCardImageUrl('img/product2.png')
-          ?? asset('img/product2.png');
+        $dashboardSubs = $recentProductSubscriptions
+          ?? ($featuredProductSubscription ? collect([$featuredProductSubscription]) : collect());
         $activeSubsCount = (int) ($activeProductSubscriptionsCount ?? 0);
+        $totalSubsCount = (int) ($totalProductSubscriptionsCount ?? $dashboardSubs->count());
       @endphp
 
       <!-- DIET & SUBSCRIPTIONS OVERVIEW ROW -->
@@ -277,40 +278,57 @@
               </span>
               <h3>Subscriptions</h3>
             </div>
-            <span class="ud-overview-sub-badge {{ $activeSubsCount > 0 ? 'is-active' : 'is-neutral' }}">
+            <a href="{{ route('user.product-subscriptions.index') }}"
+              class="ud-overview-sub-badge {{ $activeSubsCount > 0 ? 'is-active' : 'is-neutral' }}"
+              style="text-decoration:none;">
               {{ $activeSubsCount }} Active
-            </span>
+            </a>
           </div>
 
-          @if($featuredProductSubscription)
-            <div class="ud-overview-sub-body">
-              <div class="ud-overview-sub-thumb">
-                <img src="{{ $featuredSubImg }}"
-                  alt="{{ $featuredProductSubscription->product?->name ?? 'Subscription product' }}" loading="lazy">
-              </div>
+          @if($dashboardSubs->isNotEmpty())
+            <div class="ud-overview-sub-list {{ $dashboardSubs->count() > 1 ? 'is-multi' : '' }}">
+              @foreach($dashboardSubs as $subItem)
+                @php
+                  $subItemImg = $subItem->product?->defaultCardImageUrl('img/product2.png') ?? asset('img/product2.png');
+                @endphp
+                <div class="ud-overview-sub-body">
+                  <div class="ud-overview-sub-thumb">
+                    <img src="{{ $subItemImg }}"
+                      alt="{{ $subItem->product?->name ?? 'Subscription product' }}" loading="lazy">
+                  </div>
 
-              <div class="ud-overview-sub-info">
-                <strong>{{ $featuredProductSubscription->product?->name ?? 'Product Subscription' }}</strong>
-                <div class="ud-overview-sub-meta">
-                  @if($featuredProductSubscription->next_billing_at && $featuredProductSubscription->isActive())
-                    <span>Next delivery: {{ $featuredProductSubscription->next_billing_at->format('d M Y') }}</span>
-                  @else
-                    <span>Status: {{ ucfirst(strtolower((string) $featuredProductSubscription->status)) }}</span>
-                  @endif
-                  <span>
-                    {{ $featuredProductSubscription->max_cycles ? $featuredProductSubscription->max_cycles . ' Months Plan' : 'Monthly AutoPay' }}
-                    @if($featuredProductSubscription->recurring_price)
-                      &middot; ₹{{ number_format((float) $featuredProductSubscription->recurring_price, 0) }}/mo
-                    @endif
-                  </span>
+                  <div class="ud-overview-sub-info">
+                    <strong>{{ $subItem->product?->name ?? 'Product Subscription' }}</strong>
+                    <div class="ud-overview-sub-meta">
+                      @if($subItem->next_billing_at && $subItem->isActive())
+                        <span>Next delivery: {{ $subItem->next_billing_at->format('d M Y') }}</span>
+                      @else
+                        <span>Status: {{ ucfirst(strtolower((string) $subItem->status)) }}</span>
+                      @endif
+                      <span>
+                        {{ $subItem->max_cycles ? $subItem->max_cycles . ' Months Plan' : 'Monthly AutoPay' }}
+                        @if($subItem->recurring_price)
+                          &middot; ₹{{ number_format((float) $subItem->recurring_price, 0) }}/mo
+                        @endif
+                      </span>
+                    </div>
+                  </div>
+
+                  <a href="{{ route('user.product-subscriptions.show', $subItem) }}"
+                    class="ud-overview-sub-manage">
+                    Manage
+                  </a>
                 </div>
-              </div>
-
-              <a href="{{ route('user.product-subscriptions.show', $featuredProductSubscription) }}"
-                class="ud-overview-sub-manage">
-                Manage
-              </a>
+              @endforeach
             </div>
+
+            @if($totalSubsCount > $dashboardSubs->count())
+              <div class="ud-overview-sub-footer">
+                <a href="{{ route('user.product-subscriptions.index') }}" class="ud-overview-sub-view-all">
+                  View all {{ $totalSubsCount }} subscriptions &rarr;
+                </a>
+              </div>
+            @endif
           @else
             <div class="ud-overview-sub-body is-empty">
               <div class="ud-overview-sub-info">

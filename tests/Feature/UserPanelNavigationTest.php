@@ -116,19 +116,34 @@ class UserPanelNavigationTest extends TestCase
 
         $this->assertStringContainsString('ORDERS &amp; PRODUCTS', $mobileMenuHtml);
         $this->assertStringContainsString('Diet Chart Subscription', $mobileMenuHtml);
-        $this->assertStringContainsString('GLOBAL', $mobileMenuHtml);
-        $this->assertStringContainsString(route('contact'), $mobileMenuHtml);
+        $this->assertStringNotContainsString('GLOBAL', $mobileMenuHtml);
+        $this->assertStringNotContainsString(route('contact'), $mobileMenuHtml);
+        $this->assertStringContainsString('mobile-logout-cta', $mobileMenuHtml);
 
         $ordersPos = strpos($mobileMenuHtml, 'ORDERS &amp; PRODUCTS');
         $dietPos = strpos($mobileMenuHtml, 'DIET CHART');
         $assessmentPos = strpos($mobileMenuHtml, 'HEALTH ASSESSMENT');
         $accountPos = strpos($mobileMenuHtml, 'ACCOUNT');
-        $globalPos = strpos($mobileMenuHtml, 'GLOBAL');
+        $logoutPos = strpos($mobileMenuHtml, 'mobile-logout-cta');
 
         $this->assertLessThan($dietPos, $ordersPos);
         $this->assertLessThan($assessmentPos, $dietPos);
         $this->assertLessThan($accountPos, $assessmentPos);
-        $this->assertLessThan($globalPos, $accountPos);
+        $this->assertLessThan($logoutPos, $accountPos);
+    }
+
+    public function test_storefront_mobile_menu_shows_global_links_and_contact_cta(): void
+    {
+        $homeHtml = $this->get(route('home'))->assertOk()->getContent();
+        $homeStart = strpos($homeHtml, 'id="mobileMenu"');
+        $homeEnd = strpos($homeHtml, 'id="cart-popup"');
+        $this->assertNotFalse($homeStart);
+        $this->assertNotFalse($homeEnd);
+
+        $homeMobileMenuHtml = substr($homeHtml, $homeStart, $homeEnd - $homeStart);
+        $this->assertStringContainsString('GLOBAL', $homeMobileMenuHtml);
+        $this->assertStringContainsString(route('contact'), $homeMobileMenuHtml);
+        $this->assertStringNotContainsString('mobile-logout-cta', $homeMobileMenuHtml);
     }
 
     public function test_growth_signals_menu_and_page_are_hidden_unless_diet_subscription_is_active(): void

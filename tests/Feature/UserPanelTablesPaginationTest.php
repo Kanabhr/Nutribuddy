@@ -207,8 +207,16 @@ class UserPanelTablesPaginationTest extends TestCase
         }
 
         $this->actingAs($user)
+            ->get(route('user.product-subscriptions.index'))
+            ->assertOk()
+            ->assertSee('Manage monthly AutoPay deliveries, pause or resume plans, and download GST invoices.')
+            ->assertSee('Total Plans')
+            ->assertDontSee('Manage your NutriBuddy account from here.');
+
+        $this->actingAs($user)
             ->get(route('user.product-subscriptions.show', $sub))
             ->assertOk()
+            ->assertSee('Track AutoPay renewals, delivery cycles, and GST invoices.')
             ->assertSee('Showing 1 to 10 of 12 cycles')
             ->assertSee('nb-panel-pagination');
 
@@ -227,5 +235,79 @@ class UserPanelTablesPaginationTest extends TestCase
             ->assertOk()
             ->assertSee('nb-address-grid', false)
             ->assertSee('padding: 22px !important;', false);
+    }
+
+    public function test_dashboard_overview_shows_up_to_two_recent_product_subscriptions_and_view_all_link(): void
+    {
+        $user = User::factory()->create();
+        $category = Category::factory()->create(['is_active' => true]);
+        $address = CustomerAddress::create([
+            'user_id' => $user->id,
+            'full_name' => $user->name,
+            'phone' => '9876543210',
+            'address_line_1' => '101 Main St',
+            'city' => 'Surat',
+            'state' => 'Gujarat',
+            'postal_code' => '395001',
+            'country' => 'India',
+        ]);
+
+        $subs = [];
+        foreach (['First Kit', 'Second Kit', 'Third Kit'] as $idx => $name) {
+            $product = Product::factory()->create([
+                'category_id' => $category->id,
+                'name' => $name,
+                'is_active' => true,
+                'base_price' => 500 + $idx * 100,
+            ]);
+            $variant = ProductVariant::create([
+                'product_id' => $product->id,
+                'name' => 'Pack ' . ($idx + 1),
+                'sku' => 'SUB-' . ($idx + 1),
+                'price' => 500 + $idx * 100,
+                'is_active' => true,
+                'is_default' => true,
+            ]);
+            $plan = ProductSubscriptionPlan::create([
+                'product_id' => $product->id,
+                'duration_months' => 3,
+                'cashfree_plan_id' => 'CF_DASH_' . ($idx + 1),
+                'cashfree_plan_synced_at' => now(),
+                'month_1_price' => 500,
+                'recurring_price' => 450,
+                'is_active' => true,
+            ]);
+            $subs[] = ProductSubscription::create([
+                'user_id' => $user->id,
+                'plan_id' => $plan->id,
+                'product_id' => $product->id,
+                'variant_id' => $variant->id,
+                'address_id' => $address->id,
+                'cf_sub_reference' => 'PSUB_DASH_' . ($idx + 1),
+                'cashfree_subscription_id' => 'CF_DASH_SUB_' . ($idx + 1),
+                'cashfree_plan_id' => 'CF_DASH_' . ($idx + 1),
+                'status' => 'ACTIVE',
+                'cycles_completed' => 1,
+                'max_cycles' => 3,
+                'month_1_price' => 500,
+                'recurring_price' => 450,
+            ]);
+        }
+
+        $html = $this->actingAs($user)
+            ->get(route('userdashboard'))
+            ->assertOk()
+            ->getContent();
+
+        $this->assertSame(1, preg_match('/<section class="ud-overview-sub-card"[^>]*>.*?<\/section>/s', $html, $subSection));
+        $cardHtml = $subSection[0];
+
+        $this->assertStringContainsString('3 Active', $cardHtml);
+        $this->assertStringContainsString('Third Kit', $cardHtml);
+        $this->assertStringContainsString('Second Kit', $cardHtml);
+        $this->assertStringNotContainsString('First Kit', $cardHtml);
+        $this->assertStringContainsString('View all 3 subscriptions', $cardHtml);
+        $this->assertStringContainsString(route('user.product-subscriptions.show', $subs[2]), $cardHtml);
+        $this->assertStringContainsString(route('user.product-subscriptions.show', $subs[1]), $cardHtml);
     }
 }

@@ -266,7 +266,7 @@
         height: calc(100vh - 68px) !important;
     }
     .mobile-menu ul {
-        padding-bottom: 40px !important;
+        padding-bottom: 16px !important;
     }
     @endif
 </style>
@@ -319,32 +319,30 @@
                 ACCOUNT</li>
             <li><a href="{{ route('personal-info') }}">Personal Info</a></li>
             <li><a href="{{ route('my-coupons') }}">My Coupons</a></li>
-            @auth
-                <li>
-                    <form action="{{ route('frontend.logout') }}" method="POST" style="margin:0;">
-                        @csrf
-                        <button type="submit" style="display:flex;align-items:center;gap:12px;width:100%;padding:14px 6%;background:none;border:0;border-bottom:1px solid rgba(0,0,0,.05);font-family:inherit;font-weight:700;font-size:.97rem;color:#ef4444;text-align:left;cursor:pointer;">Logout</button>
-                    </form>
-                </li>
-            @endauth
-
-            <li>
-                <hr style="border:0; border-top:1px solid rgba(0,0,0,0.1); margin: 12px 6%;">
-            </li>
+        @else
+            <li class="mob-cat-title"
+                style="font-family:'Fredoka One',cursive;font-size:.7rem;color:var(--pk);padding:10px 6%;letter-spacing:1px;text-transform:uppercase;">
+                GLOBAL</li>
+            <li><a href="{{ route('home') }}">Home</a></li>
+            <li><a href="{{ route('about') }}">About Us</a></li>
+            <li><a href="{{ route('product') }}">Products</a></li>
+            <li><a href="{{ route('diet_chart') }}">Personalized Diet Chart</a></li>
+            <li><a href="{{ route('testimonials') }}">Testimonials</a></li>
+            <li><a href="{{ route('ingredients') }}">Ingredients</a></li>
+            <li><a href="{{ route('broadcast') }}">Podcast</a></li>
         @endif
-        <li class="mob-cat-title"
-            style="font-family:'Fredoka One',cursive;font-size:.7rem;color:var(--pk);padding:10px 6%;letter-spacing:1px;text-transform:uppercase;">
-            GLOBAL</li>
-        <li><a href="{{ route('home') }}">Home</a></li>
-        <li><a href="{{ route('about') }}">About Us</a></li>
-        <li><a href="{{ route('product') }}">Products</a></li>
-        <li><a href="{{ route('diet_chart') }}">Personalized Diet Chart</a></li>
-        <li><a href="{{ route('testimonials') }}">Testimonials</a></li>
-        <li><a href="{{ route('ingredients') }}">Ingredients</a></li>
-        <li><a href="{{ route('broadcast') }}">Podcast</a></li>
     </ul>
     <div class="mobile-cta-wrap">
-        <a href="{{ route('contact') }}">Contact Us</a>
+        @if(isset($isUserPanel) && $isUserPanel)
+            @auth
+                <form action="{{ route('frontend.logout') }}" method="POST" style="margin:0;">
+                    @csrf
+                    <button type="submit" class="mobile-logout-cta">Logout</button>
+                </form>
+            @endauth
+        @else
+            <a href="{{ route('contact') }}">Contact Us</a>
+        @endif
     </div>
 </div>
 

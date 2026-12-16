@@ -236,7 +236,9 @@
                         class="quiz-btn-submit asmnt-submit-btn"
                         data-submit-btn="1"
                         onclick="handleSubmit(event)">
-                  Submit Full Assessment (<span class="js-submit-count">0</span>/{{ $totalQuestions }}) ➔
+                  <span>Submit Full Assessment</span>
+                  <span style="white-space:nowrap;">(<span class="js-submit-count">0</span>/{{ $totalQuestions }})</span>
+                  <span aria-hidden="true">→</span>
                 </button>
               </div>
             </div>

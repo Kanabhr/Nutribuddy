@@ -63,7 +63,7 @@
 
 .page-header h1,
 .page-header-left h1 {
-    font-family: "Fredoka One", cursive;
+    font-family: "Fredoka One", "Nunito", sans-serif;
     font-size: 1.8rem;
     color: var(--dk);
     margin-bottom: 6px;
@@ -112,7 +112,7 @@
 }
 
 .user-panel-page-hero__text h1 {
-    font-family: "Fredoka One", cursive;
+    font-family: "Fredoka One", "Nunito", sans-serif;
     color: #fff;
     font-size: clamp(1.55rem, 2.4vw, 2.35rem);
     line-height: 1.1;
@@ -150,7 +150,7 @@
 .user-panel-page-hero__stat strong {
     display: block;
     color: #fff;
-    font-family: "Fredoka One", cursive;
+    font-family: "Fredoka One", "Nunito", sans-serif;
     font-size: 1.55rem;
     line-height: 1.1;
 }
@@ -342,7 +342,7 @@
 .panel-tickets .ticket-compose-head h3,
 .panel-tickets .ticket-list-head h3 {
     color: var(--dk);
-    font-family: "Fredoka One", cursive;
+    font-family: "Fredoka One", "Nunito", sans-serif;
     font-size: 1.3rem;
     line-height: 1.1;
     margin: 0;
@@ -364,7 +364,7 @@
     color: #fff;
     display: grid;
     place-items: center;
-    font-family: "Fredoka One", cursive;
+    font-family: "Fredoka One", "Nunito", sans-serif;
     font-size: 1.6rem;
     box-shadow: 0 12px 24px rgba(124, 58, 237, 0.22);
     flex: 0 0 auto;
@@ -439,7 +439,7 @@
     background: linear-gradient(135deg, #10b981, #059669);
     color: #fff;
     cursor: pointer;
-    font-family: "Fredoka One", cursive;
+    font-family: "Fredoka One", "Nunito", sans-serif;
     font-size: 0.96rem;
     padding: 14px 24px;
     min-width: 160px;
@@ -603,7 +603,7 @@
     color: var(--pu);
     display: grid;
     place-items: center;
-    font-family: "Fredoka One", cursive;
+    font-family: "Fredoka One", "Nunito", sans-serif;
     font-size: 1.5rem;
     margin: 0 auto 12px;
 }
@@ -669,7 +669,7 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    font-family: "Fredoka One", cursive;
+    font-family: "Fredoka One", "Nunito", sans-serif;
     font-size: 2rem;
     color: #fff;
     box-shadow: 0 8px 22px rgba(255, 77, 143, 0.28);
@@ -808,7 +808,7 @@
 }
 
 .welcome-text h2 {
-    font-family: "Fredoka One", cursive;
+    font-family: "Fredoka One", "Nunito", sans-serif;
     font-size: 1.65rem;
     color: #fff;
     margin-bottom: 5px;
@@ -842,7 +842,7 @@
 }
 
 .banner-stat .bs-num {
-    font-family: "Fredoka One", cursive;
+    font-family: "Fredoka One", "Nunito", sans-serif;
     font-size: 1.6rem;
     color: #fff;
     line-height: 1;
@@ -920,7 +920,7 @@
 }
 
 .inner-topbar .it-title {
-    font-family: "Fredoka One", cursive;
+    font-family: "Fredoka One", "Nunito", sans-serif;
     font-size: 1rem;
     color: var(--dk);
 }
@@ -1021,7 +1021,7 @@
 }
 
 .panel-userdashboard .nav-logo {
-    font-family: "Fredoka One", cursive;
+    font-family: "Fredoka One", "Nunito", sans-serif;
     font-size: 1.4rem;
     color: var(--dk);
 }
@@ -1183,7 +1183,7 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    font-family: "Fredoka One", cursive;
+    font-family: "Fredoka One", "Nunito", sans-serif;
     font-size: 2rem;
     color: #fff;
     box-shadow: 0 8px 22px rgba(255, 77, 143, 0.28);
@@ -1335,7 +1335,7 @@
 }
 
 .panel-userdashboard .inner-topbar .it-title {
-    font-family: "Fredoka One", cursive;
+    font-family: "Fredoka One", "Nunito", sans-serif;
     font-size: 1rem;
     color: var(--dk);
 }
@@ -1392,7 +1392,7 @@
 }
 
 .panel-userdashboard .welcome-text h2 {
-    font-family: "Fredoka One", cursive;
+    font-family: "Fredoka One", "Nunito", sans-serif;
     font-size: 1.65rem;
     color: #fff;
     margin-bottom: 5px;
@@ -1426,7 +1426,7 @@
 }
 
 .panel-userdashboard .banner-stat .bs-num {
-    font-family: "Fredoka One", cursive;
+    font-family: "Fredoka One", "Nunito", sans-serif;
     font-size: 1.6rem;
     color: #fff;
     line-height: 1;
@@ -1526,7 +1526,7 @@
 }
 
 .panel-userdashboard .sc-info .num {
-    font-family: "Fredoka One", cursive;
+    font-family: "Fredoka One", "Nunito", sans-serif;
     font-size: 1.85rem;
     color: #1a0a3e;
     line-height: 1;
@@ -1605,7 +1605,7 @@
 }
 
 .panel-userdashboard .qa-btn span {
-    font-family: "Fredoka One", cursive;
+    font-family: "Fredoka One", "Nunito", sans-serif;
     font-size: 1rem;
     font-weight: 400;
     color: #1a0a3e;
@@ -1666,7 +1666,7 @@
 }
 
 .panel-userdashboard .box-head h3 {
-    font-family: "Fredoka One", cursive;
+    font-family: "Fredoka One", "Nunito", sans-serif;
     font-size: 1rem;
     color: var(--dk);
 }
@@ -1796,7 +1796,7 @@
 }
 
 .panel-userdashboard .progress-card h4 {
-    font-family: "Fredoka One", cursive;
+    font-family: "Fredoka One", "Nunito", sans-serif;
     font-size: 1rem;
     color: var(--dk);
     margin-bottom: 4px;
@@ -2181,7 +2181,7 @@
 }
 
 .panel-order .s-num {
-    font-family: "Fredoka One", cursive;
+    font-family: "Fredoka One", "Nunito", sans-serif;
     font-size: 1.6rem;
     color: var(--dk);
     margin-bottom: 3px;
@@ -2350,7 +2350,7 @@
 }
 
 .panel-order .welcome-text h2 {
-    font-family: "Fredoka One", cursive;
+    font-family: "Fredoka One", "Nunito", sans-serif;
     font-size: 1.65rem;
     color: #fff;
     margin-bottom: 8px;
@@ -2385,7 +2385,7 @@
 }
 
 .panel-order .bs-num {
-    font-family: "Fredoka One", cursive;
+    font-family: "Fredoka One", "Nunito", sans-serif;
     font-size: 1.6rem;
     color: #fff;
     line-height: 1;
@@ -2636,7 +2636,7 @@
 }
 
 .panel-order .order-detail-head h2 {
-    font-family: "Fredoka One", cursive;
+    font-family: "Fredoka One", "Nunito", sans-serif;
     font-size: 1.15rem;
     color: var(--dk);
     margin-bottom: 6px;
@@ -2880,7 +2880,7 @@
 }
 
 .panel-order .invoice-hero h2 {
-    font-family: "Fredoka One", cursive;
+    font-family: "Fredoka One", "Nunito", sans-serif;
     color: var(--dk);
     margin-bottom: 8px;
 }
@@ -2940,7 +2940,7 @@
 }
 
 .panel-order .modal h3 {
-    font-family: "Fredoka One", cursive;
+    font-family: "Fredoka One", "Nunito", sans-serif;
     font-size: 1.4rem;
     margin-bottom: 10px;
     color: var(--dk);
@@ -3010,7 +3010,7 @@
 
 .panel-order .m-id {
     display: block;
-    font-family: "Fredoka One", cursive;
+    font-family: "Fredoka One", "Nunito", sans-serif;
     font-size: 1rem;
     color: var(--dk);
     text-decoration: none;
@@ -3227,7 +3227,7 @@
 }
 
 .panel-personal-info .sidebar-logo .logo-text {
-    font-family: "Fredoka One", cursive;
+    font-family: "Fredoka One", "Nunito", sans-serif;
     font-size: 1.12rem;
     color: var(--dk);
     line-height: 1.1;
@@ -3262,7 +3262,7 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    font-family: "Fredoka One", cursive;
+    font-family: "Fredoka One", "Nunito", sans-serif;
     font-size: 1.9rem;
     color: #fff;
     box-shadow: 0 8px 22px rgba(255, 77, 143, 0.28);
@@ -3465,7 +3465,7 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    font-family: "Fredoka One", cursive;
+    font-family: "Fredoka One", "Nunito", sans-serif;
     font-size: 2.8rem;
     color: #fff;
     box-shadow: 0 12px 32px rgba(255, 77, 143, 0.3);
@@ -3518,7 +3518,7 @@
 }
 
 .panel-personal-info .hero-name {
-    font-family: "Fredoka One", cursive;
+    font-family: "Fredoka One", "Nunito", sans-serif;
     font-size: 1.6rem;
     color: var(--wh);
     margin-bottom: 4px;
@@ -4059,7 +4059,7 @@
 }
 
 .panel-personal-info .modal-header h3 {
-    font-family: "Fredoka One", cursive;
+    font-family: "Fredoka One", "Nunito", sans-serif;
     font-size: 1.3rem;
     color: var(--dk);
 }
@@ -4098,7 +4098,7 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    font-family: "Fredoka One", cursive;
+    font-family: "Fredoka One", "Nunito", sans-serif;
     font-size: 2.4rem;
     color: #fff;
     box-shadow: 0 10px 28px rgba(255, 77, 143, 0.28);
@@ -4394,7 +4394,7 @@
 }
 
 .panel-subscription .logo-text {
-    font-family: "Fredoka One", cursive;
+    font-family: "Fredoka One", "Nunito", sans-serif;
     font-size: 1.12rem;
     color: var(--dk);
     line-height: 1.1;
@@ -4427,7 +4427,7 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    font-family: "Fredoka One", cursive;
+    font-family: "Fredoka One", "Nunito", sans-serif;
     font-size: 1.9rem;
     color: #fff;
     box-shadow: 0 8px 22px rgba(255, 77, 143, 0.28);
@@ -4593,7 +4593,7 @@
 }
 
 .panel-subscription .page-header h1 {
-    font-family: "Fredoka One", cursive;
+    font-family: "Fredoka One", "Nunito", sans-serif;
     font-size: 1.8rem;
     color: var(--dk);
     margin-bottom: 3px;
@@ -4662,7 +4662,7 @@
 }
 
 .panel-subscription .cp-name {
-    font-family: "Fredoka One", cursive;
+    font-family: "Fredoka One", "Nunito", sans-serif;
     font-size: 1.7rem;
     color: #fff;
     margin-bottom: 5px;
@@ -4681,7 +4681,7 @@
 }
 
 .panel-subscription .cp-price {
-    font-family: "Fredoka One", cursive;
+    font-family: "Fredoka One", "Nunito", sans-serif;
     font-size: 2.2rem;
     color: #fff;
     line-height: 1;
@@ -4941,7 +4941,7 @@
 }
 
 .panel-subscription .plan-name {
-    font-family: "Fredoka One", cursive;
+    font-family: "Fredoka One", "Nunito", sans-serif;
     font-size: 1.15rem;
     color: var(--dk);
     margin-bottom: 4px;
@@ -4961,7 +4961,7 @@
 }
 
 .panel-subscription .plan-price .amount {
-    font-family: "Fredoka One", cursive;
+    font-family: "Fredoka One", "Nunito", sans-serif;
     font-size: 2rem;
     color: var(--dk);
 }
@@ -5755,7 +5755,7 @@
 }
 
 .panel-user-return .logo-text {
-    font-family: "Fredoka One", cursive;
+    font-family: "Fredoka One", "Nunito", sans-serif;
     font-size: 1.08rem;
     color: var(--dk);
     line-height: 1.1;
@@ -5789,7 +5789,7 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    font-family: "Fredoka One", cursive;
+    font-family: "Fredoka One", "Nunito", sans-serif;
     font-size: 1.7rem;
     color: #fff;
     box-shadow: 0 6px 18px rgba(255, 77, 143, 0.25);
@@ -6000,7 +6000,7 @@
 }
 
 .panel-user-return .hero-text h1 {
-    font-family: "Fredoka One", cursive;
+    font-family: "Fredoka One", "Nunito", sans-serif;
     font-size: 1.7rem;
     color: #fff;
     margin-bottom: 8px;
@@ -6104,7 +6104,7 @@
 }
 
 .panel-user-return .box-head h2 {
-    font-family: "Fredoka One", cursive;
+    font-family: "Fredoka One", "Nunito", sans-serif;
     font-size: 1.2rem;
     color: var(--dk);
     margin-bottom: 4px;
@@ -6173,7 +6173,7 @@
 }
 
 .panel-user-return .ne-head h3 {
-    font-family: "Fredoka One", cursive;
+    font-family: "Fredoka One", "Nunito", sans-serif;
     font-size: 1rem;
     color: var(--dk);
 }
@@ -6242,7 +6242,7 @@
 }
 
 .panel-user-return .sc-head h3 {
-    font-family: "Fredoka One", cursive;
+    font-family: "Fredoka One", "Nunito", sans-serif;
     font-size: 0.95rem;
     color: var(--dk);
 }
@@ -6269,7 +6269,7 @@
     border-radius: 50%;
     background: linear-gradient(135deg, var(--pk), var(--pkd));
     color: #fff;
-    font-family: "Fredoka One", cursive;
+    font-family: "Fredoka One", "Nunito", sans-serif;
     font-size: 0.88rem;
     display: flex;
     align-items: center;
@@ -6384,7 +6384,7 @@
 }
 
 .panel-user-return .contact-card h3 {
-    font-family: "Fredoka One", cursive;
+    font-family: "Fredoka One", "Nunito", sans-serif;
     font-size: 0.95rem;
     color: var(--dk);
     margin-bottom: 5px;
@@ -6596,7 +6596,7 @@
 }
 
 .panel-change-password .logo-text {
-    font-family: "Fredoka One", cursive;
+    font-family: "Fredoka One", "Nunito", sans-serif;
     font-size: 1.12rem;
     color: var(--dk);
     line-height: 1.1;
@@ -6630,7 +6630,7 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    font-family: "Fredoka One", cursive;
+    font-family: "Fredoka One", "Nunito", sans-serif;
     font-size: 1.9rem;
     color: #fff;
     box-shadow: 0 8px 22px rgba(255, 77, 143, 0.28);
@@ -6797,7 +6797,7 @@
 
 .panel-change-password .page-header h1 {
     margin-top: 63px;
-    font-family: "Fredoka One", cursive;
+    font-family: "Fredoka One", "Nunito", sans-serif;
     font-size: 1.8rem;
     color: var(--dk);
     margin-bottom: 3px;
@@ -8478,7 +8478,7 @@
 
 .ud-panel-content > .user-panel-page-hero .user-panel-page-hero__text h1 {
     color: #fff;
-    font-family: "Fredoka One", cursive;
+    font-family: "Fredoka One", "Nunito", sans-serif;
     font-size: clamp(1.55rem, 2.4vw, 2.35rem);
     line-height: 1.1;
     margin: 0 0 10px;
@@ -8517,7 +8517,7 @@
 .ud-panel-content > .user-panel-page-hero .user-panel-page-hero__stat strong {
     display: block;
     color: #fff;
-    font-family: "Fredoka One", cursive;
+    font-family: "Fredoka One", "Nunito", sans-serif;
     font-size: 1.55rem;
     line-height: 1.1;
     margin: 0;
@@ -9520,7 +9520,7 @@
 }
 
 .ci-title {
-    font-family: "Fredoka One", cursive;
+    font-family: "Fredoka One", "Nunito", sans-serif;
     font-size: 1.9rem;
     font-weight: 400;
     color: var(--dk);
@@ -9854,7 +9854,7 @@
 }
 
 .ci-success-title {
-    font-family: "Fredoka One", cursive;
+    font-family: "Fredoka One", "Nunito", sans-serif;
     font-size: 1.65rem;
     color: var(--dk);
 }
@@ -9979,7 +9979,7 @@
 .ci-history-head h2,
 .ci-empty-state h2 {
     color: var(--dk);
-    font-family: "Fredoka One", cursive;
+    font-family: "Fredoka One", "Nunito", sans-serif;
     font-size: 1.25rem;
     font-weight: 400;
 }
@@ -10316,7 +10316,7 @@
 }
 
 .nbCardName {
-    font-family: "Fredoka One", cursive;
+    font-family: "Fredoka One", "Nunito", sans-serif;
     font-weight: 400;
     font-size: 1.18rem;
     color: var(--dk);
@@ -10453,7 +10453,7 @@
     display: flex;
     align-items: center;
     gap: 10px;
-    font-family: "Fredoka One", cursive;
+    font-family: "Fredoka One", "Nunito", sans-serif;
     font-size: 1.3rem;
     color: var(--dk);
 }
@@ -10576,7 +10576,7 @@
 }
 
 .panel-supplements .nbCardName {
-    font-family: "Fredoka One", cursive;
+    font-family: "Fredoka One", "Nunito", sans-serif;
     font-weight: 400;
     font-size: 1.16rem;
     color: #1a0a3e;
@@ -10754,7 +10754,7 @@
 
 .ud-panel-content > .user-panel-page-hero .user-panel-page-hero__text h1 {
     color: #fff;
-    font-family: "Fredoka One", cursive;
+    font-family: "Fredoka One", "Nunito", sans-serif;
     font-size: clamp(1.55rem, 2.4vw, 2.35rem);
     line-height: 1.1;
     margin: 0 0 10px;
@@ -10793,7 +10793,7 @@
 .ud-panel-content > .user-panel-page-hero .user-panel-page-hero__stat strong {
     display: block;
     color: #fff;
-    font-family: "Fredoka One", cursive;
+    font-family: "Fredoka One", "Nunito", sans-serif;
     font-size: 1.55rem;
     line-height: 1.1;
     margin: 0;
@@ -10952,7 +10952,7 @@
 }
 
 .panel-userdashboard .ud-rewards-balance strong {
-    font-family: "Fredoka One", cursive;
+    font-family: "Fredoka One", "Nunito", sans-serif;
     font-weight: 400;
     font-size: 2rem;
     line-height: 1;
@@ -11034,7 +11034,7 @@
 
 .panel-userdashboard .ud-podcast-copy h3 {
     margin: 0 0 6px;
-    font-family: "Fredoka One", cursive;
+    font-family: "Fredoka One", "Nunito", sans-serif;
     font-weight: 400;
     font-size: 1.32rem;
     line-height: 1.25;
@@ -11192,7 +11192,7 @@
 
 .panel-userdashboard .ud-overview-card-head h3 {
     margin: 0;
-    font-family: "Fredoka One", cursive;
+    font-family: "Fredoka One", "Nunito", sans-serif;
     font-weight: 400;
     font-size: 1.24rem;
     color: #5b21b6;
@@ -11338,6 +11338,46 @@
     background: #f3effb;
     color: #5b21b6;
     border: 1px solid #e4d8fa;
+}
+
+.panel-userdashboard .ud-overview-sub-list {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+.panel-userdashboard .ud-overview-sub-list.is-multi .ud-overview-sub-body + .ud-overview-sub-body {
+    padding-top: 12px;
+    border-top: 1px dashed #e3d7f7;
+}
+
+.panel-userdashboard .ud-overview-sub-list.is-multi .ud-overview-sub-thumb {
+    width: 60px;
+    height: 66px;
+    border-radius: 12px;
+}
+
+.panel-userdashboard .ud-overview-sub-list.is-multi .ud-overview-sub-manage {
+    padding: 8px 15px;
+    font-size: 0.82rem;
+}
+
+.panel-userdashboard .ud-overview-sub-footer {
+    padding-top: 6px;
+    border-top: 1px solid #ede4fb;
+    text-align: right;
+}
+
+.panel-userdashboard .ud-overview-sub-view-all {
+    font-family: "Nunito", sans-serif;
+    font-size: 0.82rem;
+    font-weight: 800;
+    color: #6d28d9;
+    text-decoration: none;
+}
+
+.panel-userdashboard .ud-overview-sub-view-all:hover {
+    text-decoration: underline;
 }
 
 .panel-userdashboard .ud-overview-sub-body {

@@ -644,23 +644,37 @@ nav.scrolled {
     padding: 14px 6% 20px;
 }
 
-.mobile-cta-wrap a {
+.mobile-cta-wrap a,
+.mobile-cta-wrap .mobile-logout-cta {
     display: block;
+    width: 100%;
     text-align: center;
     background: var(--btn);
     color: #fff;
     padding: 14px 24px;
+    border: 0;
     border-radius: 50px;
     font-family: 'Nunito', sans-serif;
     font-weight: 900;
     font-size: .95rem;
     text-decoration: none;
+    cursor: pointer;
     box-shadow: 0 6px 20px rgba(255, 77, 143, .35);
     transition: transform .2s, background .2s;
 }
 
 .mobile-cta-wrap a:hover {
     background: #e0306f;
+    transform: translateY(-2px);
+}
+
+.mobile-cta-wrap .mobile-logout-cta {
+    background: linear-gradient(135deg, #ef4444, #dc2626);
+    box-shadow: 0 6px 20px rgba(239, 68, 68, .3);
+}
+
+.mobile-cta-wrap .mobile-logout-cta:hover {
+    background: linear-gradient(135deg, #dc2626, #b91c1c);
     transform: translateY(-2px);
 }
 
