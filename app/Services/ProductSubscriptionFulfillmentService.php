@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Mail\OrderPlacedAdminMail;
 use App\Mail\OrderPlacedCustomerMail;
 use App\Models\Order;
 use App\Models\OrderItem;
@@ -54,6 +55,10 @@ class ProductSubscriptionFulfillmentService
                 return $existingOrder;
             }
 
+            if ($chargedAmount <= 0 && (float) ($lockedSubscription->month_1_price ?: $lockedSubscription->recurring_price ?: 0) > 0) {
+                throw new \InvalidArgumentException("Cannot fulfill paid subscription #{$lockedSubscription->id} Cycle #{$cycleNumber} with zero payment amount.");
+            }
+
             $user = $lockedSubscription->user;
             $variant = $lockedSubscription->variant ?: ProductVariant::with('product.taxRate')->find($lockedSubscription->variant_id);
             $product = $lockedSubscription->product ?: $variant->product;
@@ -100,6 +105,7 @@ class ProductSubscriptionFulfillmentService
                 'customer_name' => $billingAddress['name'] ?? ($address['name'] ?? $user->name),
                 'customer_email' => $user->email,
                 'customer_phone' => $billingAddress['phone'] ?? ($address['phone'] ?? $user->phone),
+                'customer_gstin' => $lockedSubscription->customer_gstin,
                 'shipping_name' => $address['name'] ?? $user->name,
                 'shipping_phone' => $address['phone'] ?? $user->phone,
                 'shipping_address_line_1' => $address['address_line_1'] ?? 'Address line 1',
@@ -212,18 +218,44 @@ class ProductSubscriptionFulfillmentService
 
             // Send Confirmation Email & Admin Notification
             try {
+                $order->loadMissing('items.productVariant');
                 if ($user->email) {
                     Mail::to($user->email)->queue(new OrderPlacedCustomerMail($order));
                 }
-                $admins = User::where('role', 'admin')->get();
+                $admins = User::where('role', 'admin')->where('is_active', true)->get();
                 if ($admins->isNotEmpty()) {
                     Notification::send($admins, new NewOrderNotification($order));
+                    foreach ($admins->pluck('email')->filter()->unique() as $adminEmail) {
+                        Mail::to($adminEmail)->queue(new OrderPlacedAdminMail($order));
+                    }
                 }
             } catch (\Throwable $mailErr) {
                 Log::warning("Subscription Order #{$order->id} notification warning: " . $mailErr->getMessage());
             }
 
             Log::info("Subscription #{$lockedSubscription->id} successfully fulfilled Cycle #{$cycleNumber} as Order #{$order->id}");
+
+            if ($isComplete
+                && (int) $lockedSubscription->max_cycles > 1
+                && filled($lockedSubscription->cashfree_subscription_id)
+                && ! str_starts_with((string) $transactionId, 'SIMULATED')) {
+                $gatewaySubId = (string) ($lockedSubscription->cf_sub_reference ?: $lockedSubscription->cashfree_subscription_id);
+                $subIdForLog = $lockedSubscription->id;
+                DB::afterCommit(function () use ($gatewaySubId, $subIdForLog): void {
+                    try {
+                        $cfSub = app(\App\Services\Payments\CashfreeSubscriptionService::class);
+                        if ($cfSub->hasCredentials() && config('services.cashfree.env') !== 'testing') {
+                            $cfSub->manageSubscription($gatewaySubId, 'CANCEL');
+                        }
+                    } catch (\Throwable $cancelErr) {
+                        Log::warning('Non-blocking AutoPay cancellation after final cycle completion failed.', [
+                            'subscription_id' => $subIdForLog,
+                            'gateway_sub_id' => $gatewaySubId,
+                            'message' => $cancelErr->getMessage(),
+                        ]);
+                    }
+                });
+            }
 
             return $order;
         });

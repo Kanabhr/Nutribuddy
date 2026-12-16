@@ -3,12 +3,14 @@
 namespace App\Http\Controllers\Frontend\Account;
 
 use App\Http\Controllers\Controller;
+use App\Mail\WelcomeCustomerMail;
 use App\Models\Setting;
 use App\Models\User;
 use GuzzleHttp\Client;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\URL;
 use Illuminate\Support\Str;
 use Laravel\Socialite\Facades\Socialite;
@@ -76,6 +78,17 @@ class GoogleAuthController extends Controller
                     'role' => 'customer',
                     'is_active' => true,
                 ]);
+
+                if ($user->email) {
+                    try {
+                        Mail::to($user->email)->queue(new WelcomeCustomerMail($user));
+                    } catch (\Throwable $mailErr) {
+                        Log::warning('WelcomeCustomerMail queue failed on Google signup.', [
+                            'user_id' => $user->id,
+                            'message' => $mailErr->getMessage(),
+                        ]);
+                    }
+                }
             }
         }
 

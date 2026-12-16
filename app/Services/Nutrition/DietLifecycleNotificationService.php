@@ -2,6 +2,7 @@
 
 namespace App\Services\Nutrition;
 
+use App\Jobs\SendLifecycleWhatsAppJob;
 use App\Mail\DietChartApprovedCustomerMail;
 use App\Mail\DietSubscriptionActivatedCustomerMail;
 use App\Models\DietSubscription;
@@ -26,6 +27,20 @@ class DietLifecycleNotificationService
 
             if ($subscription->user?->email) {
                 Mail::to($subscription->user->email)->queue(new DietSubscriptionActivatedCustomerMail($subscription));
+            }
+            if ($subscription->user?->phone) {
+                SendLifecycleWhatsAppJob::dispatch(
+                    event: 'diet_sub_activated',
+                    entityType: 'diet_subscription',
+                    entityId: $subscription->id,
+                    phone: $subscription->user->phone,
+                    customerName: $userName,
+                    values: [
+                        'customer_name' => $userName,
+                        'plan_name' => $planName,
+                        'child_name' => $childName ?: 'your child',
+                    ],
+                );
             }
 
             $this->notifyAdmins([
@@ -63,6 +78,20 @@ class DietLifecycleNotificationService
 
             if ($lead->customer?->email) {
                 Mail::to($lead->customer->email)->queue(new DietChartApprovedCustomerMail($lead, $dietPlan));
+            }
+            if ($lead->customer?->phone) {
+                SendLifecycleWhatsAppJob::dispatch(
+                    event: 'diet_chart_approved',
+                    entityType: 'diet_plan',
+                    entityId: $dietPlan->id,
+                    phone: $lead->customer->phone,
+                    customerName: $lead->customer->name,
+                    values: [
+                        'customer_name' => $lead->customer->name ?: 'Customer',
+                        'child_name' => $childName,
+                        'portal_link' => route('user.nutrition.index'),
+                    ],
+                );
             }
 
             $this->notifyAdmins([

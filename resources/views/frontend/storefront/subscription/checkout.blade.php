@@ -32,14 +32,8 @@
 
                     @php
                         $prefillName = $user->hasPlaceholderName() ? '' : ($user->name ?? '');
+                        $stateOptions = $states ?? app(\App\Services\Checkout\StateCityService::class)->checkoutStates();
                     @endphp
-
-                    @if (! $user->email)
-                        <div style="margin-bottom:18px;background:#fff7ed;border:1px solid #fed7aa;border-radius:10px;padding:12px;">
-                            <label style="display:block;font-size:0.82rem;font-weight:700;color:#9a3412;margin-bottom:4px;">Email Address for GST Invoices &amp; Renewal Alerts (Optional)</label>
-                            <input type="email" name="customer_email" placeholder="you@example.com" style="width:100%;padding:10px 12px;border:1.5px solid #cbd5e1;border-radius:8px;font-size:0.9rem;background:#fff;">
-                        </div>
-                    @endif
 
                     {{-- Billing Address --}}
                     <div style="margin-bottom:18px;">
@@ -88,12 +82,18 @@
                             </div>
                             <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px;margin-bottom:16px;">
                                 <div>
-                                    <label style="display:block;font-size:0.82rem;font-weight:700;color:#475569;margin-bottom:4px;">City *</label>
-                                    <input type="text" name="billing_city" @if($addresses->isEmpty()) required @endif style="width:100%;padding:10px 12px;border:1.5px solid #cbd5e1;border-radius:8px;font-size:0.9rem;">
+                                    <label style="display:block;font-size:0.82rem;font-weight:700;color:#475569;margin-bottom:4px;">State *</label>
+                                    <select name="billing_state" id="newBillingState" @if($addresses->isEmpty()) required @endif style="width:100%;padding:10px 12px;border:1.5px solid #cbd5e1;border-radius:8px;font-size:0.9rem;background:#fff;">
+                                        <option value="">Select State</option>
+                                        @foreach ($stateOptions as $st)
+                                            <option value="{{ $st['name'] }}" data-code="{{ $st['code'] }}">{{ $st['name'] }}</option>
+                                        @endforeach
+                                    </select>
                                 </div>
                                 <div>
-                                    <label style="display:block;font-size:0.82rem;font-weight:700;color:#475569;margin-bottom:4px;">State *</label>
-                                    <input type="text" name="billing_state" id="newBillingState" @if($addresses->isEmpty()) required @endif style="width:100%;padding:10px 12px;border:1.5px solid #cbd5e1;border-radius:8px;font-size:0.9rem;">
+                                    <label style="display:block;font-size:0.82rem;font-weight:700;color:#475569;margin-bottom:4px;">City / District *</label>
+                                    <input type="text" name="billing_city" id="newBillingCity" list="billingCityDatalist" placeholder="Type or pick city" @if($addresses->isEmpty()) required @endif style="width:100%;padding:10px 12px;border:1.5px solid #cbd5e1;border-radius:8px;font-size:0.9rem;">
+                                    <datalist id="billingCityDatalist"></datalist>
                                 </div>
                                 <div>
                                     <label style="display:block;font-size:0.82rem;font-weight:700;color:#475569;margin-bottom:4px;">Pincode *</label>
@@ -159,12 +159,18 @@
                             </div>
                             <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px;margin-bottom:16px;">
                                 <div>
-                                    <label style="display:block;font-size:0.82rem;font-weight:700;color:#475569;margin-bottom:4px;">City *</label>
-                                    <input type="text" name="shipping_city" style="width:100%;padding:10px 12px;border:1.5px solid #cbd5e1;border-radius:8px;font-size:0.9rem;">
+                                    <label style="display:block;font-size:0.82rem;font-weight:700;color:#475569;margin-bottom:4px;">State *</label>
+                                    <select name="shipping_state" id="newShippingState" style="width:100%;padding:10px 12px;border:1.5px solid #cbd5e1;border-radius:8px;font-size:0.9rem;background:#fff;">
+                                        <option value="">Select State</option>
+                                        @foreach ($stateOptions as $st)
+                                            <option value="{{ $st['name'] }}" data-code="{{ $st['code'] }}">{{ $st['name'] }}</option>
+                                        @endforeach
+                                    </select>
                                 </div>
                                 <div>
-                                    <label style="display:block;font-size:0.82rem;font-weight:700;color:#475569;margin-bottom:4px;">State *</label>
-                                    <input type="text" name="shipping_state" id="newShippingState" style="width:100%;padding:10px 12px;border:1.5px solid #cbd5e1;border-radius:8px;font-size:0.9rem;">
+                                    <label style="display:block;font-size:0.82rem;font-weight:700;color:#475569;margin-bottom:4px;">City / District *</label>
+                                    <input type="text" name="shipping_city" id="newShippingCity" list="shippingCityDatalist" placeholder="Type or pick city" style="width:100%;padding:10px 12px;border:1.5px solid #cbd5e1;border-radius:8px;font-size:0.9rem;">
+                                    <datalist id="shippingCityDatalist"></datalist>
                                 </div>
                                 <div>
                                     <label style="display:block;font-size:0.82rem;font-weight:700;color:#475569;margin-bottom:4px;">Pincode *</label>
@@ -174,10 +180,49 @@
                         </div>
                     </div>
 
+                    {{-- Billing Tax Invoice Email & GSTIN --}}
+                    <div style="background:#f8fafc;border:1.5px solid #e2e8f0;border-radius:12px;padding:16px;margin-bottom:18px;">
+                        <div style="font-size:0.82rem;font-weight:800;color:#1e293b;margin-bottom:12px;text-transform:uppercase;letter-spacing:0.04em;">
+                            Tax Invoice &amp; B2B Billing Details
+                        </div>
+                        <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;">
+                            <div>
+                                <label for="subCustomerEmail" style="display:block;font-size:0.82rem;font-weight:700;color:#475569;margin-bottom:4px;">
+                                    Email Address <span style="font-weight:500;color:#64748b;">(For invoices &amp; alerts)</span>
+                                </label>
+                                <input type="email"
+                                    id="subCustomerEmail"
+                                    name="customer_email"
+                                    value="{{ old('customer_email', $user->email ?? '') }}"
+                                    placeholder="you@example.com"
+                                    autocomplete="email"
+                                    inputmode="email"
+                                    style="width:100%;padding:10px 12px;border:1.5px solid #cbd5e1;border-radius:8px;font-size:0.9rem;background:#fff;">
+                            </div>
+                            <div>
+                                <label for="subCustomerGstin" style="display:block;font-size:0.82rem;font-weight:700;color:#475569;margin-bottom:4px;">
+                                    GST Number / GSTIN <span style="font-weight:500;color:#64748b;">(Optional)</span>
+                                </label>
+                                <input type="text"
+                                    id="subCustomerGstin"
+                                    name="customer_gstin"
+                                    maxlength="15"
+                                    value="{{ old('customer_gstin') }}"
+                                    placeholder="e.g. 24AAAAA0000A1Z5"
+                                    autocomplete="off"
+                                    style="width:100%;padding:10px 12px;border:1.5px solid #cbd5e1;border-radius:8px;font-size:0.9rem;background:#fff;text-transform:uppercase;"
+                                    oninput="this.value = this.value.toUpperCase().replace(/[^0-9A-Z]/g, '').slice(0, 15)">
+                            </div>
+                        </div>
+                        <small style="display:block;margin-top:6px;color:#64748b;font-size:0.76rem;">
+                            Leave GSTIN blank for personal orders. If entered, your 15-character GSTIN will appear on every monthly Cycle GST Tax Invoice.
+                        </small>
+                    </div>
+
                     <div id="subscribeErrorBox" style="display:none;background:#fef2f2;border:1px solid #fecaca;color:#991b1b;border-radius:10px;padding:10px 12px;font-size:0.85rem;margin-bottom:12px;"></div>
 
                     <button type="submit" id="submitBtn" @disabled(! $inStock) style="width:100%;padding:14px;background:{{ $inStock ? '#6b21a8' : '#94a3b8' }};color:#fff;border:none;border-radius:12px;font-size:1rem;font-weight:800;cursor:{{ $inStock ? 'pointer' : 'not-allowed' }};margin-top:8px;transition:background 0.2s;">
-                        Authorize AutoPay &amp; Pay ₹{{ number_format($month1Pricing['grand_total'], 2) }} Today &rarr;
+                        Authorize AutoPay Mandate (Starts {{ now('Asia/Kolkata')->addMonth()->format('d M Y') }}) &rarr;
                     </button>
                     <p style="text-align:center;font-size:0.78rem;color:#64748b;margin:8px 0 0;">
                         Secured by Cashfree AutoPay (UPI / Card / eMandate) &middot; Monthly Billing
@@ -250,14 +295,20 @@
                             </div>
                         @endif
                     @endif
-                    <div style="display:flex;justify-content:space-between;padding-top:8px;border-top:1px solid #e2e8f0;font-size:0.98rem;">
-                        <strong>Month 1 Total Due Today</strong>
+                    <div style="display:flex;justify-content:space-between;padding-top:8px;border-top:1px solid #e2e8f0;font-size:0.95rem;">
+                        <strong>Mandate Authorization (Today)</strong>
+                        <strong>₹1.00 (Refundable)</strong>
+                    </div>
+                    <div style="display:flex;justify-content:space-between;color:#0f172a;font-size:0.95rem;">
+                        <strong>Cycle 1 Charge ({{ now('Asia/Kolkata')->addMonth()->format('d M Y') }})</strong>
                         <strong>₹{{ number_format($month1Pricing['grand_total'], 2) }}</strong>
                     </div>
-                    <div style="display:flex;justify-content:space-between;color:#059669;">
-                        <span>Months 2 to {{ $plan->duration_months }} (AutoPay)</span>
-                        <strong>₹{{ number_format($recurringPricing['grand_total'], 2) }} / month</strong>
-                    </div>
+                    @if ($plan->duration_months > 1)
+                        <div style="display:flex;justify-content:space-between;color:#059669;">
+                            <span>Cycles 2 to {{ $plan->duration_months }} (Monthly AutoPay)</span>
+                            <strong>₹{{ number_format($recurringPricing['grand_total'], 2) }} / month</strong>
+                        </div>
+                    @endif
                     <div style="display:flex;justify-content:space-between;padding-top:10px;border-top:1px dashed #cbd5e1;font-size:1rem;">
                         <strong>Total Plan Value</strong>
                         <strong>₹{{ number_format($calculation['total'], 2) }}</strong>
@@ -333,7 +384,7 @@
             savedEl.style.opacity = useNew ? '0.45' : '1';
             savedEl.querySelectorAll('input[type="radio"]').forEach(r => { r.disabled = useNew; });
             newFieldsEl.style.display = useNew ? 'block' : 'none';
-            newFieldsEl.querySelectorAll('input').forEach(el => { el.disabled = !useNew; });
+            newFieldsEl.querySelectorAll('input, select').forEach(el => { el.disabled = !useNew; });
             newFieldsEl.querySelectorAll(requiredSelector).forEach(el => {
                 el.required = useNew;
             });
@@ -348,12 +399,12 @@
         const same = sameAsBillingToggle.checked;
         shippingSection.style.display = same ? 'none' : 'block';
         if (same) {
-            newAddrFields?.querySelectorAll('input').forEach(el => { el.required = false; el.disabled = true; });
+            newAddrFields?.querySelectorAll('input, select').forEach(el => { el.required = false; el.disabled = true; });
         } else {
             const useNewShip = !newAddrToggle || newAddrToggle.checked || !savedList;
-            newAddrFields?.querySelectorAll('input').forEach(el => { el.disabled = !useNewShip; });
+            newAddrFields?.querySelectorAll('input, select').forEach(el => { el.disabled = !useNewShip; });
             if (useNewShip) {
-                newAddrFields?.querySelectorAll('input[name="shipping_name"],input[name="shipping_phone"],input[name="shipping_address_line_1"],input[name="shipping_city"],input[name="shipping_state"],input[name="shipping_postal_code"]').forEach(el => {
+                newAddrFields?.querySelectorAll('input[name="shipping_name"],input[name="shipping_phone"],input[name="shipping_address_line_1"],input[name="shipping_city"],select[name="shipping_state"],input[name="shipping_postal_code"]').forEach(el => {
                     el.required = true;
                 });
             }
@@ -365,14 +416,44 @@
         newBillingToggle,
         savedBillingList,
         newBillingFields,
-        'input[name="billing_name"],input[name="billing_phone"],input[name="billing_address_line_1"],input[name="billing_city"],input[name="billing_state"],input[name="billing_postal_code"]'
+        'input[name="billing_name"],input[name="billing_phone"],input[name="billing_address_line_1"],input[name="billing_city"],select[name="billing_state"],input[name="billing_postal_code"]'
     );
     bindAddressBlock(
         newAddrToggle,
         savedList,
         newAddrFields,
-        'input[name="shipping_name"],input[name="shipping_phone"],input[name="shipping_address_line_1"],input[name="shipping_city"],input[name="shipping_state"],input[name="shipping_postal_code"]'
+        'input[name="shipping_name"],input[name="shipping_phone"],input[name="shipping_address_line_1"],input[name="shipping_city"],select[name="shipping_state"],input[name="shipping_postal_code"]'
     );
+
+    const citiesUrlTemplate = @json(route('checkout.cities', ['stateCode' => '__STATE__']));
+    async function populateSubCityList(selectId, datalistId) {
+        const sel = document.getElementById(selectId);
+        const list = document.getElementById(datalistId);
+        if (!sel || !list) return;
+        const opt = sel.options[sel.selectedIndex];
+        const code = opt?.dataset?.code || sel.value;
+        list.innerHTML = '';
+        if (!code) return;
+        try {
+            const res = await fetch(citiesUrlTemplate.replace('__STATE__', encodeURIComponent(code)), { headers: { 'Accept': 'application/json' } });
+            if (!res.ok) return;
+            const payload = await res.json();
+            (payload.cities || []).forEach(c => {
+                const o = document.createElement('option');
+                o.value = c;
+                list.appendChild(o);
+            });
+        } catch (_) {}
+    }
+
+    document.getElementById('newBillingState')?.addEventListener('change', () => {
+        refreshActiveGstState();
+        populateSubCityList('newBillingState', 'billingCityDatalist');
+    });
+    document.getElementById('newShippingState')?.addEventListener('change', () => {
+        refreshActiveGstState();
+        populateSubCityList('newShippingState', 'shippingCityDatalist');
+    });
 
     sameAsBillingToggle?.addEventListener('change', syncShippingVisibility);
 
@@ -380,9 +461,6 @@
         radio.addEventListener('change', refreshActiveGstState);
     });
 
-    ['newBillingState', 'newShippingState'].forEach(id => {
-        document.getElementById(id)?.addEventListener('input', refreshActiveGstState);
-    });
     syncShippingVisibility();
 
     function showError(msg) {
@@ -404,6 +482,17 @@
         e.preventDefault();
         if (!submitBtn || submitBtn.disabled) return;
         if (errorBox) errorBox.style.display = 'none';
+
+        const gstEl = document.getElementById('subCustomerGstin');
+        if (gstEl && gstEl.value.trim() !== '') {
+            const gstClean = gstEl.value.trim().toUpperCase();
+            gstEl.value = gstClean;
+            if (!/^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/.test(gstClean)) {
+                showError('Please enter a valid 15-character GSTIN (e.g. 24AAAAA0000A1Z5).');
+                gstEl.focus();
+                return;
+            }
+        }
 
         submitBtn.disabled = true;
         submitBtn.textContent = 'Setting up Cashfree AutoPay...';
