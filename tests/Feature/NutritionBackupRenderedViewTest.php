@@ -472,4 +472,50 @@ class NutritionBackupRenderedViewTest extends TestCase
         $this->assertStringNotContainsString('of 0', $html,
             'A zero calorie target must never be displayed as "of 0".');
     }
+
+    public function test_nutrition_mobile_css_keeps_meal_cards_compact_and_unwrapped(): void
+    {
+        $css = file_get_contents(public_path('assets/css/nutrition.css'));
+        $this->assertNotFalse($css);
+
+        $this->assertStringContainsString('.meal-item.food-item', $css);
+        $this->assertStringContainsString('.meal-item .cook-time-badge', $css);
+        $this->assertStringContainsString('.meal-item .btn-recipe-action', $css);
+        $this->assertStringContainsString('.meal-item .food-cal', $css);
+        $this->assertStringContainsString('.food-list .meal-item:last-child', $css);
+        $this->assertStringContainsString('.food-list .meal-item.meal-taken:last-child', $css);
+        $this->assertStringNotContainsString('background: var(--cr);', $css);
+        $this->assertStringNotContainsString(".meal-taken .food-cal {\n    text-decoration: line-through;", str_replace("\r\n", "\n", $css));
+    }
+
+    public function test_swap_dish_modal_is_centered_scrollable_and_container_divs_are_balanced(): void
+    {
+        $css = str_replace("\r\n", "\n", (string) file_get_contents(public_path('assets/css/nutrition.css')));
+        $this->assertStringContainsString('z-index: 10020;', $css);
+        $this->assertStringContainsString('align-items: center;', $css);
+        $this->assertStringContainsString('justify-content: center;', $css);
+        $this->assertStringContainsString('max-height: min(86vh, 640px);', $css);
+        $this->assertStringContainsString('overflow-y: auto;', $css);
+
+        $parent = User::factory()->create();
+        $html = $this->actingAs($parent)
+            ->get(route('nutrition.backup'))
+            ->assertOk()
+            ->getContent();
+
+        $this->assertStringContainsString('id="swapFoodModal"', $html);
+        $this->assertStringContainsString('id="swap-candidates-list"', $html);
+        $this->assertStringContainsString('class="nutri-tabs-header-row"', $html);
+        $this->assertStringNotContainsString('class="nutri-tabs-header-row" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; margin-bottom:24px; position:relative; overflow:visible !important; z-index:1000;"', $html);
+
+        $start = strpos($html, '<div class="ud-main">');
+        $end = strpos($html, '<!-- Recipe Modal -->');
+        $this->assertNotFalse($start);
+        $this->assertNotFalse($end);
+        $nutritionSlice = substr($html, $start, $end - $start);
+
+        $divOpens = preg_match_all('/<div\b/i', $nutritionSlice);
+        $divCloses = preg_match_all('/<\/div>/i', $nutritionSlice);
+        $this->assertSame($divOpens, $divCloses, 'Nutrition container and modal HTML should have balanced <div> tags.');
+    }
 }

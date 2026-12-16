@@ -4,6 +4,7 @@
     $sidebarAvatar = $sidebarUser->avatar
         ? asset('storage/'.$sidebarUser->avatar)
         : ($sidebarUser->google_avatar ?: null);
+    $hasActiveDietSubscription = \App\Support\PlanAccess::slugForUser($sidebarUser) !== null;
 @endphp
 
 <div class="profile-block">
@@ -101,6 +102,7 @@
             </svg>
          Supplement
         </a>
+        @if($hasActiveDietSubscription)
         <a href="{{ route('growth-signal') }}" class="nav-item {{ request()->routeIs('growth-signal') ? 'active' : '' }}" onclick="setActive(this)">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
                 <polyline points="22 7 13.5 15.5 8.5 10.5 2 17"/>
@@ -108,6 +110,7 @@
             </svg>
             Growth Signals
         </a>
+        @endif
         <a href="{{ route('check-in') }}" class="nav-item {{ request()->routeIs('check-in') ? 'active' : '' }}" onclick="setActive(this)">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
                 <rect x="3" y="4" width="18" height="18" rx="2" ry="2"/>

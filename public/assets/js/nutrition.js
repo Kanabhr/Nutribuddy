@@ -266,9 +266,9 @@ document.addEventListener('DOMContentLoaded', () => {
                                     <div class="food-name">${alt.food_name}</div>
                                     <div class="food-details">Match Score: ${alt.score}% · P: ${alt.protein_g}g</div>
                                 </div>
-                                <div style="display: flex; align-items: center; gap: 12px;">
+                                <div style="display: flex; align-items: center; gap: 12px; flex-shrink: 0;">
                                     <span class="food-cal">${alt.energy_kcal} Kcal</span>
-                                    <button class="search-result-add">Swap</button>
+                                    <button type="button" class="search-result-add">Swap</button>
                                 </div>
                             `;
 
@@ -293,14 +293,24 @@ document.addEventListener('DOMContentLoaded', () => {
                 } catch (err) {
                     console.error('Error parsing alternatives', err);
                 }
+                candidatesList.scrollTop = 0;
             }
 
-            if (swapModal) swapModal.classList.add('active');
+            if (swapModal) {
+                swapModal.classList.add('active');
+                swapModal.setAttribute('aria-hidden', 'false');
+                document.body.classList.add('nv-modal-open');
+                swapModal.querySelector('.nutri-modal-content')?.focus();
+            }
         });
     });
 
     const closeSwapModalFn = () => {
-        if (swapModal) swapModal.classList.remove('active');
+        if (swapModal) {
+            swapModal.classList.remove('active');
+            swapModal.setAttribute('aria-hidden', 'true');
+        }
+        document.body.classList.remove('nv-modal-open');
         currentSwapTarget = null;
     };
 
@@ -310,6 +320,11 @@ document.addEventListener('DOMContentLoaded', () => {
             if (e.target === swapModal) closeSwapModalFn();
         });
     }
+    document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape' && swapModal?.classList.contains('active')) {
+            closeSwapModalFn();
+        }
+    });
 
     // ----------------------------------------
     // 5. Meal Item Tick (DB persistence)

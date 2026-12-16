@@ -10,8 +10,59 @@ function initHomeDietQuestionnaire() {
     const plansStep = document.getElementById('homeDietPlansStep');
     const message = document.getElementById('homeDietMessage');
     const checkoutMessage = document.getElementById('homeDietCheckoutMessage');
+    const detailsToggle = form.querySelector('[data-home-diet-details-toggle]');
+    const continueNav = document.getElementById('homeDietContinueNav');
+    const foodFrame = document.getElementById('homeDietFoodFrame');
+    const consentSection = document.getElementById('homeDietConsentSection');
+    const finalNav = document.getElementById('homeDietNav');
     let childId = null;
     const heightStates = new Map();
+
+    function validateDietFields(fields) {
+        let firstInvalid = null;
+        fields.forEach((field) => {
+            if (field.hidden || field === consentSection) return;
+            const group = field.querySelector('[data-answer-group]');
+            const valid = group
+                ? group.dataset.required !== 'true' || group.querySelector('input:checked') !== null
+                : [...field.querySelectorAll('input[required], textarea[required]')].every((input) => input.value.trim() !== '');
+            field.classList.toggle('has-error', !valid);
+            const error = field.querySelector('.home-diet-field-error');
+            if (error) error.textContent = valid ? '' : 'Please answer this question to continue.';
+            if (!valid && !firstInvalid) firstInvalid = field;
+        });
+        return firstInvalid;
+    }
+
+    function setFoodFrameExpanded(expanded) {
+        if (!foodFrame) return;
+        foodFrame.hidden = !expanded;
+        if (consentSection) consentSection.hidden = !expanded;
+        if (finalNav) finalNav.hidden = !expanded;
+        if (continueNav) continueNav.hidden = expanded;
+        if (detailsToggle) {
+            detailsToggle.hidden = expanded;
+            detailsToggle.setAttribute('aria-expanded', String(expanded));
+        }
+    }
+
+    if (detailsToggle && foodFrame) {
+        detailsToggle.addEventListener('click', () => {
+            if (promptHomeDietLogin()) return;
+            updateConditionalQuestions();
+            const initialFields = [...form.querySelectorAll('.home-diet-question')].filter(
+                (field) => !foodFrame.contains(field) && field !== consentSection
+            );
+            const firstInvalid = validateDietFields(initialFields);
+            if (firstInvalid) {
+                firstInvalid.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                firstInvalid.querySelector('input:not(:disabled), textarea:not(:disabled)')?.focus({ preventScroll: true });
+                return;
+            }
+            setFoodFrameExpanded(true);
+            foodFrame.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        });
+    }
 
     function promptHomeDietLogin(onSuccess = null) {
         if (window.homeDietIsLoggedIn) return false;
@@ -219,18 +270,7 @@ function initHomeDietQuestionnaire() {
     document.getElementById('homeDietShowPlans')?.addEventListener('click', () => {
         if (promptHomeDietLogin()) return;
         updateConditionalQuestions();
-        let firstInvalid = null;
-        form.querySelectorAll('.home-diet-question').forEach((field) => {
-            if (field.hidden) return;
-            const group = field.querySelector('[data-answer-group]');
-            const valid = group
-                ? group.dataset.required !== 'true' || group.querySelector('input:checked') !== null
-                : [...field.querySelectorAll('input[required], textarea[required]')].every((input) => input.value.trim() !== '');
-            field.classList.toggle('has-error', !valid);
-            const error = field.querySelector('.home-diet-field-error');
-            if (error) error.textContent = valid ? '' : 'Please answer this question to continue.';
-            if (!valid && !firstInvalid) firstInvalid = field;
-        });
+        let firstInvalid = validateDietFields(form.querySelectorAll('.home-diet-question'));
 
         const consentBox = document.getElementById('homeDietParentalConsent');
         const consentErr = document.getElementById('homeDietConsentError');
@@ -248,6 +288,9 @@ function initHomeDietQuestionnaire() {
 
         message.hidden = true;
         if (firstInvalid) {
+            if (firstInvalid.closest('#homeDietFoodFrame[hidden]')) {
+                setFoodFrameExpanded(true);
+            }
             firstInvalid.scrollIntoView({ behavior: 'smooth', block: 'center' });
             firstInvalid.querySelector('input:not(:disabled), textarea:not(:disabled)')?.focus({ preventScroll: true });
             return;

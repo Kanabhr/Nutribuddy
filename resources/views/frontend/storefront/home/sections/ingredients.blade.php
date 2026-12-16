@@ -95,7 +95,7 @@
             <button class="itab" data-ing="4"> <img src="img/Shankhapushpi.png" alt=""> Shankhapushpi</button>
             <button class="itab" data-ing="5"> <img src="img/vitamin.webp" alt=""> Vitamins</button>
             <button class="itab" data-ing="6"> <img src="img/minerals.webp" alt=""> Minerals</button>
-            <button class="itab" data-ing="7"> <img src="img/mulethi.webp" alt=""
+            <button class="itab" data-ing="7"> <img src="img/mulethi.png" alt=""
                     style="height:16px;border-radius:50%;object-fit:cover"> Mulethi</button>
             <button class="itab" data-ing="8"> <img src="img/veggi.png" alt=""
                     style="height:16px;border-radius:50%;object-fit:cover"> Vegetable Extract</button>
@@ -212,7 +212,7 @@
             <div class="for-large-img" style="display:flex;justify-content:center">
                 <div class="ing-planet"
                     style="background:radial-gradient(circle at 35% 35%,#1A3A1A,#0A2A0A);--pglow:rgba(0,214,143,.3)">
-                    <img class="image-big" src="img/amla.webp" alt="Amla">
+                    <img class="image-big" src="img/Amla.webp" alt="Amla">
                     <div class="orbit-i" style="--orr:8.5s">⭐</div>
                     <div class="orbit-i" style="--orr:15s;font-size:.9rem">⭐</div>
                     <div class="orbit-i" style="--orr:18s">⭐</div>
@@ -347,7 +347,7 @@
             <div class="for-large-img" style="display:flex;justify-content:center">
                 <div class="ing-planet"
                     style="background:radial-gradient(circle at 35% 35%,#3A2A00,#2A1800);--pglow:rgba(255,214,0,.4)">
-                    <img class="image-big" src="img/mulethi.webp" alt="Mulethi"
+                    <img class="image-big" src="img/mulethi.png" alt="Mulethi"
                         style="width:100%;height:100%;border-radius:50%;object-fit:cover">
                     <div class="orbit-i" style="--orr:7s">⭐</div>
                     <div class="orbit-i" style="--orr:9s">⭐</div>

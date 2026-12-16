@@ -118,7 +118,7 @@ Route::middleware('auth')->group(function () {
                 : null;
 
             return view('frontend.nutrition.growth-signal', compact('child', 'children', 'childPlanStatuses', 'plan'));
-        })->name('growth-signal');
+        })->middleware('diet.subscription')->name('growth-signal');
         Route::get('/check-in', [ChildCheckInController::class, 'create'])->name('check-in');
         Route::get('/wallet', [UserWalletController::class, 'index'])->name('wallet');
         Route::get('/support-tickets', [UserSupportTicketController::class, 'index'])->name('user.support-tickets');

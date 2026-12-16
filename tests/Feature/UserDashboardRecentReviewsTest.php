@@ -49,6 +49,37 @@ class UserDashboardRecentReviewsTest extends TestCase
         $this->assertSame([], $productNames[1]);
     }
 
+    public function test_dashboard_overview_does_not_render_stat_cards_row(): void
+    {
+        $user = User::factory()->create();
+
+        $this->actingAs($user)
+            ->get(route('userdashboard'))
+            ->assertOk()
+            ->assertDontSee('class="stats-grid"', false)
+            ->assertDontSee('id="udStatTotal"', false)
+            ->assertDontSee('id="udStatCompleted"', false)
+            ->assertDontSee('id="udStatPending"', false)
+            ->assertDontSee('id="udStatCancelled"', false)
+            ->assertSee('id="udOrdersCount"', false)
+            ->assertSee('id="udTotalSpent"', false)
+            ->assertSee('id="udRecentOrdersBody"', false);
+
+        $userCss = file_get_contents(public_path('assets/css/user.css'));
+        $this->assertMatchesRegularExpression(
+            '/\.panel-userdashboard \.progress-card \{[^}]*display: grid;[^}]*grid-template-columns: minmax\(0, 1fr\) auto;/s',
+            $userCss
+        );
+        $this->assertMatchesRegularExpression(
+            '/@media \(max-width: 640px\) \{.*?\.panel-userdashboard \.ud-overview-diet-card \{[^}]*flex-direction: row;/s',
+            $userCss
+        );
+        $this->assertMatchesRegularExpression(
+            '/\.panel-userdashboard \.ud-overview-sub-badge \{[^}]*white-space: nowrap;/s',
+            $userCss
+        );
+    }
+
     private function createReview(
         User $user,
         string $productName,

@@ -254,30 +254,6 @@
                 @endforelse
             </div>
 
-            <!-- BENEFITS ROW -->
-            <div class="benefits-row">
-                <div class="benefit-card">
-                    <div class="benefit-icon">🚚</div>
-                    <div class="benefit-title">Free Delivery</div>
-                    <div class="benefit-desc">On all orders above ₹499</div>
-                </div>
-                <div class="benefit-card">
-                    <div class="benefit-icon">👩‍⚕️</div>
-                    <div class="benefit-title">Expert Support</div>
-                    <div class="benefit-desc">Nutritionist consultations included</div>
-                </div>
-                <div class="benefit-card">
-                    <div class="benefit-icon">🔄</div>
-                    <div class="benefit-title">Easy Cancel</div>
-                    <div class="benefit-desc">No lock-in, cancel anytime</div>
-                </div>
-                <div class="benefit-card">
-                    <div class="benefit-icon">🛡️</div>
-                    <div class="benefit-title">Secure Billing</div>
-                    <div class="benefit-desc">100% safe & encrypted payments</div>
-                </div>
-            </div>
-
             <!-- BILLING HISTORY -->
             <div class="history-section">
                 <div class="history-head">

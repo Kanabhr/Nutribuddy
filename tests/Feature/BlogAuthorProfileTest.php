@@ -74,4 +74,24 @@ class BlogAuthorProfileTest extends TestCase
         $this->assertSame('Updated nutritionist bio.', $post->author_bio);
         Storage::disk('public')->assertMissing($oldImage);
     }
+
+    public function test_blog_listing_and_detail_do_not_render_reviews_or_faq(): void
+    {
+        $post = BlogPost::create([
+            'title' => 'Healthy Snack Ideas',
+            'slug' => 'healthy-snack-ideas',
+            'content' => '<p>Simple snack ideas for children.</p>',
+            'status' => 'published',
+        ]);
+
+        $this->get(route('blog'))
+            ->assertOk()
+            ->assertDontSee('testi-section', false)
+            ->assertDontSee('faq-section', false);
+
+        $this->get(route('blog.show', $post->slug))
+            ->assertOk()
+            ->assertDontSee('testi-section', false)
+            ->assertDontSee('faq-section', false);
+    }
 }

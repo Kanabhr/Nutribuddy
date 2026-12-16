@@ -27,84 +27,6 @@
         </div>
       </div>
 
-      <!-- STAT CARDS -->
-      <div class="stats-grid">
-        <div class="stat-card is-orders d2">
-          <div class="sc-icon" style="background:#fff0f7;color:#db2777;">
-            <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z" />
-              <line x1="3" y1="6" x2="21" y2="6" />
-              <path d="M16 10a4 4 0 0 1-8 0" />
-            </svg>
-          </div>
-          <div class="sc-info">
-            <div class="num" id="udStatTotal">0</div>
-            <div class="lbl">Total Orders</div>
-          </div>
-        </div>
-        <div class="stat-card is-completed d3">
-          <div class="sc-icon" style="background:#ecfdf5;color:#15803d;">
-            <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14" />
-              <polyline points="22 4 12 14.01 9 11.01" />
-            </svg>
-          </div>
-          <div class="sc-info">
-            <div class="num" id="udStatCompleted">0</div>
-            <div class="lbl">Completed</div>
-          </div>
-        </div>
-        <div class="stat-card is-pending d4">
-          <div class="sc-icon" style="background:#fef3c7;color:#b45309;">
-            <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-              <circle cx="12" cy="12" r="10" />
-              <polyline points="12 6 12 12 16 14" />
-            </svg>
-          </div>
-          <div class="sc-info">
-            <div class="num" id="udStatPending">0</div>
-            <div class="lbl">Pending</div>
-          </div>
-        </div>
-        <div class="stat-card is-cancelled d2">
-          <div class="sc-icon" style="background:#ffe4e6;color:#e11d48;">
-            <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-              <circle cx="12" cy="12" r="10" />
-              <line x1="15" y1="9" x2="9" y2="15" />
-              <line x1="9" y1="9" x2="15" y2="15" />
-            </svg>
-          </div>
-          <div class="sc-info">
-            <div class="num" id="udStatCancelled">0</div>
-            <div class="lbl">Cancelled</div>
-          </div>
-        </div>
-        <div class="stat-card d3" style="display:none;">
-          <div class="sc-icon" style="background:var(--pkl)">
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="var(--pk)" stroke-width="2.2">
-              <path
-                d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z" />
-            </svg>
-          </div>
-          <div class="sc-info">
-            <div class="num">0</div>
-            <div class="lbl">Wishlist</div>
-          </div>
-        </div>
-        <div class="stat-card is-reviews d4">
-          <div class="sc-icon" style="background:#f3ecff;color:#7C3AED;">
-            <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-              <polygon
-                points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" />
-            </svg>
-          </div>
-          <div class="sc-info">
-            <div class="num">{{ $reviewCount }}</div>
-            <div class="lbl">Reviews</div>
-          </div>
-        </div>
-      </div>
-
       <!-- QUICK ACTIONS (3 CARDS) -->
       <div class="qa-grid">
         <a href="{{ route('product') }}" class="qa-btn is-shop d3">
@@ -131,7 +53,7 @@
             </svg>
           </div>
           <div class="qa-copy">
-            <span>Track Order</span>
+            <span>My Order</span>
             <small>Check shipments &amp; order updates</small>
           </div>
           <span class="qa-arrow" aria-hidden="true">
@@ -485,16 +407,10 @@
       const orders = payload.data || [];
 
       const total = orders.length;
-      const completed = orders.filter(o => o.status === 'delivered').length;
-      const cancelled = orders.filter(o => o.status === 'cancelled').length;
       const pending = orders.filter(o => ['pending','confirmed','processing','packed','shipped'].includes(o.status)).length;
       const totalSpent = orders.reduce((sum, o) => sum + Number(o.grand_total || 0), 0);
 
       document.getElementById('udOrdersCount').textContent = total;
-      document.getElementById('udStatTotal').textContent = total;
-      document.getElementById('udStatCompleted').textContent = completed;
-      document.getElementById('udStatPending').textContent = pending;
-      document.getElementById('udStatCancelled').textContent = cancelled;
       document.getElementById('udTotalSpent').textContent = money(totalSpent);
       document.getElementById('udWelcomeLine').innerHTML =
         `Here's a quick overview of your account activity.<br>You have <strong style="color:var(--ye)">${pending} pending orders</strong> awaiting delivery.`;

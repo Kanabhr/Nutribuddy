@@ -5,8 +5,8 @@
 
 @section('content')
     <!-- ------------------------------------------
-                                                                                                                               HERO
-                                                                                                                          ------------------------------------------ -->
+                                                                                                                                       HERO
+                                                                                                                                  ------------------------------------------ -->
     <section class="ns-story-hero">
         <div class="ns-wrap">
             <section class="ns-section">
@@ -381,9 +381,9 @@
 
             <!-- Gummy bears bottom-left -->
             <!-- <div class="nbs-gummies">
-                                                                                                        <span class="nbs-gummy"><img src="img/blue-4.png" alt=""></span>
-                                                                                                        <span class="nbs-gummy">🧸</span>
-                                                                                                      </div> -->
+                                                                                                                <span class="nbs-gummy"><img src="img/blue-4.png" alt=""></span>
+                                                                                                                <span class="nbs-gummy">🧸</span>
+                                                                                                              </div> -->
 
         </div><!-- /nbs-container -->
     </section>
@@ -578,8 +578,9 @@
         <!-- Header -->
         <div class="gapfix-top">
             <span class="gapfix-eyebrow">The Gap We Found</span>
-            <h2 class="gapfix-heading">The gap we found — and <span>fixed.</span> <img class="proper-set"
-                    src="{{ asset('img/heartmim.png') }}" alt=""></h2>
+            <h2 class="gapfix-heading">The gap we found — and <span>fixed.</span> </h2>
+            <!-- <h2 class="gapfix-heading">The gap we found — and <span>fixed.</span> <img class="proper-set"
+                            src="{{ asset('img/heartmim.png') }}" alt=""></h2> -->
             <p class="gapfix-subtext">
                 After months of research, lab testing, and consulting paediatricians and Ayurvedic practitioners,
                 we identified four critical gaps in children's nutrition products available in India.
@@ -641,8 +642,8 @@
                         <span class="gapfix-mobile-badge gapfix-mobile-badge--fix">Our Fix</span>
                         <p class="gapfix-card-title">Every Herb Named. Every Gram Measured.</p>
 
-                        <p class="gapfix-card-desc"> From Brahmi and Ashwagandha to 95% Curcuminoid Turmeric we list every
-                            single ingredient and its exact quantity, so you always know what your child is really taking.
+                        <p class="gapfix-card-desc"> Every ingredient is clearly listed with its exact quantity, giving you
+                            complete transparency and confidence in what your child consumes every day.
                         </p>
                     </div>
                 </div>

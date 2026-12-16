@@ -768,7 +768,7 @@ html body .pdp-hero .pdp-gallery .thumb img {
 
             <div class="pdp-offers-delivery">
                 @if ($shippingAndOffers['hasBulkOffer'])
-                <div class="pdp-multi-buy-offer">
+                <!-- <div class="pdp-multi-buy-offer">
                     <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true">
                         <path d="M20.59 13.41 11 3.83V3H4v7h.83l9.58 9.59a2 2 0 0 0 2.83 0l3.35-3.35a2 2 0 0 0 0-2.83Z" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
                         <circle cx="7.5" cy="6.5" r=".8" fill="currentColor" />
@@ -777,7 +777,7 @@ html body .pdp-hero .pdp-gallery .thumb img {
                         <b>{{ __('product.offers.bulk_buy', ['qty1' => $shippingAndOffers['bulkQty1'], 'pct1' => $shippingAndOffers['bulkPct1'], 'qty2' => $shippingAndOffers['bulkQty2'], 'pct2' => $shippingAndOffers['bulkPct2']]) }}</b>
                         <small>{{ __('product.offers.bulk_note') }}</small>
                     </span>
-                </div>
+                </div> -->
                 @endif
 
                 <button type="button" class="pdp-coupon-offer" id="pdpCouponTrigger" aria-haspopup="dialog" aria-controls="pdpCouponModal">
@@ -995,7 +995,7 @@ html body .pdp-hero .pdp-gallery .thumb img {
     <!-- ════════════════════════════════════════════════
                                                  NUTRIBUDDY INGREDIENT SECTION
                                             ════════════════════════════════════════════════ -->
-    @if (!empty($ingredientSection['show']) && !empty($ingredientSection['items']))
+    @if ($ingredientSection['show'])
         <section id="nb-ingredients">
 
             <!-- Mesh BG -->
@@ -1384,7 +1384,7 @@ html body .pdp-hero .pdp-gallery .thumb img {
                         @if($formulaSection['btnPrimaryText'] !== '')
                             <a class="pdp-formula-primary" href="{{ $formulaSection['btnPrimaryUrl'] ?: '#pdpAddToCartBtn' }}">{{ $formulaSection['btnPrimaryText'] }} <span aria-hidden="true">→</span></a>
                         @endif
-                        @if($formulaSection['btnSecondaryText'] !== '')
+                        @if($formulaSection['btnSecondaryText'] !== '' && $ingredientSection['show'])
                             <a class="pdp-formula-secondary" href="{{ $formulaSection['btnSecondaryUrl'] ?: '#nb-ingredients' }}">{{ $formulaSection['btnSecondaryText'] }} <span aria-hidden="true">→</span></a>
                         @endif
                     </div>
@@ -1399,7 +1399,7 @@ html body .pdp-hero .pdp-gallery .thumb img {
     <div class="ps-inner">
             @if ($benefitsSection['hasContent'])
             <div class="ps-divider reveal">
-                <div class="div-badge">{{ __('product.benefits.divider_badge', ['brand' => config('app.name')]) }}</div>
+                <div class="div-badge">{{ __('product.benefits.divider_badge') }}</div>
             </div>
 
             <div class="problem-grid benefits-grid">
@@ -1462,6 +1462,7 @@ html body .pdp-hero .pdp-gallery .thumb img {
                             data-product-name="{{ $familyProduct->name }}"
                             data-product-url="{{ route('product.show', $familyProduct->slug) }}"
                             data-product-image="{{ $card['imageUrl'] }}"
+                            data-age-group="{{ trim((string) ($familyProduct->age_group ?? '')) }}"
                             data-selected-variant-id="{{ $card['defaultVariant']?->id }}"
                             data-selected-variant-label="{{ $card['defaultLabel'] }}"
                             data-selected-variant-price="{{ $card['price'] }}"
@@ -1555,10 +1556,11 @@ html body .pdp-hero .pdp-gallery .thumb img {
                             data-product-name="{{ $comboPack->name }}"
                             data-product-url="{{ route('product.show', $comboPack->slug) }}"
                             data-product-image="{{ $combo['primaryImg'] }}"
+                            data-age-group="{{ trim((string) ($comboPack->age_group ?? '')) }}"
                             data-selected-variant-id="{{ $combo['variant']?->id }}"
                             data-selected-variant-label="{{ trim((string) ($combo['variant']?->name ?? '')) }}"
                             data-selected-variant-price="{{ $combo['price'] }}"
-                            data-variants='[]'>
+                            data-variants='{{ json_encode($combo['variantsPayload'] ?? [], JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT) }}'>
                             <a class="pdp-family-combo-image" href="{{ route('product.show', $comboPack->slug) }}" aria-label="{{ __('product.family.combo_image_aria', ['name' => $comboPack->name]) }}">
                                 @foreach ($combo['images'] as $comboImage)
                                     <img src="{{ $comboImage['src'] }}" alt="{{ $comboImage['alt'] }}" loading="lazy" decoding="async">

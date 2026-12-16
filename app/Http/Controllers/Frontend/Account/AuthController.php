@@ -29,7 +29,7 @@ class AuthController extends Controller
     public function sendOtp(SendOtpRequest $request, AiSensyService $aiSensy)
     {
         $phone = $request->phone;
-        $isUnitTest = app()->environment('testing') && app()->runningUnitTests();
+        $isUnitTest = app()->environment('local');
         $otp = $isUnitTest ? '123456' : (string) random_int(100000, 999999);
         $expiresAt = now()->addMinutes(10);
 

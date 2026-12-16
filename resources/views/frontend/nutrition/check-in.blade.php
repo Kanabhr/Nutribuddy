@@ -139,7 +139,9 @@
         <div class="ci-success-title">Check-in saved</div>
         <p class="ci-success-body">{{ $child->name }}'s measurements and answers are now in the progress history.</p>
         <div class="ci-success-actions">
-            <a href="{{ route('growth-signal', ['child_id' => $child->id]) }}" class="ci-goto-btn">View Health Scores →</a>
+            @if(\App\Support\PlanAccess::slugForChild($child) !== null)
+                <a href="{{ route('growth-signal', ['child_id' => $child->id]) }}" class="ci-goto-btn">View Health Scores →</a>
+            @endif
             <a href="{{ route('nutrition.child', $child->id) }}" class="ci-goto-btn ci-goto-outline">View Diet Chart →</a>
         </div>
     </div>

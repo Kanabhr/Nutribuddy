@@ -158,20 +158,20 @@
             @endif
 
             <!-- Tabs -->
-            <div class="nutri-tabs-header-row" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; margin-bottom:24px; position:relative; overflow:visible !important; z-index:1000;">
+            <div class="nutri-tabs-header-row" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; margin-bottom:24px; position:relative; overflow:visible !important; z-index:20;">
                 <div class="nutri-tabs" style="margin-bottom:0; padding-bottom:0; display:flex; gap:8px; flex-wrap:wrap; overflow:visible !important;">
                     <div class="nutri-tab active" data-target="tab-food">Food View</div>
                     <div class="nutri-tab" data-target="tab-nutri">Nutri View</div>
                     <div class="nutri-tab" data-target="tab-calories">Daily Calories</div>
                     <div class="nutri-tab" data-target="tab-insights">Insights & Progress</div>
                 </div>
-                <div style="display:flex; gap:10px; align-items:center; flex-wrap:wrap; position:relative; overflow:visible !important; z-index:1001;">
+                <div style="display:flex; gap:10px; align-items:center; flex-wrap:wrap; position:relative; overflow:visible !important; z-index:21;">
                     @if(!empty($child))
-                        <div style="position:relative; display:inline-block; overflow:visible !important; z-index:1002;" id="downloadPdfDropdownWrap">
+                        <div style="position:relative; display:inline-block; overflow:visible !important; z-index:22;" id="downloadPdfDropdownWrap">
                             <button type="button" id="btnDownloadPdf" class="nutri-action-btn nutri-action-btn--pdf" onclick="togglePdfDownloadMenu(event)">
                                 Download PDF <span style="font-size:10px; margin-left:2px;">▼</span>
                             </button>
-                            <div id="pdfDownloadDropdown" style="display:none; position:absolute; right:0; top:calc(100% + 8px); background:white; border-radius:14px; box-shadow:0 14px 40px rgba(26,10,62,0.16); border:1.5px solid #ebe4f7; min-width:280px; z-index:999999; padding:8px 0;">
+                            <div id="pdfDownloadDropdown" style="display:none; position:absolute; right:0; top:calc(100% + 8px); background:white; border-radius:14px; box-shadow:0 14px 40px rgba(26,10,62,0.16); border:1.5px solid #ebe4f7; min-width:280px; z-index:50; padding:8px 0;">
                                 <a id="pdfDownloadActiveDayLink" href="{{ route('child.diet-chart.download-pdf', ['child' => $child->id, 'day_index' => $activeDayIndex ?? 0]) }}" style="display:flex; flex-direction:column; padding:10px 16px; text-decoration:none; color:#333; border-bottom:1px solid #f0f0f0; transition:background 0.15s;" onmouseover="this.style.background='#F3E8FF'" onmouseout="this.style.background='white'">
                                     <span style="font-weight:700; font-size:13px; color:#7B2CBF;">📄 Download Selected Day</span>
                                     <span id="pdfActiveDayLabel" style="font-size:11px; color:#666; margin-top:2px;">Day {{ ($activeDayIndex ?? 0) + 1 }} ({{ $activeDayLabel ?? 'Today' }})</span>
@@ -658,7 +658,6 @@
                         <p>A meal plan is not available to display yet.</p>
                     </div>
                 @endif
-                </div>
             </div>
 
             <!-- TAB 3: DAILY CALORIES -->
@@ -1071,13 +1070,13 @@
 </div>
 
 <!-- Swap Food Modal -->
-<div class="nutri-modal-overlay" id="swapFoodModal">
-    <div class="nutri-modal-content">
+<div class="nutri-modal-overlay" id="swapFoodModal" aria-hidden="true">
+    <div class="nutri-modal-content" role="dialog" aria-modal="true" aria-labelledby="swapFoodModalTitle" tabindex="-1">
         <div class="nutri-modal-header">
-            <h2>Swap Dish</h2>
-            <button class="close-modal" id="closeSwapModal">&times;</button>
+            <h2 id="swapFoodModalTitle">Swap Dish</h2>
+            <button type="button" class="close-modal" id="closeSwapModal" aria-label="Close swap dish modal">&times;</button>
         </div>
-        <p style="color: var(--muted); font-size: 0.95rem; margin-bottom: 20px;">Select an alternative dish that matches your nutrition targets:</p>
+        <p class="nutri-modal-subtitle">Select an alternative dish that matches your nutrition targets:</p>
         <div class="search-results" id="swap-candidates-list"></div>
     </div>
 </div>

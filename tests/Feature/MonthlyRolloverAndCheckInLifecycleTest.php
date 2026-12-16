@@ -467,11 +467,19 @@ class MonthlyRolloverAndCheckInLifecycleTest extends TestCase
             ->assertViewHas('child', fn ($c) => $c->is($childOne))
             ->assertSee('Second Pending Kid');
 
-        $this->actingAs($user)
+        $supplementHtml = $this->actingAs($user)
             ->get(route('supplement'))
             ->assertOk()
             ->assertViewHas('child', fn ($c) => $c->is($childOne))
-            ->assertSee('Second Pending Kid');
+            ->assertSee('Second Pending Kid')
+            ->getContent();
+
+        $this->assertStringContainsString('panel-supplements', $supplementHtml);
+
+        $css = file_get_contents(public_path('assets/css/user.css'));
+        $this->assertNotFalse($css);
+        $this->assertStringContainsString('.panel-supplements .nbStatBox', $css);
+        $this->assertStringContainsString('.panel-supplements > .user-panel-page-hero', $css);
 
         // Switching child on Child Profile updates the top purple hero banner dynamically.
         $this->actingAs($user)
@@ -732,7 +740,15 @@ class MonthlyRolloverAndCheckInLifecycleTest extends TestCase
             ->get(route('subscription'))
             ->assertOk()
             ->assertDontSee("handleSubAction('pause', {$basicSub->id})", false)
-            ->assertSee("handleSubAction('cancel', {$basicSub->id})", false);
+            ->assertSee("handleSubAction('cancel', {$basicSub->id})", false)
+            ->assertDontSee('benefits-row', false)
+            ->assertDontSee('Free Delivery')
+            ->assertDontSee('Secure Billing');
+
+        $css = file_get_contents(public_path('assets/css/user.css'));
+        $this->assertNotFalse($css);
+        $this->assertStringContainsString('.panel-subscription .history-table td:nth-child(6)', $css);
+        $this->assertStringContainsString('.panel-subscription .cycle-switch', $css);
 
         $this->actingAs($user)
             ->postJson(route('subscription.pause'), ['subscription_id' => $basicSub->id])

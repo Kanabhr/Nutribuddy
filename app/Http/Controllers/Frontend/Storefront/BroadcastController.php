@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Frontend\Storefront;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Frontend\StorePodcastGuestRequest;
 use App\Http\Requests\Frontend\StorePodcastQuestionRequest;
+use App\Models\ExpertThought;
 use App\Models\PodcastEpisode;
 use App\Models\PodcastLead;
 use App\Models\PodcastShort;
@@ -33,11 +34,17 @@ class BroadcastController extends Controller
             ->orderByDesc('id')
             ->get();
 
+        $expertThoughts = ExpertThought::active()
+            ->orderBy('sort_order')
+            ->orderByDesc('id')
+            ->get();
+
         return view('frontend.storefront.pages.broadcast', [
             'latestPodcastEpisode' => $podcastEpisodes->first(),
             'podcastEpisodes' => $podcastEpisodes,
             'shortCategories' => $shortCategories,
             'podcastShorts' => $podcastShorts,
+            'expertThoughts' => $expertThoughts,
         ]);
     }
 

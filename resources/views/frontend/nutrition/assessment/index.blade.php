@@ -3,10 +3,6 @@
 @section('panel-page-class', 'panel-assessment')
 
 @section('panel-content')
-<div class="ud-main">
-    {{-- ══ MOBILE TOPBAR ══ --}}
-    </div>
-
   <div class="page">
 
     {{-- PAGE HEADER --}}
@@ -136,7 +132,6 @@
     @endif
 
   </div>{{-- /page --}}
-</div>{{-- /ud-main --}}
 
 @push('scripts')
 @if($totalQuestions > 0)

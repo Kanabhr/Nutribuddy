@@ -28,13 +28,35 @@
           $note = $product->recommended_note ?? null;
         @endphp
         <article class="nbCard">
-          <div class="nbCardMedia">
-            <img src="{{ $imgUrl }}" alt="{{ $product->name }}" loading="lazy"
-              onerror="this.onerror=null;this.src='{{ $fallbackUrl }}';">
+          <div class="nbCardTop">
+            <div class="nbCardMedia">
+              <img src="{{ $imgUrl }}" alt="{{ $product->name }}" loading="lazy"
+                onerror="this.onerror=null;this.src='{{ $fallbackUrl }}';">
+            </div>
+            <div class="nbCardMeta">
+              <div class="nbCardWhen">
+                <i class="ri-time-line" aria-hidden="true"></i>
+                <span>{{ $routine ?: 'Use as directed by your nutritionist' }}</span>
+              </div>
+              <h2 class="nbCardName">{{ $product->name }}</h2>
+              @if($flavour || $dosage)
+                <div class="nbStatRow">
+                  @if($flavour)
+                    <div class="nbStatBox nbStatBox--flavour">
+                      <span class="nbStatLabel">Flavour</span>
+                      <span class="nbStatVal">{{ $flavour }}</span>
+                    </div>
+                  @endif
+                  @if($dosage)
+                    <div class="nbStatBox nbStatBox--dosage">
+                      <span class="nbStatLabel">Dosage</span>
+                      <span class="nbStatVal">{{ $dosage }}</span>
+                    </div>
+                  @endif
+                </div>
+              @endif
+            </div>
           </div>
-          <div class="nbCardName">{{ $product->name }}</div>
-          <div class="nbCardWhen">{{ $routine ?: 'Use as directed by your nutritionist' }}</div>
-          <div class="nbCardDivider"></div>
 
           @if($note)
             @php
@@ -42,36 +64,21 @@
               $isLongNote  = mb_strlen($trimmedNote) > 95;
               $shortNote   = $isLongNote ? \Illuminate\Support\Str::limit($trimmedNote, 95, '...') : $trimmedNote;
             @endphp
-            <div class="nbNoteBox"
-              style="background:#f0fdf4;border:1px solid #bbf7d0;border-radius:10px;padding:10px 12px;margin-bottom:12px;font-size:.82rem;color:#166534;font-weight:600;line-height:1.45;">
-              Nutrition Note:
+            <div class="nbNoteBox">
+              <span class="nbNotePrefix">Nutrition Note:</span>
               @if($isLongNote)
                 <span class="nbNoteText" data-short="{{ $shortNote }}" data-full="{{ $trimmedNote }}">{{ $shortNote }}</span>
-                <button type="button" class="nbNoteToggle" aria-expanded="false"
-                  style="background:none;border:0;padding:0;margin-left:4px;color:#15803d;font-weight:800;font-size:.8rem;text-decoration:underline;cursor:pointer;">More</button>
+                <button type="button" class="nbNoteToggle" aria-expanded="false">More</button>
               @else
                 <span class="nbNoteText">{{ $trimmedNote }}</span>
               @endif
             </div>
           @endif
-          @if($flavour || $dosage)
-            <div class="nbStatRow">
-              @if($flavour)
-                <div class="nbStatBox">
-                  <div class="nbStatVal">{{ $flavour }}</div>
-                  <div class="nbStatLabel">Flavour</div>
-                </div>
-              @endif
-              @if($dosage)
-                <div class="nbStatBox">
-                  <div class="nbStatVal">{{ $dosage }}</div>
-                  <div class="nbStatLabel">Dosage</div>
-                </div>
-              @endif
-            </div>
-          @endif
-          <a class="nbReorderBtn" href="{{ route('product.show', $product->slug) }}">View product <span
-              class="nbReorderArrow">→</span></a>
+
+          <div class="nbCardFooter">
+            <a class="nbReorderBtn" href="{{ route('product.show', $product->slug) }}">View product <span
+                class="nbReorderArrow">→</span></a>
+          </div>
         </article>
       @empty
         <div class="nbAlertBox">

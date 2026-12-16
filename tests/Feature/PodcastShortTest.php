@@ -60,6 +60,8 @@ class PodcastShortTest extends TestCase
         $broadcast->assertSee('data-nb-shorts-filter="sleep-routine"', false);
         $broadcast->assertSee('data-nb-short-categories="all sleep-routine "', false);
         $broadcast->assertSee('https://www.youtube-nocookie.com/embed/xyz98765432?rel=0', false);
+        $broadcast->assertSee('nb-short-mobile-link', false);
+        $broadcast->assertSee('https://img.youtube.com/vi/xyz98765432/hqdefault.jpg', false);
     }
 
     public function test_admin_can_update_and_delete_categories_and_shorts(): void
@@ -139,6 +141,52 @@ class PodcastShortTest extends TestCase
             ->assertSessionHasErrors('youtube_url');
 
         $this->assertDatabaseCount('podcast_shorts', 0);
+    }
+
+    public function test_shorts_section_shows_four_shorts_initially_and_toggles_extra_shorts(): void
+    {
+        foreach (range(1, 4) as $index) {
+            PodcastShort::create([
+                'title' => "Short {$index}",
+                'youtube_url' => "https://www.youtube.com/shorts/shrt123456{$index}",
+                'sort_order' => $index,
+                'status' => true,
+            ]);
+        }
+
+        $fourHtml = $this->get(route('broadcast'))->assertOk()->getContent();
+        $this->assertSame(4, substr_count($fourHtml, 'data-nb-short-card'));
+        $this->assertStringNotContainsString('data-nb-shorts-view-all', $fourHtml);
+
+        PodcastShort::create([
+            'title' => 'Short 5',
+            'youtube_url' => 'https://www.youtube.com/shorts/shrt1234565',
+            'sort_order' => 5,
+            'status' => true,
+        ]);
+
+        $fiveHtml = $this->get(route('broadcast'))->assertOk()->getContent();
+        $this->assertSame(5, substr_count($fiveHtml, 'data-nb-short-card'));
+        $this->assertSame(1, preg_match_all('/class="nb-short-card"[^>]*\bhidden\b/', $fiveHtml));
+        $this->assertStringContainsString('data-nb-shorts-view-all', $fiveHtml);
+        $this->assertStringContainsString('View All Shorts', $fiveHtml);
+        $this->assertStringContainsString('data-nb-shorts-slider-controls', $fiveHtml);
+        $this->assertStringContainsString('data-nb-shorts-prev', $fiveHtml);
+        $this->assertStringContainsString('data-nb-shorts-next', $fiveHtml);
+
+        $js = file_get_contents(public_path('assets/js/pages/broadcast.js'));
+        $this->assertNotFalse($js);
+        $this->assertStringContainsString('initialLimit: 4', $js);
+        $this->assertStringContainsString("expandLabel: 'View All Shorts'", $js);
+        $this->assertStringContainsString("collapseLabel: 'View Less'", $js);
+        $this->assertStringContainsString('data-nb-shorts-slider-controls', $js);
+
+        $css = str_replace("\r\n", "\n", (string) file_get_contents(public_path('assets/css/broadcast.css')));
+        $this->assertStringContainsString(".nb-library-slider-controls,\n.nb-shorts-slider-controls {\n    display: none;\n}", $css);
+        $this->assertMatchesRegularExpression('/\.nb-short-video-wrap iframe \{[^}]*width:\s*100% !important;[^}]*height:\s*100% !important;/s', $css);
+        $this->assertMatchesRegularExpression('/\.nb-shorts-grid \{[^}]*display:\s*flex;[^}]*scroll-snap-type:\s*x mandatory;/s', $css);
+        $this->assertMatchesRegularExpression('/@media \(max-width: 640px\).*?\.nb-shorts-actions \{[^}]*display:\s*none;/s', $css);
+        $this->assertMatchesRegularExpression('/@media \(max-width: 640px\).*?\.nb-short-mobile-link \{[^}]*display:\s*block;/s', $css);
     }
 
     private function adminWithContentPermission(): User

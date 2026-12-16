@@ -4,7 +4,8 @@
 
 
 @push('styles')
-  <link rel="stylesheet" href="{{ asset('css/child-profile.css') }}?v={{ filemtime(public_path('css/child-profile.css')) }}">
+  <link rel="stylesheet"
+    href="{{ asset('css/child-profile.css') }}?v={{ filemtime(public_path('css/child-profile.css')) }}">
   <meta name="csrf-token" content="{{ csrf_token() }}">
 @endpush
 
@@ -67,7 +68,8 @@
         @endif
 
         <div style="margin-left:auto; display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
-          <a href="{{ route('subscription', ['child_id' => 'new']) }}" class="cp-outline-btn" style="padding:10px 16px; border-radius:14px; text-decoration:none;">
+          <a href="{{ route('subscription', ['child_id' => 'new']) }}" class="cp-outline-btn"
+            style="padding:10px 16px; border-radius:14px; text-decoration:none;">
             + Add Child
           </a>
           @if($child)
@@ -145,7 +147,7 @@
           </div>
         </section>
 
-        <section class="cp-routine-card" aria-label="Today's wellness routine" data-routine-total="{{ $routineCount }}">
+        <section class="cp-routine-card" aria-label="Check your supplement" data-routine-total="{{ $routineCount }}">
           <div class="cp-routine-head">
             <div class="cp-card-title-row">
               <span class="cp-card-icon" aria-hidden="true">
@@ -157,7 +159,7 @@
                   <line x1="3" y1="10" x2="21" y2="10" />
                 </svg>
               </span>
-              <h2>Today's wellness routine</h2>
+              <h2>Check your supplement</h2>
             </div>
             <span class="cp-routine-count" id="cpRoutineCount">
               @if($routineCount > 0)
@@ -229,7 +231,7 @@
                 </svg>
               </div>
               <div class="cp-routine-copy">
-                <strong>{{ $child ? 'No wellness routine items yet' : 'Daily wellness routine unlocks with your Diet Chart' }}</strong>
+                <strong>{{ $child ? 'No supplements recommended yet' : 'Daily wellness routine unlocks with your Diet Chart' }}</strong>
                 <small>{{ $child ? 'Recommended supplements and daily reminders will appear here once your diet plan is active.' : 'Complete a personalised Diet Chart form via Simple Pricing to track daily wellness habits.' }}</small>
               </div>
               @if(!$child)
@@ -251,12 +253,14 @@
           </div>
           <div class="tile">
             <div class="tv co" id="weightTile">{{ $assessment?->current_weight_kg ?? "\u{2014}" }}
-              @if($assessment?->current_weight_kg)<span class="tu">kg</span>@endif</div>
+              @if($assessment?->current_weight_kg)<span class="tu">kg</span>@endif
+            </div>
             <div class="tl">Weight</div>
           </div>
           <div class="tile">
             <div class="tv cp" id="heightTile">{{ $assessment?->current_height_cm ?? "\u{2014}" }}
-              @if($assessment?->current_height_cm)<span class="tu">cm</span>@endif</div>
+              @if($assessment?->current_height_cm)<span class="tu">cm</span>@endif
+            </div>
             <div class="tl">Height</div>
           </div>
           <div class="tile">

@@ -2086,19 +2086,59 @@ select {
 
 @media (max-width: 600px) {
   .cp-children-bar {
-    padding: 14px;
+    padding: 12px;
+    gap: 10px;
+    margin-bottom: 14px;
+    border-radius: 18px;
   }
   .cp-child-pill {
     width: 100%;
     justify-content: flex-start;
+    padding: 8px 12px;
   }
+  .cp-children-bar > div:last-child {
+    margin-left: 0 !important;
+    width: 100%;
+    display: grid !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px !important;
+  }
+  .cp-children-bar > div:last-child > .cp-outline-btn,
+  .cp-children-bar > div:last-child > .cp-edit-profile-btn,
   .cp-edit-profile-btn {
     margin-left: 0;
     width: 100%;
     justify-content: center;
+    padding: 8px 10px;
+    font-size: 0.82rem;
+    white-space: nowrap;
   }
   .cp-routine-card {
-    padding: 20px 18px;
+    padding: 15px 16px;
+    border-radius: 18px;
+  }
+  .cp-routine-head {
+    flex-wrap: nowrap;
+    gap: 8px;
+    margin-bottom: 10px;
+  }
+  .cp-routine-count {
+    white-space: nowrap;
+    flex-shrink: 0;
+    font-size: 0.76rem;
+  }
+  .cp-routine-progress-track {
+    margin-bottom: 12px;
+  }
+  .cp-routine-empty {
+    padding: 12px 13px;
+    gap: 10px;
+    border-radius: 14px;
+  }
+  .cp-routine-empty .cp-outline-btn {
+    width: 100%;
+    padding: 8px 14px;
+    font-size: 0.82rem;
   }
 }
 
@@ -2402,19 +2442,55 @@ select {
 }
 
 @media (max-width: 600px) {
+  .cp-wellness-grid {
+    gap: 12px;
+    margin-bottom: 16px;
+  }
   .cp-summary-card {
     flex-direction: column;
     align-items: flex-start;
-    padding: 18px;
+    padding: 16px;
   }
   .cp-diet-card {
-    flex-direction: column;
-    align-items: flex-start;
-    padding: 20px 18px;
+    flex-direction: row;
+    align-items: center;
+    gap: 12px;
+    padding: 15px 16px;
+    border-radius: 18px;
   }
   .cp-diet-visual {
-    width: 100px;
-    align-self: flex-end;
+    width: 74px;
+    align-self: center;
+  }
+  .cp-card-title-row {
+    gap: 8px;
+    margin-bottom: 10px;
+  }
+  .cp-card-title-row h2 {
+    font-size: 1.06rem;
+  }
+  .cp-card-icon {
+    width: 28px;
+    height: 28px;
+    border-radius: 9px;
+  }
+  .cp-pill-row {
+    gap: 6px;
+    margin-bottom: 8px;
+  }
+  .cp-plan-pill,
+  .cp-status-pill {
+    padding: 3px 10px;
+    font-size: 0.72rem;
+  }
+  .cp-card-desc {
+    margin: 0 0 10px;
+    font-size: 0.82rem;
+    line-height: 1.4;
+  }
+  .cp-primary-cta {
+    padding: 9px 16px;
+    font-size: 0.82rem;
   }
   .cp-score-card {
     padding: 20px 18px;
@@ -2422,6 +2498,12 @@ select {
   .cp-score-body {
     flex-direction: column;
     align-items: flex-start;
+  }
+}
+
+@media (max-width: 400px) {
+  .cp-diet-visual {
+    width: 62px;
   }
 }
 

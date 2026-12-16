@@ -336,6 +336,12 @@ class CoinLedgerTest extends TestCase
         $response->assertOk()->assertSee('Available Coins')->assertSee('Pending Coins')->assertSee('PENDING');
 
         $this->assertSame(4, substr_count($response->getContent(), 'class="wallet-stat-icon"'));
+
+        $css = file_get_contents(public_path('assets/css/user.css'));
+        $this->assertNotFalse($css);
+        $this->assertStringContainsString('.panel-wallet .orders-table td:nth-child(2)', $css);
+        $this->assertStringContainsString('.panel-wallet .info-grid', $css);
+        $this->assertStringContainsString('margin-top: 0 !important;', $css);
     }
 
     public function test_admin_transactions_page_shows_liability(): void

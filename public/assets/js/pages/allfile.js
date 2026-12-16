@@ -1055,6 +1055,12 @@
                     }
                 };
 
+                card.addEventListener('nb:variant-added', event => {
+                    if (event?.detail?.variant) {
+                        syncCardWithVariant(event.detail.variant);
+                    }
+                });
+
                 selects.forEach(select => {
                     select.addEventListener('change', () => {
                         if (!variants.length) return;
@@ -1094,6 +1100,10 @@
                         const productId = card.dataset.productId;
                         const variantId = card.dataset.selectedVariantId || null;
                         if (!productId || addBtn.disabled) return;
+
+                        if (typeof window.openVariantModal === 'function' && window.openVariantModal(card, addBtn)) {
+                            return;
+                        }
 
                         const origText = addBtn.textContent;
                         addBtn.disabled = true;
@@ -1823,11 +1833,13 @@ window.addEventListener("DOMContentLoaded", () => {
             bindQtyControls(row, qty, async value => {
                 updatePendingQty(it.product_id, it.product_variant_id, value);
                 renderPendingCart();
+                window.nbSyncHeaderCartFromPage?.();
             }, maxStock);
 
             row.querySelector('.cart-page-remove-btn').addEventListener('click', () => {
                 removePendingItem(it.product_id, it.product_variant_id);
                 renderPendingCart();
+                window.nbSyncHeaderCartFromPage?.();
             });
 
             list.appendChild(row);
@@ -1869,7 +1881,7 @@ window.addEventListener("DOMContentLoaded", () => {
 
     /* ── render authenticated cart ── */
     async function loadCart() {
-        const res = await fetch(cartUrl, { headers: { 'Accept': 'application/json' } });
+        const res = await fetch(cartUrl, { headers: { 'Accept': 'application/json' }, cache: 'no-store' });
         const isGuest = res.status === 401 || res.status === 419 || (res.redirected && /\/login(?:[/?#]|$)/i.test(res.url));
 
         if (isGuest) { renderPendingCart(); return; }
@@ -1903,6 +1915,7 @@ window.addEventListener("DOMContentLoaded", () => {
                 try {
                     await apiUpdateQty(it.id, value);
                     await loadCart();
+                    window.nbSyncHeaderCartFromPage?.();
                 } finally {
                     row.classList.remove('is-updating');
                 }
@@ -1913,6 +1926,7 @@ window.addEventListener("DOMContentLoaded", () => {
                 try {
                     await apiRemoveItem(it.id);
                     await loadCart();
+                    window.nbSyncHeaderCartFromPage?.();
                 } catch (err) {
                     if (typeof nbAlert === 'function') {
                         nbAlert(err.message || 'Unable to remove item.', { title: 'Remove Failed', type: 'error' });
@@ -1933,6 +1947,10 @@ window.addEventListener("DOMContentLoaded", () => {
             sessionStorage.removeItem('nb_cart_notice');
             if (typeof nbToast === 'function') nbToast(notice, 'warning');
         }
+        loadCart();
+    });
+
+    document.addEventListener('nb:cart-updated', () => {
         loadCart();
     });
 })();
@@ -3364,7 +3382,8 @@ window.addEventListener("DOMContentLoaded", () => {
             cartWrap.appendChild(row);
             bindCheckoutQtyControls(row, qty, async nextQty => {
                 updatePendingCartItemQuantity(it.product_id, it.product_variant_id, nextQty);
-                renderPendingCheckoutCart();
+                await renderPendingCheckoutCart();
+                window.nbSyncHeaderCartFromPage?.();
             });
         });
     }
@@ -4213,7 +4232,8 @@ window.addEventListener("DOMContentLoaded", () => {
         const res = await fetch(api.cartUrl, {
             headers: {
                 'Accept': 'application/json'
-            }
+            },
+            cache: 'no-store'
         });
         const isGuest = res.status === 401 || res.status === 419 || (res.redirected && /\/login(?:[/?#]|$)/i.test(res.url));
         if (isGuest) {
@@ -4273,6 +4293,7 @@ window.addEventListener("DOMContentLoaded", () => {
                         await updateServerCartQuantity(it.id, nextQty);
                         await loadCartSummary();
                         await refreshCheckoutSummary();
+                        window.nbSyncHeaderCartFromPage?.();
                     });
                 });
             }
@@ -4489,6 +4510,14 @@ window.addEventListener("DOMContentLoaded", () => {
 
         // Refresh checkout summary to get final pricing including auto-applied coins
         refreshCheckoutSummary();
+    });
+
+    document.addEventListener('nb:cart-updated', async () => {
+        window.__checkoutToken = '';
+        await loadCartSummary();
+        if (isLoggedIn && document.querySelectorAll('#checkoutCartItems .ci').length > 0) {
+            await refreshCheckoutSummary();
+        }
     });
 
     document.getElementById('successOverlay').addEventListener('click', function (e) {

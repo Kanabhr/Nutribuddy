@@ -15,7 +15,13 @@ class PodcastLeadTest extends TestCase
 
     public function test_broadcast_page_wires_real_lead_endpoints(): void
     {
-        $response = $this->get(route('broadcast'));
+        $this->assertSame('/podcast', route('broadcast', [], false));
+        $this->assertSame('/podcast/question', route('broadcast.question.store', [], false));
+        $this->assertSame('/podcast/guest', route('broadcast.guest.store', [], false));
+
+        $this->get('/broadcast')->assertRedirect('/podcast');
+
+        $response = $this->get('/podcast');
 
         $response->assertOk();
         $response->assertSee(route('broadcast.question.store'), false);

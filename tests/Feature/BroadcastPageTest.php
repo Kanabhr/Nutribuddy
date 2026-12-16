@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\ExpertThought;
 use App\Models\PodcastEpisode;
 use App\Models\PodcastShort;
 use App\Models\PodcastShortCategory;
@@ -83,6 +84,31 @@ class BroadcastPageTest extends TestCase
         ]);
         $shortTwo->categories()->sync([$brainCategory->id]);
 
+        ExpertThought::create([
+            'name' => 'Dr. Seema Jani',
+            'role' => 'Pediatrician',
+            'role_icon_key' => 'shield',
+            'quote' => 'A healthy routine often supports a child more than quick fixes.',
+            'sort_order' => 1,
+            'status' => true,
+        ]);
+        ExpertThought::create([
+            'name' => 'Dr. Ankita Kothari',
+            'role' => 'Pediatric Nutritionist',
+            'role_icon_key' => 'apple',
+            'quote' => 'Nutrition is not about perfection. It is about consistency and balance.',
+            'sort_order' => 2,
+            'status' => true,
+        ]);
+        ExpertThought::create([
+            'name' => 'Seema Jani',
+            'role' => 'Child Development Expert',
+            'role_icon_key' => 'sprout',
+            'quote' => 'Children grow best when care, patience and habits work together.',
+            'sort_order' => 3,
+            'status' => true,
+        ]);
+
         $response = $this->get(route('broadcast'));
         $html = $response->getContent();
 
@@ -126,7 +152,7 @@ class BroadcastPageTest extends TestCase
         $response->assertSee('The Perfect Plate Pressure: Is It Helping or Hurting?', false);
         $response->assertSee('The Perfect Plate Pressure: Is It Helping or Hurting?', false);
         $response->assertSee('Dr. Ankita Kothari', false);
-        $response->assertSee('data-nb-library-view-all', false);
+        $response->assertDontSee('data-nb-library-view-all', false);
         $response->assertSee('nb-shorts-section', false);
         $response->assertSee('NUTRI BUDDY SHORTS', false);
         $response->assertSee('Quick Answers to Everyday <span class="nb-shorts-heading-accent">Parenting Questions</span>', false);
@@ -135,7 +161,7 @@ class BroadcastPageTest extends TestCase
         $response->assertSee('https://www.youtube-nocookie.com/embed/short000001', false);
         $response->assertSee('https://www.youtube-nocookie.com/embed/short000002', false);
         $response->assertDontSee('nb-short-caption', false);
-        $response->assertSee('View All Shorts', false);
+        $response->assertDontSee('View All Shorts', false);
         $response->assertSee('nb-experts-section', false);
         $response->assertSee('EXPERT THOUGHTS', false);
         $response->assertSee('A Few Thoughtful Words <span class="nb-experts-heading-accent">From Our Experts</span>', false);

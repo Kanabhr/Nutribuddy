@@ -4,6 +4,8 @@
     $sideSectionLogoUrl = $sideSectionLogoExists
         ? asset('storage/' . $sideSectionLogo) . '?v=' . \Illuminate\Support\Facades\Storage::disk('public')->lastModified($sideSectionLogo)
         : asset('img/logo.png');
+    $headerHasActiveDietSubscription = auth()->check()
+        && \App\Support\PlanAccess::slugForUser(auth()->user()) !== null;
 @endphp
 
 <nav id="mainNav">
@@ -30,7 +32,9 @@
                 <li><a href="{{ route('userdashboard') }}">Overview</a></li>
                 <li><a href="{{ route('supplement') }}">Supplement</a></li>
                 <li><a href="{{ route('child-profile') }}">Child Profile</a></li>
-                <li><a href="{{ route('growth-signal') }}">Growth Signals</a></li>
+                @if($headerHasActiveDietSubscription)
+                    <li><a href="{{ route('growth-signal') }}">Growth Signals</a></li>
+                @endif
                 <li><a href="{{ route('check-in') }}">Quarterly Check-in</a></li>
                 <li><a href="{{ route('order') }}">Order</a></li>
             @endunless
@@ -270,18 +274,18 @@
 <div class="mobile-menu" id="mobileMenu" aria-hidden="true">
     <ul>
         @if(isset($isUserPanel) && $isUserPanel)
-            {{-- MAIN SECTION --}}
+            {{-- ORDERS & PRODUCTS SECTION --}}
             <li class="mob-cat-title"
                 style="font-family:'Fredoka One',cursive;font-size:.7rem;color:var(--pk);padding:10px 6%;letter-spacing:1px;text-transform:uppercase;">
-                MAIN</li>
+                ORDERS &amp; PRODUCTS</li>
             <li><a href="{{ route('userdashboard') }}">Overview</a></li>
-            <li><a href="{{ route('child-profile') }}">Child Profile</a></li>
-            <li><a href="{{ route('nutrition.index') }}">Nutrition</a></li>
-            <li><a href="{{ route('supplement') }}">Supplement</a></li>
-            <li><a href="{{ route('subscription') }}">Diet Chart Subscription</a></li>
-            <li><a href="{{ route('growth-signal') }}">Growth Signals</a></li>
-            <li><a href="{{ route('check-in') }}">Quarterly Check-in</a></li>
+            <li><a href="{{ route('wallet') }}">NB Coins Wallet</a></li>
             <li><a href="{{ route('order') }}">Order</a></li>
+            <li><a href="{{ route('user.orders.returns.index') }}">Returns</a></li>
+            <li><a href="{{ route('user.invoices.index') }}">Invoices</a></li>
+            <li><a href="{{ route('user.product-subscriptions.index') }}">Product Subscriptions</a></li>
+            <li><a href="{{ route('user.reviews.index') }}">My Reviews</a></li>
+            <li><a href="{{ route('user.support-tickets') }}">Support Tickets</a></li>
 
             {{-- DIET CHART SECTION --}}
             <li class="mob-cat-title"
@@ -290,6 +294,10 @@
             <li><a href="{{ route('child-profile') }}">Child Profile</a></li>
             <li><a href="{{ route('nutrition.index') }}">Nutrition</a></li>
             <li><a href="{{ route('supplement') }}">Supplement</a></li>
+            @if($headerHasActiveDietSubscription)
+                <li><a href="{{ route('growth-signal') }}">Growth Signals</a></li>
+            @endif
+            <li><a href="{{ route('check-in') }}">Quarterly Check-in</a></li>
             <li><a href="{{ route('subscription') }}">Diet Chart Subscription</a></li>
 
             {{-- HEALTH ASSESSMENT SECTION --}}
@@ -298,25 +306,27 @@
                 HEALTH ASSESSMENT</li>
             <li><a href="{{ route('user.assessment.index') }}">Start Assessment</a></li>
             <li><a href="{{ route('user.assessment.history') }}">Assessment History</a></li>
-
-            {{-- ORDERS & PRODUCTS SECTION --}}
-            <li class="mob-cat-title"
-                style="font-family:'Fredoka One',cursive;font-size:.7rem;color:var(--pk);padding:10px 6%;letter-spacing:1px;text-transform:uppercase;margin-top:12px;">
-                ORDERS & PRODUCTS</li>
-            <li><a href="{{ route('wallet') }}">NB Coins Wallet</a></li>
-            <li><a href="{{ route('order') }}">Order</a></li>
-            <li><a href="{{ route('user.orders.returns.index') }}">Returns</a></li>
-            <li><a href="{{ route('user.invoices.index') }}">Invoices</a></li>
-            <li><a href="{{ route('user.reviews.index') }}">My Reviews</a></li>
-            <li><a href="{{ route('user.support-tickets') }}">Support Tickets</a></li>
+            @auth
+                @php $mobileLatestAttempt = auth()->user()->assessmentAttempts()->latest()->first(); @endphp
+                @if($mobileLatestAttempt)
+                    <li><a href="{{ route('user.assessment.result', $mobileLatestAttempt) }}">Latest Result</a></li>
+                @endif
+            @endauth
 
             {{-- ACCOUNT SECTION --}}
             <li class="mob-cat-title"
                 style="font-family:'Fredoka One',cursive;font-size:.7rem;color:var(--pk);padding:10px 6%;letter-spacing:1px;text-transform:uppercase;margin-top:12px;">
                 ACCOUNT</li>
             <li><a href="{{ route('personal-info') }}">Personal Info</a></li>
-            <li><a href="{{ route('change-password') }}">Change Password</a></li>
             <li><a href="{{ route('my-coupons') }}">My Coupons</a></li>
+            @auth
+                <li>
+                    <form action="{{ route('frontend.logout') }}" method="POST" style="margin:0;">
+                        @csrf
+                        <button type="submit" style="display:flex;align-items:center;gap:12px;width:100%;padding:14px 6%;background:none;border:0;border-bottom:1px solid rgba(0,0,0,.05);font-family:inherit;font-weight:700;font-size:.97rem;color:#ef4444;text-align:left;cursor:pointer;">Logout</button>
+                    </form>
+                </li>
+            @endauth
 
             <li>
                 <hr style="border:0; border-top:1px solid rgba(0,0,0,0.1); margin: 12px 6%;">

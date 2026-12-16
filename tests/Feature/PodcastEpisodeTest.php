@@ -49,6 +49,9 @@ class PodcastEpisodeTest extends TestCase
         $response = $this->get(route('broadcast'));
         $response->assertSee('nb-episode-section', false);
         $response->assertSee('https://www.youtube-nocookie.com/embed/abc12345678', false);
+        $response->assertSee('nb-episode-mobile-link', false);
+        $response->assertSee('nb-library-mobile-link', false);
+        $response->assertSee('https://img.youtube.com/vi/abc12345678/hqdefault.jpg', false);
         $response->assertDontSee('nb-episode-title', false);
         $response->assertDontSee('nb-episode-avatar', false);
         $response->assertDontSee('nb-episode-host-icon', false);
@@ -119,6 +122,52 @@ class PodcastEpisodeTest extends TestCase
 
         $response->assertSessionHasErrors('youtube_url');
         $this->assertDatabaseCount('podcast_episodes', 0);
+    }
+
+    public function test_podcast_library_shows_three_episodes_initially_and_toggles_extra_episodes(): void
+    {
+        foreach (range(1, 3) as $index) {
+            PodcastEpisode::create([
+                'youtube_url' => "https://youtu.be/abc1234567{$index}",
+                'title' => "Episode {$index}",
+                'sort_order' => $index,
+                'status' => true,
+            ]);
+        }
+
+        $threeHtml = $this->get(route('broadcast'))->assertOk()->getContent();
+        $this->assertSame(3, substr_count($threeHtml, 'data-nb-library-card'));
+        $this->assertStringNotContainsString('data-nb-library-view-all', $threeHtml);
+
+        PodcastEpisode::create([
+            'youtube_url' => 'https://youtu.be/abc12345674',
+            'title' => 'Episode 4',
+            'sort_order' => 4,
+            'status' => true,
+        ]);
+
+        $fourHtml = $this->get(route('broadcast'))->assertOk()->getContent();
+        $this->assertSame(4, substr_count($fourHtml, 'data-nb-library-card'));
+        $this->assertSame(1, preg_match_all('/class="nb-library-card"[^>]*\bhidden\b/', $fourHtml));
+        $this->assertStringContainsString('data-nb-library-view-all', $fourHtml);
+        $this->assertStringContainsString('View All Episodes', $fourHtml);
+        $this->assertStringContainsString('data-nb-library-slider-controls', $fourHtml);
+        $this->assertStringContainsString('data-nb-library-prev', $fourHtml);
+        $this->assertStringContainsString('data-nb-library-next', $fourHtml);
+
+        $js = file_get_contents(public_path('assets/js/pages/broadcast.js'));
+        $this->assertNotFalse($js);
+        $this->assertStringContainsString('initialLimit: 3', $js);
+        $this->assertStringContainsString("collapseLabel = 'View Less'", $js);
+        $this->assertStringContainsString('data-nb-library-slider-controls', $js);
+
+        $css = str_replace("\r\n", "\n", (string) file_get_contents(public_path('assets/css/broadcast.css')));
+        $this->assertStringContainsString(".nb-library-slider-controls,\n.nb-shorts-slider-controls {\n    display: none;\n}", $css);
+        $this->assertStringContainsString('scroll-snap-type: x mandatory;', $css);
+        $this->assertStringContainsString('width: 100% !important;', $css);
+        $this->assertMatchesRegularExpression('/@media \(max-width: 640px\).*?\.nb-library-actions \{[^}]*display:\s*none;/s', $css);
+        $this->assertMatchesRegularExpression('/@media \(max-width: 640px\).*?\.nb-episode-mobile-link \{[^}]*display:\s*block;/s', $css);
+        $this->assertMatchesRegularExpression('/@media \(max-width: 640px\).*?\.nb-library-mobile-link \{[^}]*display:\s*block;/s', $css);
     }
 
     private function adminWithContentPermission(): User

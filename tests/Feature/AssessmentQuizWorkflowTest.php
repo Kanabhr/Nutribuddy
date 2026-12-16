@@ -213,4 +213,36 @@ class AssessmentQuizWorkflowTest extends TestCase
         $response->assertViewIs('admin.nutrition.questions.index');
         $response->assertViewHas('groupedQuestions');
     }
+
+    public function test_user_assessment_index_renders_clean_wrapper_and_compact_mobile_css(): void
+    {
+        $user = User::factory()->create();
+        $question = AssessmentQuestion::create([
+            'title' => 'Eats breakfast',
+            'section' => 'Brain & Cognitive Development',
+            'sort_order' => 1,
+            'is_active' => true,
+        ]);
+        AssessmentOption::create([
+            'question_id' => $question->id,
+            'option_text' => 'Daily',
+            'score' => 5,
+            'sort_order' => 1,
+        ]);
+
+        $html = $this->actingAs($user)
+            ->get(route('user.assessment.index'))
+            ->assertOk()
+            ->assertSee('Child Health Assessment')
+            ->assertSee('Brain & Cognitive Development')
+            ->getContent();
+
+        $this->assertDoesNotMatchRegularExpression('/<div class="ud-main">\s*<\/div>/', $html);
+
+        $css = file_get_contents(public_path('assets/css/assessment.css'));
+        $this->assertNotFalse($css);
+        $this->assertStringContainsString('.panel-assessment .page', $css);
+        $this->assertStringContainsString('.panel-assessment .quiz-question-block', $css);
+        $this->assertStringContainsString('.panel-assessment .quiz-option', $css);
+    }
 }

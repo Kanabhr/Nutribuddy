@@ -9,6 +9,8 @@ use App\Http\Controllers\Admin\Billing\InvoiceController;
 use App\Http\Controllers\Admin\Content\BlogCategoryController as AdminBlogCategoryController;
 use App\Http\Controllers\Admin\Content\BlogPostController as AdminBlogPostController;
 use App\Http\Controllers\Admin\Content\BlogPostImageController;
+use App\Http\Controllers\Admin\Content\ExpertThoughtController;
+use App\Http\Controllers\Admin\Content\HomePopupController;
 use App\Http\Controllers\Admin\Content\PodcastEpisodeController;
 use App\Http\Controllers\Admin\Content\PodcastShortCategoryController;
 use App\Http\Controllers\Admin\Content\PodcastShortController;
@@ -95,12 +97,16 @@ Route::middleware('auth:admin')->prefix('admin')->name('admin.')->group(function
         Route::resource('podcasts', PodcastEpisodeController::class)->only(['index']);
         Route::resource('podcast-shorts', PodcastShortController::class)->only(['index']);
         Route::resource('podcast-short-categories', PodcastShortCategoryController::class)->only(['index']);
+        Route::resource('expert-thoughts', ExpertThoughtController::class)->only(['index']);
+        Route::get('home-popup', [HomePopupController::class, 'edit'])->name('home-popup.edit');
     });
 
     Route::middleware('permission:manage content,admin')->group(function () {
         Route::resource('podcasts', PodcastEpisodeController::class)->except(['index', 'show']);
         Route::resource('podcast-shorts', PodcastShortController::class)->except(['index', 'show']);
         Route::resource('podcast-short-categories', PodcastShortCategoryController::class)->except(['index', 'show']);
+        Route::resource('expert-thoughts', ExpertThoughtController::class)->except(['index', 'show']);
+        Route::put('home-popup', [HomePopupController::class, 'update'])->name('home-popup.update');
     });
 });
 

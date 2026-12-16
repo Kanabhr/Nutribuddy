@@ -654,6 +654,16 @@ function initNutriBuddy() {
     return ok;
   }
 
+  function notifyCartUpdated(source = 'popup') {
+    document.dispatchEvent(new CustomEvent('nb:cart-updated', { detail: { source } }));
+  }
+
+  globalThis.nbSyncHeaderCartFromPage = () => {
+    invalidateCartPayloadCache();
+    syncCartCount({ force: true });
+    if (cartPopup?.classList.contains('open')) loadCartPopup({ force: true });
+  };
+
   function toggleCart() {
     if (!cartPopup) return;
     const willOpen = !cartPopup.classList.contains('open');
@@ -737,6 +747,7 @@ function initNutriBuddy() {
             invalidateCartPayloadCache();
             if (cartCountEl) cartCountEl.textContent = String(getPendingCartCount());
             loadCartPopup({ force: true });
+            notifyCartUpdated('popup');
           }, maxStock));
           row.querySelector('.cart-remove-btn').addEventListener('click', e => {
             e.stopPropagation();
@@ -745,6 +756,7 @@ function initNutriBuddy() {
             invalidateCartPayloadCache();
             if (cartCountEl) cartCountEl.textContent = String(getPendingCartCount());
             loadCartPopup({ force: true });
+            notifyCartUpdated('popup');
           });
           guestFrag.appendChild(row);
         });
@@ -796,7 +808,8 @@ function initNutriBuddy() {
           try {
             const ok = await updateServerCartItemQuantity(it.id, value);
             if (!ok) throw new Error('Update failed');
-            loadCartPopup({ force: true });
+            await loadCartPopup({ force: true });
+            notifyCartUpdated('popup');
           } finally {
             row.classList.remove('is-updating');
           }
@@ -807,11 +820,13 @@ function initNutriBuddy() {
           const csrf = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
           await fetch(`${cartItemBaseUrl}/${it.id}`, {
             method: 'DELETE',
+            credentials: 'same-origin',
             headers: { 'Accept': 'application/json', ...(csrf ? { 'X-CSRF-TOKEN': csrf } : {}) }
           }).catch(() => null);
           invalidateCartPayloadCache();
-          syncCartCount({ force: true });
-          loadCartPopup({ force: true });
+          await syncCartCount({ force: true });
+          await loadCartPopup({ force: true });
+          notifyCartUpdated('popup');
         });
         authFrag.appendChild(row);
       });
@@ -1047,6 +1062,10 @@ function initNutriBuddy() {
   const variantModalPrice = document.getElementById('nbVariantModalPrice');
   const variantModalStock = document.getElementById('nbVariantModalStock');
   const variantModalAdd = document.getElementById('nbVariantModalAdd');
+  const variantModalQtyWrap = document.getElementById('nbVariantModalQtyWrap');
+  const variantModalQtyInput = document.getElementById('nbVariantModalQty');
+  const variantModalQtyDec = variantModalQtyWrap?.querySelector('[data-nb-variant-qty-dec]');
+  const variantModalQtyInc = variantModalQtyWrap?.querySelector('[data-nb-variant-qty-inc]');
   let activeVariantModalCard = null;
   let activeVariantModalTrigger = null;
   let activeVariantModalVariants = [];
@@ -1177,18 +1196,58 @@ function initNutriBuddy() {
     });
   }
 
+  function getVariantModalMaxQty(variant) {
+    if (!variant || !variant.available) return 0;
+    if (variant.track_stock) {
+      const stock = Number(variant.stock_qty ?? 0);
+      return Number.isFinite(stock) && stock > 0 ? stock : 0;
+    }
+    return 999;
+  }
+
+  function updateVariantModalDisplayedPrice(variant, qty = 1) {
+    if (!variantModalPrice) return;
+    const count = Math.max(1, Number(qty) || 1);
+    const unitPrice = Number(variant?.price || 0);
+    const unitComparePrice = Number(variant?.compare_price || 0);
+    const totalPrice = unitPrice * count;
+    const totalComparePrice = unitComparePrice * count;
+
+    variantModalPrice.innerHTML = totalComparePrice > totalPrice
+      ? `${formatVariantMoney(totalPrice)} <s>${formatVariantMoney(totalComparePrice)}</s>`
+      : formatVariantMoney(totalPrice);
+  }
+
+  function syncVariantModalQtyControls(desiredQty = null) {
+    const variant = activeVariantModalSelection;
+    if (!variantModalQtyInput) {
+      updateVariantModalDisplayedPrice(variant, 1);
+      return 1;
+    }
+    const maxQty = getVariantModalMaxQty(variant);
+    const effectiveMax = maxQty > 0 ? maxQty : 1;
+    const rawValue = desiredQty !== null ? desiredQty : variantModalQtyInput.value;
+    const nextQty = clampQty(rawValue, effectiveMax);
+    const isUnavailable = !variant || !variant.available || maxQty < 1 || variantModalAddInFlight;
+
+    variantModalQtyInput.value = String(nextQty);
+    variantModalQtyInput.max = String(effectiveMax);
+    variantModalQtyInput.disabled = isUnavailable;
+
+    if (variantModalQtyDec) variantModalQtyDec.disabled = isUnavailable || nextQty <= 1;
+    if (variantModalQtyInc) variantModalQtyInc.disabled = isUnavailable || nextQty >= maxQty;
+    variantModalQtyWrap?.classList.toggle('is-disabled', isUnavailable);
+    updateVariantModalDisplayedPrice(variant, nextQty);
+
+    return nextQty;
+  }
+
   function applyVariantModalSelection(variant) {
     activeVariantModalSelection = variant;
     const label = productCardVariantLabel(variant);
     const price = Number(variant?.price || 0);
-    const comparePrice = Number(variant?.compare_price || 0);
     const isAvailable = !!variant?.available;
 
-    if (variantModalPrice) {
-      variantModalPrice.innerHTML = comparePrice > price
-        ? `${formatVariantMoney(price)} <s>${formatVariantMoney(comparePrice)}</s>`
-        : formatVariantMoney(price);
-    }
     if (variantModalStock) {
       variantModalStock.textContent = isAvailable ? 'Available' : 'Out of stock';
       variantModalStock.classList.toggle('out', !isAvailable);
@@ -1207,6 +1266,7 @@ function initNutriBuddy() {
       variantModal.dataset.selectedVariantLabel = label;
       variantModal.dataset.selectedVariantPrice = String(price || 0);
     }
+    syncVariantModalQtyControls();
   }
 
   function createVariantSelectBlock(labelText, attrKey, values, selectedValue) {
@@ -1286,9 +1346,25 @@ function initNutriBuddy() {
   }
 
   function openVariantModal(card, triggerBtn) {
-    if (!variantModal || !variantModalAdd) return false;
-    const variants = parseProductCardVariants(card);
-    if (!variants.length) return false;
+    if (!variantModal || !variantModalAdd || !card) return false;
+    let variants = parseProductCardVariants(card);
+    if (!variants.length) {
+      const fallbackVariantId = triggerBtn?.dataset.variantId || card.dataset.selectedVariantId || '';
+      const fallbackPrice = Number(card.dataset.selectedVariantPrice || 0) ||
+        extractDisplayedPrice(card.querySelector('.pc-price, [data-family-price]')?.textContent || '');
+      const fallbackName = (card.dataset.selectedVariantLabel || '').trim() ||
+        (card.dataset.productName || card.querySelector('.pc-name, h3')?.textContent || 'Standard Pack').trim();
+      variants = [{
+        id: fallbackVariantId ? (Number(fallbackVariantId) || fallbackVariantId) : null,
+        name: fallbackName,
+        attributes: {},
+        price: fallbackPrice,
+        compare_price: 0,
+        stock_qty: 999,
+        track_stock: false,
+        available: !(triggerBtn?.disabled),
+      }];
+    }
 
     if (variantModalCloseTimer) {
       clearTimeout(variantModalCloseTimer);
@@ -1299,6 +1375,7 @@ function initNutriBuddy() {
     activeVariantModalTrigger = triggerBtn;
     activeVariantModalVariants = variants;
     variantModalAddInFlight = false;
+    if (variantModalQtyInput) variantModalQtyInput.value = '1';
 
     const currentVariantId = triggerBtn?.dataset.variantId || card?.dataset.selectedVariantId || '';
     const defaultVariant = variants.find(variant => String(variant.id) === String(currentVariantId)) ||
@@ -1309,9 +1386,9 @@ function initNutriBuddy() {
       ? defaultAttrMap
       : (defaultVariant?.name ? { __pack: String(defaultVariant.name).trim() } : {});
 
-    const productName = card.querySelector('.pc-name')?.textContent?.trim() || 'Product';
-    const productImage = card.querySelector('.default-img, .hover-img, img')?.getAttribute('src') || '/img/product2.png';
-    const productUrl = card.querySelector('.pc-name a, .pc-emoji')?.getAttribute('href') || '/product';
+    const productName = card.dataset.productName || card.querySelector('.pc-name, h3')?.textContent?.trim() || 'Product';
+    const productImage = card.dataset.productImage || card.querySelector('.default-img, .hover-img, img')?.getAttribute('src') || '/img/product2.png';
+    const productUrl = card.dataset.productUrl || card.querySelector('.pc-name a, .pc-emoji, .pdp-family-link, .pdp-family-image')?.getAttribute('href') || '/product';
     const ageGroup = (card.dataset.ageGroup || '').trim();
     if (variantModalName) variantModalName.textContent = productName;
     if (variantModalImage) {
@@ -1322,7 +1399,7 @@ function initNutriBuddy() {
       variantModalDetailsLink.setAttribute('href', productUrl);
     }
 
-    variantModal.dataset.productId = triggerBtn?.getAttribute('data-id') || '';
+    variantModal.dataset.productId = triggerBtn?.getAttribute('data-id') || card.dataset.productId || '';
     variantModal.dataset.productName = productName;
     variantModal.dataset.productImage = productImage;
     variantModal.dataset.productUrl = productUrl;
@@ -1336,6 +1413,8 @@ function initNutriBuddy() {
     document.body.style.overflow = 'hidden';
     return true;
   }
+
+  globalThis.openVariantModal = openVariantModal;
 
   function closeVariantModal() {
     if (!variantModal) return;
@@ -1352,11 +1431,40 @@ function initNutriBuddy() {
     activeVariantModalVariants = [];
     activeVariantModalAttrs = {};
     activeVariantModalSelection = null;
+    if (variantModalQtyInput) variantModalQtyInput.value = '1';
+    variantModalQtyWrap?.classList.remove('is-disabled');
     if (variantModalAdd) {
       variantModalAdd.disabled = false;
       variantModalAdd.textContent = 'Add to Cart';
     }
   }
+
+  variantModalQtyDec?.addEventListener('click', () => {
+    if (variantModalAddInFlight) return;
+    const current = Number(variantModalQtyInput?.value || 1) || 1;
+    syncVariantModalQtyControls(current - 1);
+  });
+
+  variantModalQtyInc?.addEventListener('click', () => {
+    if (variantModalAddInFlight) return;
+    const current = Number(variantModalQtyInput?.value || 1) || 1;
+    syncVariantModalQtyControls(current + 1);
+  });
+
+  variantModalQtyInput?.addEventListener('input', () => {
+    const raw = String(variantModalQtyInput.value || '').trim();
+    if (!/^\d+$/.test(raw)) return;
+    const maxQty = Math.max(1, getVariantModalMaxQty(activeVariantModalSelection));
+    updateVariantModalDisplayedPrice(activeVariantModalSelection, clampQty(raw, maxQty));
+  });
+  variantModalQtyInput?.addEventListener('change', () => syncVariantModalQtyControls());
+  variantModalQtyInput?.addEventListener('blur', () => syncVariantModalQtyControls());
+  variantModalQtyInput?.addEventListener('keydown', e => {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      syncVariantModalQtyControls();
+    }
+  });
 
   document.querySelectorAll('[data-nb-variant-close]').forEach(closeBtn => {
     closeBtn.addEventListener('click', closeVariantModal);
@@ -1372,15 +1480,17 @@ function initNutriBuddy() {
       const selectedVariantId = variantModal?.dataset.selectedVariantId || '';
       const variant = activeVariantModalSelection ||
         activeVariantModalVariants.find(v => String(v?.id || '') === String(selectedVariantId));
-      if (!productId || !variant?.id || variantModalAdd.disabled || variantModalAddInFlight) return;
+      const requiresVariantSelection = !!activeVariantModalCard?.classList.contains('has-variants');
+      if (!productId || !variant || (requiresVariantSelection && !variant?.id) || variantModalAdd.disabled || variantModalAddInFlight) return;
 
+      const selectedQty = syncVariantModalQtyControls();
       variantModalAddInFlight = true;
       updateVariantModalAvailability();
       applyVariantModalSelection(variant);
 
       let added = false;
       try {
-        added = await addToCart(productId, 1, variant.id, variantModalAdd);
+        added = await addToCart(productId, selectedQty, variant?.id || null, variantModalAdd);
       } finally {
         if (!added) {
           variantModalAddInFlight = false;
@@ -1391,10 +1501,11 @@ function initNutriBuddy() {
       if (!added) return;
 
       if (activeVariantModalCard) {
-        activeVariantModalCard.dataset.selectedVariantId = String(variant.id);
+        activeVariantModalCard.dataset.selectedVariantId = variant?.id ? String(variant.id) : '';
         activeVariantModalCard.dataset.selectedVariantLabel = productCardVariantLabel(variant);
+        activeVariantModalCard.dispatchEvent(new CustomEvent('nb:variant-added', { detail: { variant } }));
       }
-      if (activeVariantModalTrigger) activeVariantModalTrigger.dataset.variantId = String(variant.id);
+      if (activeVariantModalTrigger && variant?.id) activeVariantModalTrigger.dataset.variantId = String(variant.id);
 
       variantModalAdd.textContent = 'Added ✓';
       if (typeof nbToast === 'function') nbToast('Added to cart!', 'success');
@@ -1409,13 +1520,11 @@ function initNutriBuddy() {
       if (!productId || btn.disabled) return;
 
       const card = btn.closest('.product-filter-card, .pc');
-      const cardVariants = parseProductCardVariants(card);
-      const hasSelectableVariantOptions = cardVariants.length > 1 || cardVariants.some(v => Object.keys(normalizeVariantAttrMap(v?.attributes)).length > 0);
-      const requiresVariant = card?.classList.contains('has-variants');
-      if (requiresVariant && hasSelectableVariantOptions && cardVariants.length) {
-        openVariantModal(card, btn);
+      if (card && openVariantModal(card, btn)) {
         return;
       }
+
+      const requiresVariant = card?.classList.contains('has-variants');
 
       // Store the true original label once — prevents "Adding..." snapshot bug
       if (!btn.dataset.origHtml) btn.dataset.origHtml = btn.innerHTML;
@@ -2341,6 +2450,7 @@ function initNutriBuddy() {
         if (cartCountEl) cartCountEl.textContent = String(pendingCount);
         _flashCartBtn(sourceEl);
         if (cartPopup?.classList.contains('open')) loadCartPopup({ force: true });
+        notifyCartUpdated('add');
         return true;
       }
 
@@ -2391,6 +2501,7 @@ function initNutriBuddy() {
         const pendingCount = getPendingCartCount();
         if (cartCountEl) cartCountEl.textContent = String(pendingCount);
         if (cartPopup?.classList.contains('open')) loadCartPopup({ force: true });
+        notifyCartUpdated('add');
         return true;
       }
 
@@ -2409,6 +2520,7 @@ function initNutriBuddy() {
       const countNow = Number(payload.cart_count || 0) || items.reduce((sum, it) => sum + Number(it.quantity || 0), 0);
       if (cartCountEl) cartCountEl.textContent = String(countNow);
       if (cartPopup?.classList.contains('open')) loadCartPopup({ force: true });
+      notifyCartUpdated('add');
       return true;
 
     } catch (_) {

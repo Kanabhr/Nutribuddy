@@ -189,7 +189,7 @@ return [
     ],
 
     'benefits' => [
-        'divider_badge' => 'The :brand Benefits',
+        'divider_badge' => 'Our Solution',
     ],
 
     'family' => [

@@ -2,6 +2,8 @@
 
 namespace Tests\Feature;
 
+use App\Models\DietSubscription;
+use App\Models\SubscriptionPlan;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -69,5 +71,104 @@ class UserPanelNavigationTest extends TestCase
             ->assertOk()
             ->assertSee('Take Assessment')
             ->assertSee('href="' . route('user.assessment.index') . '"', false);
+    }
+
+    public function test_mobile_menu_includes_all_desktop_user_panel_links_above_global_links(): void
+    {
+        $user = User::factory()->create();
+        $response = $this->actingAs($user)->get(route('userdashboard'));
+        $response->assertOk();
+
+        $html = $response->getContent();
+        $mobileStart = strpos($html, 'id="mobileMenu"');
+        $mobileEnd = strpos($html, 'id="cart-popup"');
+        $this->assertNotFalse($mobileStart);
+        $this->assertNotFalse($mobileEnd);
+
+        $mobileMenuHtml = substr($html, $mobileStart, $mobileEnd - $mobileStart);
+
+        $expectedDesktopRoutes = [
+            route('userdashboard'),
+            route('wallet'),
+            route('order'),
+            route('user.orders.returns.index'),
+            route('user.invoices.index'),
+            route('user.product-subscriptions.index'),
+            route('user.reviews.index'),
+            route('user.support-tickets'),
+            route('child-profile'),
+            route('nutrition.index'),
+            route('supplement'),
+            route('check-in'),
+            route('subscription'),
+            route('user.assessment.index'),
+            route('user.assessment.history'),
+            route('personal-info'),
+            route('my-coupons'),
+            route('frontend.logout'),
+        ];
+
+        foreach ($expectedDesktopRoutes as $expectedUrl) {
+            $this->assertStringContainsString($expectedUrl, $mobileMenuHtml);
+        }
+
+        $this->assertStringNotContainsString(route('growth-signal'), $html);
+
+        $this->assertStringContainsString('ORDERS &amp; PRODUCTS', $mobileMenuHtml);
+        $this->assertStringContainsString('Diet Chart Subscription', $mobileMenuHtml);
+        $this->assertStringContainsString('GLOBAL', $mobileMenuHtml);
+        $this->assertStringContainsString(route('contact'), $mobileMenuHtml);
+
+        $ordersPos = strpos($mobileMenuHtml, 'ORDERS &amp; PRODUCTS');
+        $dietPos = strpos($mobileMenuHtml, 'DIET CHART');
+        $assessmentPos = strpos($mobileMenuHtml, 'HEALTH ASSESSMENT');
+        $accountPos = strpos($mobileMenuHtml, 'ACCOUNT');
+        $globalPos = strpos($mobileMenuHtml, 'GLOBAL');
+
+        $this->assertLessThan($dietPos, $ordersPos);
+        $this->assertLessThan($assessmentPos, $dietPos);
+        $this->assertLessThan($accountPos, $assessmentPos);
+        $this->assertLessThan($globalPos, $accountPos);
+    }
+
+    public function test_growth_signals_menu_and_page_are_hidden_unless_diet_subscription_is_active(): void
+    {
+        $user = User::factory()->create();
+
+        $this->actingAs($user)
+            ->get(route('userdashboard'))
+            ->assertOk()
+            ->assertDontSee(route('growth-signal'), false);
+
+        $this->actingAs($user)
+            ->get(route('growth-signal'))
+            ->assertRedirect(route('subscription'));
+
+        $plan = SubscriptionPlan::firstOrCreate(['slug' => 'plus'], [
+            'name' => 'Plus',
+            'price' => 299,
+            'monthly_price' => 299,
+            'is_active' => true,
+        ]);
+
+        DietSubscription::create([
+            'user_id' => $user->id,
+            'subscription_plan_id' => $plan->id,
+            'model' => 'Plus (Monthly)',
+            'status' => 'active',
+            'payment_status' => 'paid',
+            'amount_paid' => 299,
+            'starts_at' => now(),
+            'expires_at' => now()->addDays(30),
+        ]);
+
+        $this->actingAs($user)
+            ->get(route('userdashboard'))
+            ->assertOk()
+            ->assertSee(route('growth-signal'), false);
+
+        $this->actingAs($user)
+            ->get(route('growth-signal'))
+            ->assertOk();
     }
 }

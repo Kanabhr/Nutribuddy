@@ -20,7 +20,6 @@ class UserDashboardController extends Controller
             ->latest()
             ->limit(2)
             ->get();
-        $reviewCount = $user->reviews()->count();
 
         $selection = $nutritionPages->resolveChildSelection((int) $user->id, $request->query('child_id'));
         $dashboardChildren = $selection['children'];
@@ -63,7 +62,6 @@ class UserDashboardController extends Controller
 
         return view('frontend.account.dashboard', compact(
             'recentReviews',
-            'reviewCount',
             'dashboardChild',
             'dashboardChildren',
             'childPlanStatuses',

@@ -7,11 +7,8 @@ use App\Http\Requests\Frontend\CreateChildProfileRequest;
 use App\Models\DietSubscription;
 use App\Models\Nutrition\Child;
 use App\Models\Nutrition\DietPlan;
-use App\Services\Nutrition\ChildDataPortabilityService;
 use App\Services\Nutrition\ChildProfileService;
 use App\Services\Nutrition\DietChartDisplayService;
-use App\Services\Nutrition\NutritionAccessService;
-use App\Services\Nutrition\ParentalConsentService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
@@ -24,10 +21,10 @@ class ChildProfileController extends Controller
      * class the profile page already styles, and the badge text.
      */
     private const GAP_BADGES = [
-        'Critical gap'    => [0, 'crit', 'Critical'],
+        'Critical gap' => [0, 'crit', 'Critical'],
         'Significant gap' => [1, 'gap', 'Gap'],
-        'Partial gap'     => [2, 'part', 'Partial'],
-        'Met'             => [3, 'met', 'Met'],
+        'Partial gap' => [2, 'part', 'Partial'],
+        'Met' => [3, 'met', 'Met'],
     ];
 
     public function userPanelShow(Request $request, DietChartDisplayService $chartDisplay)
@@ -38,7 +35,7 @@ class ChildProfileController extends Controller
             ? ($children->firstWhere('id', $selectedChildId) ?: $children->first())
             : $children->first();
 
-        if (! $child) {
+        if (!$child) {
             return view('frontend.nutrition.child-profile.profile', [
                 'children' => $children,
                 'child' => null,
@@ -46,7 +43,6 @@ class ChildProfileController extends Controller
                 'latestPlan' => null,
                 'assessment' => null,
                 'subscription' => null,
-                'parentalConsent' => null,
                 'nutrientGaps' => [],
                 'routineSupplements' => collect(),
             ]);
@@ -56,12 +52,12 @@ class ChildProfileController extends Controller
 
         // The family only sees active + approved plans (same rule as the nutrition
         // and meal-plan pages). A chart still under review shows no gaps here.
-        $dietPlan = DietPlan::whereHas('assessment', fn ($query) => $query->where('child_id', $child->id))
+        $dietPlan = DietPlan::whereHas('assessment', fn($query) => $query->where('child_id', $child->id))
             ->where('status', 'active')
             ->where('review_status', 'approved')
             ->latest()
             ->first();
-        $latestPlan = $dietPlan ?: DietPlan::whereHas('assessment', fn ($query) => $query->where('child_id', $child->id))
+        $latestPlan = $dietPlan ?: DietPlan::whereHas('assessment', fn($query) => $query->where('child_id', $child->id))
             ->latest()
             ->first();
         $nutrientGaps = $this->nutrientGapRows($dietPlan);
@@ -70,22 +66,10 @@ class ChildProfileController extends Controller
             ->where('child_id', $child->id)->where('payment_status', 'paid')->latest()->first();
 
         $routineSupplements = $chartDisplay->resolveRecommendedSupplements($dietPlan);
-        $parentalConsent = app(ParentalConsentService::class)->latestForChild($child);
-
-        app(NutritionAccessService::class)->logAccess(
-            'viewed_child_profile',
-            'Child',
-            $child->id,
-            $child->id,
-            $child->user_id,
-            ['assessment_id' => $assessment?->id],
-            $request->user(),
-            'web'
-        );
 
         return view(
             'frontend.nutrition.child-profile.profile',
-            compact('children', 'child', 'dietPlan', 'latestPlan', 'assessment', 'subscription', 'parentalConsent', 'nutrientGaps', 'routineSupplements')
+            compact('children', 'child', 'dietPlan', 'latestPlan', 'assessment', 'subscription', 'nutrientGaps', 'routineSupplements')
         );
     }
 
@@ -97,7 +81,7 @@ class ChildProfileController extends Controller
      */
     private function nutrientGapRows(?DietPlan $dietPlan): array
     {
-        if (! $dietPlan) {
+        if (!$dietPlan) {
             return [];
         }
 
@@ -109,7 +93,7 @@ class ChildProfileController extends Controller
 
         $rows = [];
         foreach ($gaps as $nutrient => $gap) {
-            if (! is_array($gap)) {
+            if (!is_array($gap)) {
                 continue;
             }
 
@@ -117,20 +101,20 @@ class ChildProfileController extends Controller
             [$rank, $class, $badge] = self::GAP_BADGES[$category] ?? [4, 'part', $category !== '' ? $category : 'Unknown'];
 
             $rows[] = [
-                'rank'    => $rank,
-                'label'   => (string) Str::of((string) $nutrient)
+                'rank' => $rank,
+                'label' => (string) Str::of((string) $nutrient)
                     ->replaceMatches('/_(kcal|mg|g|mcg|ug|iu)$/i', '')
                     ->replace('_', ' ')
                     ->title(),
-                'class'   => $class,
-                'badge'   => $badge,
+                'class' => $class,
+                'badge' => $badge,
                 'percent' => round((float) ($gap['adequacy_percent'] ?? 0), 1),
             ];
         }
 
-        usort($rows, fn ($a, $b) => [$a['rank'], $a['label']] <=> [$b['rank'], $b['label']]);
+        usort($rows, fn($a, $b) => [$a['rank'], $a['label']] <=> [$b['rank'], $b['label']]);
 
-        return array_map(fn ($row) => array_diff_key($row, ['rank' => true]), $rows);
+        return array_map(fn($row) => array_diff_key($row, ['rank' => true]), $rows);
     }
 
     public function create()
@@ -211,33 +195,5 @@ class ChildProfileController extends Controller
         return redirect()
             ->route('child-profile', ['child_id' => $child->id])
             ->with('success', 'Child profile updated successfully.');
-    }
-
-    public function exportData(Request $request, Child $child, ChildDataPortabilityService $portability)
-    {
-        abort_unless((int) $child->user_id === (int) $request->user()->id, 403);
-
-        $archive = $portability->createExportArchive($child, $request->user(), 'web');
-
-        return response()->download($archive['path'], $archive['filename'], [
-            'Content-Type' => $archive['mime'],
-        ])->deleteFileAfterSend(true);
-    }
-
-    public function destroyData(Request $request, Child $child, ChildDataPortabilityService $portability)
-    {
-        abort_unless((int) $child->user_id === (int) $request->user()->id, 403);
-
-        $validated = $request->validate([
-            'confirm_deletion' => ['required', 'accepted'],
-            'reason' => ['nullable', 'string', 'max:500'],
-        ]);
-
-        $childName = $child->name;
-        $portability->eraseChildData($child, $request->user(), $validated['reason'] ?? null, 'web');
-
-        return redirect()
-            ->route('child-profile')
-            ->with('success', "All health, assessment, diet chart, and lab report data for {$childName} has been permanently deleted on your request. Billing invoices remain retained for statutory compliance.");
     }
 }

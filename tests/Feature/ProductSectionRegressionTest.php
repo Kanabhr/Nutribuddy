@@ -62,6 +62,11 @@ class ProductSectionRegressionTest extends TestCase
         $this->assertStringContainsString('id="pdpDeliveryEstimateText"', $productView);
     }
 
+    public function test_product_benefits_divider_uses_solution_label(): void
+    {
+        $this->assertSame('Solution', __('product.benefits.divider_badge'));
+    }
+
     public function test_world_nutrition_map_omits_country_picker_and_research_notes(): void
     {
         $mapHtml = file_get_contents(public_path('assets/research/world-nutrition-map.html'));
@@ -610,6 +615,97 @@ class ProductSectionRegressionTest extends TestCase
         $response->assertDontSee('Expert Endorsement');
     }
 
+    public function test_ingredient_section_is_hidden_when_no_admin_ingredients_are_linked(): void
+    {
+        $category = Category::factory()->create(['is_active' => true]);
+        $product = Product::factory()->create([
+            'category_id' => $category->id,
+            'name' => 'Formula Without Ingredients',
+            'slug' => 'formula-without-ingredients',
+            'is_active' => true,
+            'product_type' => 'simple',
+            'is_variant_enabled' => false,
+            'base_price' => 399.00,
+            'ingredients_heading' => 'Ingredient Transparency',
+            'ingredients_title' => 'What is inside this formula?',
+            'ingredients_subtitle' => 'Explore every ingredient.',
+            'formula_heading' => 'A thoughtful formula',
+            'formula_button_secondary_text' => 'Explore ingredients',
+            'formula_button_secondary_url' => '#nb-ingredients',
+        ]);
+
+        $response = $this->get(route('product.show', $product->slug));
+
+        $response->assertOk();
+        $response->assertDontSee('id="nb-ingredients"', false);
+        $response->assertDontSee('Ingredient Transparency');
+        $response->assertDontSee('What is inside this formula?');
+        $response->assertDontSee('Explore ingredients');
+    }
+
+    public function test_combo_ingredient_section_is_hidden_when_combo_has_no_admin_ingredients(): void
+    {
+        $category = Category::factory()->create(['is_active' => true]);
+        $childProduct = Product::factory()->create([
+            'category_id' => $category->id,
+            'name' => 'Child Gummies',
+            'slug' => 'child-gummies',
+            'is_active' => true,
+            'product_type' => 'simple',
+            'is_variant_enabled' => false,
+            'base_price' => 299.00,
+        ]);
+        $childVariant = ProductVariant::create([
+            'product_id' => $childProduct->id,
+            'name' => 'Default',
+            'sku' => 'CHILD-GUMMIES',
+            'price' => 299.00,
+            'is_active' => true,
+            'is_default' => true,
+        ]);
+        $childIngredient = Ingredient::create([
+            'main_heading' => 'Child Ginger Extract',
+            'short_heading' => 'Ginger',
+            'description' => 'Supports digestion.',
+            'is_active' => true,
+        ]);
+        $childProduct->ingredients()->attach($childIngredient);
+
+        $combo = Product::factory()->create([
+            'category_id' => $category->id,
+            'name' => 'Combo Without Ingredients',
+            'slug' => 'combo-without-ingredients',
+            'is_active' => true,
+            'product_type' => 'simple',
+            'is_variant_enabled' => false,
+            'is_combo' => true,
+            'base_price' => 599.00,
+            'ingredients_heading' => 'Ingredient Transparency',
+            'ingredients_title' => 'What is inside this combo?',
+        ]);
+        ProductVariant::create([
+            'product_id' => $combo->id,
+            'name' => 'Default',
+            'sku' => 'COMBO-WITHOUT-INGREDIENTS',
+            'price' => 599.00,
+            'is_active' => true,
+            'is_default' => true,
+        ]);
+        ProductComboItem::create([
+            'combo_product_id' => $combo->id,
+            'child_variant_id' => $childVariant->id,
+            'quantity' => 1,
+        ]);
+
+        $response = $this->get(route('product.show', $combo->slug));
+
+        $response->assertOk();
+        $response->assertDontSee('id="nb-ingredients"', false);
+        $response->assertDontSee('Ingredient Transparency');
+        $response->assertDontSee('What is inside this combo?');
+        $response->assertDontSee('Child Ginger Extract');
+    }
+
     public function test_multiple_variants_expose_distinct_prices_stock_and_images_in_pdp_config(): void
     {
         $category = Category::factory()->create(['is_active' => true]);
@@ -922,5 +1018,262 @@ class ProductSectionRegressionTest extends TestCase
         ])->assertRedirect(route('admin.ecommerce.products.index'));
 
         $this->assertDatabaseHas('products', ['id' => $product->id, 'name' => 'Updated Name', 'slug' => 'updated-name']);
+    }
+
+    public function test_product_detail_combo_pack_prefers_combo_own_image_and_falls_back_to_child_images(): void
+    {
+        $category = Category::factory()->create(['is_active' => true]);
+
+        $childProduct = Product::factory()->create([
+            'category_id' => $category->id,
+            'name' => 'Single Child Gummies',
+            'slug' => 'single-child-gummies',
+            'is_active' => true,
+            'is_combo' => false,
+            'card_image_path' => null,
+            'base_price' => 399.00,
+        ]);
+        ProductImage::create([
+            'product_id' => $childProduct->id,
+            'image_path' => 'img/newwkadha.png',
+            'is_primary' => false,
+            'sort_order' => 1,
+        ]);
+        $childVariant = ProductVariant::create([
+            'product_id' => $childProduct->id,
+            'name' => 'Default Pack',
+            'sku' => 'CHILD-GUMMY-01',
+            'price' => 399.00,
+            'is_active' => true,
+            'is_default' => true,
+        ]);
+
+        $comboWithOwnImage = Product::factory()->create([
+            'category_id' => $category->id,
+            'name' => 'Combo With Own Image',
+            'slug' => 'combo-with-own-image',
+            'is_active' => true,
+            'is_combo' => true,
+            'card_image_path' => 'img/hero-kids.png',
+            'base_price' => 699.00,
+        ]);
+        ProductComboItem::create([
+            'combo_product_id' => $comboWithOwnImage->id,
+            'child_variant_id' => $childVariant->id,
+            'quantity' => 1,
+        ]);
+
+        $comboUsingChildFallback = Product::factory()->create([
+            'category_id' => $category->id,
+            'name' => 'Combo Child Fallback',
+            'slug' => 'combo-child-fallback',
+            'is_active' => true,
+            'is_combo' => true,
+            'card_image_path' => null,
+            'base_price' => 599.00,
+        ]);
+        ProductComboItem::create([
+            'combo_product_id' => $comboUsingChildFallback->id,
+            'child_variant_id' => $childVariant->id,
+            'quantity' => 1,
+        ]);
+
+        $html = $this->get(route('product.show', $childProduct->slug))
+            ->assertOk()
+            ->getContent();
+
+        $individualStart = strpos($html, 'id="pdp-family-panel-products"');
+        $comboStart = strpos($html, 'id="pdp-family-panel-combos"');
+        $comboEnd = strpos($html, '</section>', $comboStart);
+        $this->assertNotFalse($individualStart);
+        $this->assertNotFalse($comboStart);
+        $this->assertNotFalse($comboEnd);
+
+        $individualPanel = substr($html, $individualStart, $comboStart - $individualStart);
+        $comboPanel = substr($html, $comboStart, $comboEnd - $comboStart);
+
+        $this->assertStringContainsString('img/newwkadha.png', $individualPanel);
+        $this->assertStringNotContainsString('img/product2.png', $individualPanel);
+        $this->assertStringContainsString('img/hero-kids.png', $comboPanel);
+        $this->assertStringContainsString('img/newwkadha.png', $comboPanel);
+        $this->assertStringNotContainsString('img/product2.png', $comboPanel);
+
+        $comboDetailHtml = $this->get(route('product.show', $comboUsingChildFallback->slug))
+            ->assertOk()
+            ->getContent();
+        $this->assertStringContainsString('img/newwkadha.png', $comboDetailHtml);
+
+        $productCss = file_get_contents(public_path('assets/css/product.css'));
+        $this->assertMatchesRegularExpression('/\.pdp-family-image img \{[^}]*width:\s*100%;[^}]*height:\s*100%;[^}]*object-fit:\s*cover;/s', $productCss);
+        $this->assertMatchesRegularExpression('/\.pdp-family-combo-image \{[^}]*padding:\s*0;/s', $productCss);
+        $this->assertMatchesRegularExpression('/\.pdp-family-combo-image img \{[^}]*object-fit:\s*cover;/s', $productCss);
+    }
+
+    public function test_variant_modal_places_add_to_cart_beside_more_details_and_qty_stepper_in_summary(): void
+    {
+        $html = $this->get(route('home'))
+            ->assertOk()
+            ->getContent();
+
+        $modalStart = strpos($html, 'id="nbVariantModal"');
+        $this->assertNotFalse($modalStart);
+
+        $moreWrapStart = strpos($html, 'class="nb-variant-modal__more-wrap"', $modalStart);
+        $summaryStart = strpos($html, 'class="nb-variant-modal__summary"', $modalStart);
+        $this->assertNotFalse($moreWrapStart);
+        $this->assertNotFalse($summaryStart);
+        $this->assertGreaterThan($moreWrapStart, $summaryStart);
+
+        $moreWrapHtml = substr($html, $moreWrapStart, $summaryStart - $moreWrapStart);
+        $this->assertStringContainsString('id="nbVariantModalDetailsLink"', $moreWrapHtml);
+        $this->assertStringContainsString('id="nbVariantModalAdd"', $moreWrapHtml);
+        $this->assertLessThan(
+            strpos($moreWrapHtml, 'id="nbVariantModalAdd"'),
+            strpos($moreWrapHtml, 'id="nbVariantModalDetailsLink"')
+        );
+
+        $summaryEnd = strpos($html, '<div class="footer-band"', $summaryStart);
+        $summaryHtml = $summaryEnd !== false
+            ? substr($html, $summaryStart, $summaryEnd - $summaryStart)
+            : substr($html, $summaryStart, 1200);
+        $this->assertStringNotContainsString('id="nbVariantModalAdd"', $summaryHtml);
+        $this->assertStringContainsString('class="nb-variant-modal__price-qty-row"', $summaryHtml);
+        $this->assertStringContainsString('id="nbVariantModalQtyWrap"', $summaryHtml);
+        $this->assertStringContainsString('data-nb-variant-qty-dec', $summaryHtml);
+        $this->assertStringContainsString('id="nbVariantModalQty"', $summaryHtml);
+        $this->assertStringContainsString('data-nb-variant-qty-inc', $summaryHtml);
+
+        $desktopCss = file_get_contents(public_path('assets/css/frontendstyle.css'));
+        $this->assertMatchesRegularExpression('/\.nb-variant-modal__more-wrap\s*\{[^}]*display:\s*flex;/s', $desktopCss);
+        $this->assertStringContainsString('.nb-variant-modal__qty {', $desktopCss);
+
+        $responsiveCss = file_get_contents(public_path('assets/css/frontendresponsive.css'));
+        $this->assertMatchesRegularExpression('/\.nb-variant-modal__price-qty-row\s*\{[^}]*flex-direction:\s*row;[^}]*flex-wrap:\s*nowrap;/s', $responsiveCss);
+        $this->assertMatchesRegularExpression('/\.nb-variant-modal__more-wrap\s*\{[^}]*display:\s*grid;[^}]*grid-template-columns:\s*repeat\(2,\s*minmax\(0,\s*1fr\)\);/s', $responsiveCss);
+
+        $frontendJs = file_get_contents(public_path('assets/js/frontendscript.js'));
+        $this->assertStringContainsString('function updateVariantModalDisplayedPrice(variant, qty = 1)', $frontendJs);
+        $this->assertStringContainsString('updateVariantModalDisplayedPrice(variant, nextQty);', $frontendJs);
+        $this->assertStringContainsString('const selectedQty = syncVariantModalQtyControls();', $frontendJs);
+        $this->assertStringContainsString('addToCart(productId, selectedQty, variant?.id || null, variantModalAdd)', $frontendJs);
+    }
+
+    public function test_explore_family_uses_product_card_markup_and_variant_modal_flow(): void
+    {
+        $category = Category::factory()->create(['name' => 'Gummies', 'slug' => 'multivitamins', 'is_active' => true]);
+
+        $primaryProduct = Product::factory()->create([
+            'category_id' => $category->id,
+            'name' => 'Primary Gummies',
+            'slug' => 'primary-gummies',
+            'is_active' => true,
+            'is_combo' => false,
+            'base_price' => 499.00,
+        ]);
+        ProductVariant::create([
+            'product_id' => $primaryProduct->id,
+            'name' => 'Default',
+            'sku' => 'PRIM-01',
+            'price' => 499.00,
+            'is_active' => true,
+            'is_default' => true,
+        ]);
+
+        $familyProduct = Product::factory()->create([
+            'category_id' => $category->id,
+            'name' => 'Family Choice Gummies',
+            'slug' => 'family-choice-gummies',
+            'is_active' => true,
+            'is_combo' => false,
+            'base_price' => 599.00,
+        ]);
+        $variantOne = ProductVariant::create([
+            'product_id' => $familyProduct->id,
+            'name' => 'Mango 30 pcs',
+            'sku' => 'FAM-01',
+            'price' => 599.00,
+            'attributes' => ['Flavour' => 'Mango', 'Size' => '30 pcs'],
+            'is_active' => true,
+            'is_default' => true,
+        ]);
+        ProductVariant::create([
+            'product_id' => $familyProduct->id,
+            'name' => 'Grape 60 pcs',
+            'sku' => 'FAM-02',
+            'price' => 999.00,
+            'attributes' => ['Flavour' => 'Grape', 'Size' => '60 pcs'],
+            'is_active' => true,
+            'is_default' => false,
+        ]);
+
+        $comboProduct = Product::factory()->create([
+            'category_id' => $category->id,
+            'name' => 'Family Combo Pack',
+            'slug' => 'family-combo-pack',
+            'is_active' => true,
+            'is_combo' => true,
+            'base_price' => 899.00,
+        ]);
+        ProductComboItem::create([
+            'combo_product_id' => $comboProduct->id,
+            'child_variant_id' => $variantOne->id,
+            'quantity' => 1,
+        ]);
+
+        $html = $this->get(route('product.show', $primaryProduct->slug))
+            ->assertOk()
+            ->getContent();
+
+        $familyStart = strpos($html, 'data-pdp-family');
+        $this->assertNotFalse($familyStart);
+        $familyEnd = strpos($html, '</section>', $familyStart);
+        $familyHtml = substr($html, $familyStart, $familyEnd - $familyStart);
+
+        $this->assertStringContainsString('class="pdp-family-card"', $familyHtml);
+        $this->assertStringContainsString('pdp-family-variants', $familyHtml);
+        $this->assertStringContainsString('data-family-add-btn', $familyHtml);
+        $this->assertStringContainsString('Family Choice Gummies', $familyHtml);
+        $this->assertStringContainsString('Family Combo Pack', $familyHtml);
+        $this->assertStringContainsString('&quot;stock_qty&quot;:', $familyHtml);
+        $this->assertStringContainsString('&quot;track_stock&quot;:', $familyHtml);
+
+        $allFileJs = file_get_contents(public_path('assets/js/pages/allfile.js'));
+        $this->assertStringContainsString('window.openVariantModal(card, addBtn)', $allFileJs);
+        $this->assertStringContainsString("card.addEventListener('nb:variant-added'", $allFileJs);
+
+        $frontendJs = file_get_contents(public_path('assets/js/frontendscript.js'));
+        $this->assertStringContainsString('globalThis.openVariantModal = openVariantModal;', $frontendJs);
+        $this->assertStringContainsString("new CustomEvent('nb:variant-added'", $frontendJs);
+        $this->assertStringContainsString('if (card && openVariantModal(card, btn))', $frontendJs);
+
+        $catalogHtml = $this->get(route('product'))->assertOk()->getContent();
+        $this->assertStringContainsString('Family Combo Pack', $catalogHtml);
+        $this->assertStringContainsString('&quot;name&quot;:&quot;Combo Pack&quot;', preg_replace('/\s+/', ' ', $catalogHtml));
+    }
+
+    public function test_return_policy_page_renders_with_privacy_policy_list_styles(): void
+    {
+        $this->get(route('return-policy'))
+            ->assertOk()
+            ->assertSee('return-text-wrap', false)
+            ->assertSee('return-block', false)
+            ->assertSee('Return & Refund Policy', false);
+
+        $styleCss = file_get_contents(public_path('assets/css/frontendstyle.css'));
+        $this->assertMatchesRegularExpression('/\.return-block p,\s*\.return-block li\s*\{[^}]*font-family:\s*\'DM Sans\',\s*sans-serif;[^}]*line-height:\s*1\.8;/s', $styleCss);
+        $this->assertMatchesRegularExpression('/\.return-block ul\s*\{[^}]*margin:\s*0 0 18px 20px;/s', $styleCss);
+    }
+
+    public function test_cart_popup_updates_sync_checkout_and_cart_page_summaries(): void
+    {
+        $frontendJs = file_get_contents(public_path('assets/js/frontendscript.js'));
+        $this->assertStringContainsString('function notifyCartUpdated(source = \'popup\')', $frontendJs);
+        $this->assertStringContainsString("notifyCartUpdated('popup');", $frontendJs);
+        $this->assertStringContainsString('globalThis.nbSyncHeaderCartFromPage =', $frontendJs);
+
+        $allFileJs = file_get_contents(public_path('assets/js/pages/allfile.js'));
+        $this->assertStringContainsString("document.addEventListener('nb:cart-updated'", $allFileJs);
+        $this->assertStringContainsString('await loadCartSummary();', $allFileJs);
+        $this->assertStringContainsString('window.nbSyncHeaderCartFromPage?.();', $allFileJs);
     }
 }

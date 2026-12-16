@@ -23,19 +23,19 @@ class ChildProfilePageTest extends TestCase
     {
         $child = Child::create([
             'user_id' => $parent->id,
-            'name'    => 'Profile Kid',
-            'sex'     => 'girl',
-            'dob'     => now()->subYears(8)->toDateString(),
+            'name' => 'Profile Kid',
+            'sex' => 'girl',
+            'dob' => now()->subYears(8)->toDateString(),
         ]);
 
         return ChildAssessment::create(array_merge([
-            'child_id'          => $child->id,
-            'model_level'       => 'plus',
+            'child_id' => $child->id,
+            'model_level' => 'plus',
             'current_weight_kg' => 24,
             'current_height_cm' => 125,
-            'diet_type'         => 'vegetarian',
-            'picky_level'       => 'Normal appetite',
-            'activity_level'    => 'Moderately active',
+            'diet_type' => 'vegetarian',
+            'picky_level' => 'Normal appetite',
+            'activity_level' => 'Moderately active',
         ], $assessment));
     }
 
@@ -45,7 +45,7 @@ class ChildProfilePageTest extends TestCase
     private function profileView(string $html): string
     {
         $start = strpos($html, 'id="vProfile"');
-        $end   = strpos($html, 'id="toast"');
+        $end = strpos($html, 'id="toast"');
         $this->assertNotFalse($start, 'profile section not found');
         $this->assertNotFalse($end, 'toast marker not found');
 
@@ -55,10 +55,10 @@ class ChildProfilePageTest extends TestCase
     private function gap(float $percent, string $category): array
     {
         return [
-            'target'           => 10,
-            'absorbed_amount'  => $percent / 10,
+            'target' => 10,
+            'absorbed_amount' => $percent / 10,
             'adequacy_percent' => $percent,
-            'gap_category'     => $category,
+            'gap_category' => $category,
         ];
     }
 
@@ -66,9 +66,9 @@ class ChildProfilePageTest extends TestCase
     {
         return DietPlan::create([
             'child_assessment_id' => $assessment->id,
-            'status'              => $status,
-            'review_status'       => $review,
-            'plan_data'           => ['nutrient_gaps' => $gaps],
+            'status' => $status,
+            'review_status' => $review,
+            'plan_data' => ['nutrient_gaps' => $gaps],
         ]);
     }
 
@@ -77,9 +77,9 @@ class ChildProfilePageTest extends TestCase
         $parent = User::factory()->create();
         $assessment = $this->makeChildFor($parent);
         $this->makePlan($assessment, [
-            'calcium_mg'   => $this->gap(95, 'Met'),
+            'calcium_mg' => $this->gap(95, 'Met'),
             'vitamin_c_mg' => $this->gap(60, 'Significant gap'),
-            'iron_mg'      => $this->gap(20, 'Critical gap'),
+            'iron_mg' => $this->gap(20, 'Critical gap'),
         ]);
 
         $response = $this->actingAs($parent)->get(route('child-profile'))->assertOk();
@@ -149,7 +149,7 @@ class ChildProfilePageTest extends TestCase
         $js = file_get_contents(public_path('js/child-profile.js'));
 
         preg_match_all('/^(?:const|let|function)\s+([A-Za-z_$][\w$]*)/m', $js, $matches);
-        $duplicates = array_keys(array_filter(array_count_values($matches[1]), fn ($count) => $count > 1));
+        $duplicates = array_keys(array_filter(array_count_values($matches[1]), fn($count) => $count > 1));
 
         $this->assertSame([], $duplicates, 'child-profile.js declares these names more than once.');
         $this->assertStringNotContainsString("cu('scoreVal'", $js);
@@ -170,5 +170,24 @@ class ChildProfilePageTest extends TestCase
         $this->actingAs($parent)
             ->get(route('child-profile.create'))
             ->assertRedirect(route('child-profile'));
+    }
+
+    public function test_routine_heading_renders_check_your_supplement(): void
+    {
+        $parent = User::factory()->create();
+        $this->makeChildFor($parent);
+
+        $html = $this->profileView($this->actingAs($parent)->get(route('child-profile'))->assertOk()->getContent());
+
+        $this->assertStringContainsString('Check your supplement', $html);
+        $this->assertStringContainsString('No supplements recommended yet', $html);
+        $this->assertStringNotContainsString("Today's wellness routine", $html);
+        $this->assertStringNotContainsString('No wellness routine items yet', $html);
+
+        $css = file_get_contents(public_path('css/child-profile.css'));
+        $this->assertNotFalse($css);
+        $this->assertStringContainsString('.cp-children-bar > div:last-child', $css);
+        $this->assertStringContainsString('flex-direction: row;', $css);
+        $this->assertStringContainsString('white-space: nowrap;', $css);
     }
 }

@@ -48,6 +48,19 @@
                 @if ($episode->embed_url)
                     <div class="nb-episode-media">
                         <div class="nb-episode-video-wrap">
+                            @if ($episode->youtube_id)
+                                <a href="{{ $episode->youtube_url }}" target="_blank" rel="noopener noreferrer"
+                                    class="nb-episode-mobile-link"
+                                    aria-label="Watch {{ $episode->title ?: 'this podcast episode' }} on YouTube">
+                                    <img src="https://img.youtube.com/vi/{{ $episode->youtube_id }}/hqdefault.jpg"
+                                        alt="{{ $episode->title ?: 'Podcast episode' }}" loading="lazy">
+                                    <span class="nb-episode-mobile-play" aria-hidden="true">
+                                        <svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor">
+                                            <path d="M8 5.14v14l11-7-11-7z" />
+                                        </svg>
+                                    </span>
+                                </a>
+                            @endif
                             <iframe src="{{ $episode->embed_url }}" @if ($episode->title) title="{{ $episode->title }}" @endif
                                 loading="lazy" referrerpolicy="strict-origin-when-cross-origin"
                                 allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
@@ -393,9 +406,23 @@
             <div class="nb-library-grid" data-nb-library-grid>
                 @foreach ($podcastEpisodes as $episode)
                     <article class="nb-library-card" data-nb-library-card
+                        @if ($loop->index >= 3) hidden @endif
                         data-nb-episode-categories="all @foreach ($episode->tag_list as $tag) {{ \Illuminate\Support\Str::slug($tag) }} @endforeach">
                         @if ($episode->embed_url)
                             <div class="nb-library-video-wrap">
+                                @if ($episode->youtube_id)
+                                    <a href="{{ $episode->youtube_url }}" target="_blank" rel="noopener noreferrer"
+                                        class="nb-library-mobile-link"
+                                        aria-label="Watch {{ $episode->title ?: 'this podcast episode' }} on YouTube">
+                                        <img src="https://img.youtube.com/vi/{{ $episode->youtube_id }}/hqdefault.jpg"
+                                            alt="{{ $episode->title ?: 'Podcast episode' }}" loading="lazy">
+                                        <span class="nb-library-mobile-play" aria-hidden="true">
+                                            <svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor">
+                                                <path d="M8 5.14v14l11-7-11-7z" />
+                                            </svg>
+                                        </span>
+                                    </a>
+                                @endif
                                 <iframe src="{{ $episode->embed_url }}" @if ($episode->title) title="{{ $episode->title }}" @endif
                                     loading="lazy" referrerpolicy="strict-origin-when-cross-origin"
                                     allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
@@ -452,12 +479,21 @@
                     </article>
                 @endforeach
             </div>
+            @if ($podcastEpisodes->count() > 1)
+            <div class="nb-library-slider-controls" data-nb-library-slider-controls>
+                <button type="button" class="nb-library-slider-btn" data-nb-library-prev aria-label="Previous podcast episode">&lsaquo;</button>
+                <span class="nb-library-slider-status" data-nb-library-status>1 / {{ min(3, $podcastEpisodes->count()) }}</span>
+                <button type="button" class="nb-library-slider-btn" data-nb-library-next aria-label="Next podcast episode">&rsaquo;</button>
+            </div>
+            @endif
+            @if ($podcastEpisodes->count() > 3)
             <div class="nb-library-actions">
-                <button type="button" class="nb-library-view-all" data-nb-library-view-all>
-                    <span>View All Episodes</span>
-                    <span aria-hidden="true">&rsaquo;</span>
+                <button type="button" class="nb-library-view-all" data-nb-library-view-all aria-expanded="false">
+                    <span data-nb-library-view-all-label>View All Episodes</span>
+                    <span aria-hidden="true" data-nb-library-view-all-arrow>&rsaquo;</span>
                 </button>
             </div>
+            @endif
         </div>
     </section>
     @endif
@@ -553,9 +589,23 @@
             <div class="nb-shorts-grid" data-nb-shorts-grid>
                 @foreach ($podcastShorts as $short)
                     <article class="nb-short-card" data-nb-short-card
+                        @if ($loop->index >= 4) hidden @endif
                         data-nb-short-categories="all @foreach ($short->categories as $category) {{ $category->slug }} @endforeach">
                         @if ($short->embed_url)
                             <div class="nb-short-video-wrap">
+                                @if ($short->youtube_id)
+                                    <a href="{{ $short->youtube_url }}" target="_blank" rel="noopener noreferrer"
+                                        class="nb-short-mobile-link"
+                                        aria-label="Watch {{ $short->title ?: 'this podcast short' }} on YouTube">
+                                        <img src="https://img.youtube.com/vi/{{ $short->youtube_id }}/hqdefault.jpg"
+                                            alt="{{ $short->title ?: 'Podcast short' }}" loading="lazy">
+                                        <span class="nb-short-mobile-play" aria-hidden="true">
+                                            <svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor">
+                                                <path d="M8 5.14v14l11-7-11-7z" />
+                                            </svg>
+                                        </span>
+                                    </a>
+                                @endif
                                 <iframe
                                     src="{{ $short->embed_url }}?rel=0"
                                     @if ($short->title) title="{{ $short->title }}" @endif
@@ -571,16 +621,27 @@
 
             <p class="nb-shorts-empty" data-nb-shorts-empty hidden>No shorts available in this category yet.</p>
 
+            @if ($podcastShorts->count() > 1)
+            <div class="nb-shorts-slider-controls" data-nb-shorts-slider-controls>
+                <button type="button" class="nb-shorts-slider-btn" data-nb-shorts-prev aria-label="Previous short">&lsaquo;</button>
+                <span class="nb-shorts-slider-status" data-nb-shorts-status>1 / {{ min(4, $podcastShorts->count()) }}</span>
+                <button type="button" class="nb-shorts-slider-btn" data-nb-shorts-next aria-label="Next short">&rsaquo;</button>
+            </div>
+            @endif
+
+            @if ($podcastShorts->count() > 4)
             <div class="nb-shorts-actions">
-                <button type="button" class="nb-shorts-view-all" data-nb-shorts-view-all>
-                    <span>View All Shorts</span>
-                    <span aria-hidden="true">&rsaquo;</span>
+                <button type="button" class="nb-shorts-view-all" data-nb-shorts-view-all aria-expanded="false">
+                    <span data-nb-shorts-view-all-label>View All Shorts</span>
+                    <span aria-hidden="true" data-nb-shorts-view-all-arrow>&rsaquo;</span>
                 </button>
             </div>
+            @endif
         </div>
     </section>
     @endif
 
+    @if ($expertThoughts->isNotEmpty())
     <section class="nb-experts-section" aria-labelledby="nbExpertsHeading">
         <div class="nb-experts-container">
             <header class="nb-experts-header">
@@ -600,71 +661,78 @@
                 </p>
             </header>
 
-            <div class="nb-experts-grid">
-                <article class="nb-expert-card">
-                    <div class="nb-expert-avatar">
-                        <img src="{{ asset('img/pediatrician.png') }}" alt="Dr. Seema Jani" loading="lazy">
-                    </div>
-                    <h3 class="nb-expert-name">Dr. Seema Jani</h3>
-                    <span class="nb-expert-role">
-                        <span class="nb-expert-role-icon" aria-hidden="true">
-                            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor"
-                                stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                                <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
-                                <path d="M12 8v6M9 11h6" />
-                            </svg>
+            <div class="nb-experts-grid" data-nb-experts-grid>
+                @foreach ($expertThoughts as $thought)
+                    <article class="nb-expert-card" data-nb-expert-card>
+                        <div class="nb-expert-avatar">
+                            <img src="{{ $thought->image_url }}" alt="{{ $thought->name }}" loading="lazy">
+                        </div>
+                        <h3 class="nb-expert-name">{{ $thought->name }}</h3>
+                        <span class="nb-expert-role">
+                            <span class="nb-expert-role-icon" aria-hidden="true">
+                                @switch($thought->role_icon_key)
+                                    @case('apple')
+                                        <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor"
+                                            stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                            <path d="M12 20.94c1.5 0 2.75 1.06 4 1.06 3 0 6-8 6-12.22A4.91 4.91 0 0 0 17 5c-2.22 0-4 1.44-5 2-1-.56-2.78-2-5-2a4.9 4.9 0 0 0-5 4.78C2 14 5 22 8 22c1.25 0 2.5-1.06 4-1.06Z" />
+                                            <path d="M10 2c1 .5 2 2 2 5" />
+                                        </svg>
+                                        @break
+                                    @case('sprout')
+                                        <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor"
+                                            stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                            <path d="M7 20h10" />
+                                            <path d="M12 20v-9" />
+                                            <path d="M12 11c0-4.4 3.6-7 8-7 0 4.4-2.6 8-7 8" />
+                                            <path d="M12 11c0-4.4-3.6-7-8-7 0 4.4 2.6 8 7 8" />
+                                        </svg>
+                                        @break
+                                    @case('heart')
+                                        <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor"
+                                            stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                            <path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z" />
+                                        </svg>
+                                        @break
+                                    @case('brain')
+                                        <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor"
+                                            stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                            <path d="M9.5 2A2.5 2.5 0 0 1 12 4.5v15a2.5 2.5 0 0 1-4.96.44 2.5 2.5 0 0 1-2.96-3.08 3 3 0 0 1-.34-5.58 2.5 2.5 0 0 1 1.32-4.24 2.5 2.5 0 0 1 4.44-5.04Z" />
+                                            <path d="M14.5 2A2.5 2.5 0 0 0 12 4.5v15a2.5 2.5 0 0 0 4.96.44 2.5 2.5 0 0 0 2.96-3.08 3 3 0 0 0 .34-5.58 2.5 2.5 0 0 0-1.32-4.24 2.5 2.5 0 0 0-4.44-5.04Z" />
+                                        </svg>
+                                        @break
+                                    @case('sparkles')
+                                        <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor"
+                                            stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                            <path d="M12 3l1.9 4.6L18.5 9.5l-4.6 1.9L12 16l-1.9-4.6L5.5 9.5l4.6-1.9L12 3z" />
+                                            <path d="M5 17l.9 2.1L8 20l-2.1.9L5 23l-.9-2.1L2 20l2.1-.9L5 17z" />
+                                        </svg>
+                                        @break
+                                    @default
+                                        <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor"
+                                            stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                            <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
+                                            <path d="M12 8v6M9 11h6" />
+                                        </svg>
+                                @endswitch
+                            </span>
+                            <span>{{ $thought->role }}</span>
                         </span>
-                        <span>Pediatrician</span>
-                    </span>
-                    <blockquote class="nb-expert-quote">
-                        "A healthy routine often supports a child more than quick fixes."
-                    </blockquote>
-                </article>
-
-                <article class="nb-expert-card">
-                    <div class="nb-expert-avatar">
-                        <img src="{{ asset('img/pediatrician.png') }}" alt="Dr. Ankita Kothari" loading="lazy">
-                    </div>
-                    <h3 class="nb-expert-name">Dr. Ankita Kothari</h3>
-                    <span class="nb-expert-role">
-                        <span class="nb-expert-role-icon" aria-hidden="true">
-                            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor"
-                                stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                                <path d="M12 20.94c1.5 0 2.75 1.06 4 1.06 3 0 6-8 6-12.22A4.91 4.91 0 0 0 17 5c-2.22 0-4 1.44-5 2-1-.56-2.78-2-5-2a4.9 4.9 0 0 0-5 4.78C2 14 5 22 8 22c1.25 0 2.5-1.06 4-1.06Z" />
-                                <path d="M10 2c1 .5 2 2 2 5" />
-                            </svg>
-                        </span>
-                        <span>Pediatric Nutritionist</span>
-                    </span>
-                    <blockquote class="nb-expert-quote">
-                        "Nutrition is not about perfection. It is about consistency and balance."
-                    </blockquote>
-                </article>
-
-                <article class="nb-expert-card">
-                    <div class="nb-expert-avatar">
-                        <img src="{{ asset('img/pediatrician.png') }}" alt="Seema Jani" loading="lazy">
-                    </div>
-                    <h3 class="nb-expert-name">Seema Jani</h3>
-                    <span class="nb-expert-role">
-                        <span class="nb-expert-role-icon" aria-hidden="true">
-                            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor"
-                                stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                                <path d="M7 20h10" />
-                                <path d="M12 20v-9" />
-                                <path d="M12 11c0-4.4 3.6-7 8-7 0 4.4-2.6 8-7 8" />
-                                <path d="M12 11c0-4.4-3.6-7-8-7 0 4.4 2.6 8 7 8" />
-                            </svg>
-                        </span>
-                        <span>Child Development Expert</span>
-                    </span>
-                    <blockquote class="nb-expert-quote">
-                        "Children grow best when care, patience and habits work together."
-                    </blockquote>
-                </article>
+                        <blockquote class="nb-expert-quote">
+                            "{{ trim((string) $thought->quote, " \t\n\r\0\x0B\"“”") }}"
+                        </blockquote>
+                    </article>
+                @endforeach
             </div>
+            @if ($expertThoughts->count() > 1)
+            <div class="nb-experts-slider-controls" data-nb-experts-slider-controls>
+                <button type="button" class="nb-experts-slider-btn" data-nb-experts-prev aria-label="Previous expert thoughts">&lsaquo;</button>
+                <span class="nb-experts-slider-status" data-nb-experts-status>1 / {{ max(1, (int) ceil($expertThoughts->count() / 3)) }}</span>
+                <button type="button" class="nb-experts-slider-btn" data-nb-experts-next aria-label="Next expert thoughts">&rsaquo;</button>
+            </div>
+            @endif
         </div>
     </section>
+    @endif
 
     <section class="nb-guest-section" aria-labelledby="nbGuestHeading">
         <div class="nb-guest-container">

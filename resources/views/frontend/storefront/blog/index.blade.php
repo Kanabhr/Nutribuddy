@@ -557,10 +557,6 @@
 
     </section>
 
-    <!-- Parent Reviews & FAQ -->
-    @include('partials.parent-reviews')
-    @include('partials.faq-section')
-
     <!-- AJAX Filtering & Pagination Script -->
     <script>
         document.addEventListener('DOMContentLoaded', function() {
