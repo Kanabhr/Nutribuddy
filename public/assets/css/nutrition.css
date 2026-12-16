@@ -295,6 +295,21 @@
     border: 1.5px solid #bbf7d0;
 }
 
+.nutri-pdf-dropdown {
+    position: absolute;
+    top: calc(100% + 8px);
+    right: 0;
+    left: auto;
+    background: #fff;
+    border-radius: 14px;
+    box-shadow: 0 14px 40px rgba(26, 10, 62, 0.16);
+    border: 1.5px solid #ebe4f7;
+    min-width: 280px;
+    max-width: calc(100vw - 24px);
+    z-index: 60;
+    padding: 8px 0;
+}
+
 /* Tab Content */
 .nutri-tab-content {
     display: none;
@@ -1452,6 +1467,12 @@
 @media (max-width: 900px) {
     .panel-nutrition .nutri-flow-bg > .page,
     .panel-nutrition > .ud-main > .page { padding: 4px 22px 36px; }
+    .nutri-pdf-dropdown {
+        left: 0;
+        right: auto;
+        min-width: 250px;
+        width: min(280px, calc(100vw - 28px));
+    }
 }
 @media (max-width: 600px) {
     .panel-nutrition .nutri-flow-bg > .page,

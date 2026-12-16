@@ -1,6 +1,178 @@
 @extends('layouts.user-panel')
 @section('title', 'Subscription — NutriBuddy Kids')
 @section('panel-page-class', 'panel-subscription')
+
+@push('styles')
+<style>
+    .panel-subscription .sub-manage-meta {
+        display: flex;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 8px;
+        margin-bottom: 8px;
+    }
+
+    .panel-subscription .sub-status-pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        padding: 4px 11px;
+        border-radius: 999px;
+        font-size: 0.74rem;
+        font-weight: 800;
+        background: #ecfdf5;
+        color: #065f46;
+        border: 1px solid #a7f3d0;
+    }
+
+    .panel-subscription .sub-status-pill.is-paused {
+        background: #fef3c7;
+        color: #92400e;
+        border-color: #fde68a;
+    }
+
+    .panel-subscription .sub-renew-pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        padding: 4px 11px;
+        border-radius: 999px;
+        font-size: 0.74rem;
+        font-weight: 800;
+        background: #fdf2f8;
+        color: #9d174d;
+        border: 1px solid #fbcfe8;
+    }
+
+    .panel-subscription .sub-manage-actions {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        flex-wrap: wrap;
+    }
+
+    .panel-subscription .sub-pause-btn {
+        padding: 10px 18px;
+        border-radius: 11px;
+        border: 2px solid #fcd34d;
+        background: #fffbeb;
+        color: #b45309;
+        font-size: 0.82rem;
+        font-weight: 800;
+        cursor: pointer;
+        transition: 0.2s;
+        font-family: "Plus Jakarta Sans", sans-serif;
+        white-space: nowrap;
+    }
+
+    .panel-subscription .sub-pause-btn:hover {
+        background: #fef3c7;
+    }
+
+    .panel-subscription .sub-resume-btn {
+        padding: 10px 18px;
+        border-radius: 11px;
+        border: 2px solid #6ee7b7;
+        background: #ecfdf5;
+        color: #047857;
+        font-size: 0.82rem;
+        font-weight: 800;
+        cursor: pointer;
+        transition: 0.2s;
+        font-family: "Plus Jakarta Sans", sans-serif;
+        white-space: nowrap;
+    }
+
+    .panel-subscription .sub-resume-btn:hover {
+        background: #d1fae5;
+    }
+
+    .panel-subscription .sub-upi-note {
+        font-size: 0.78rem;
+        font-weight: 800;
+        color: #92400e;
+        background: #fef3c7;
+        border: 1px solid #fde68a;
+        padding: 8px 12px;
+        border-radius: 10px;
+    }
+
+    .panel-subscription .history-pagination {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 10px;
+        flex-wrap: wrap;
+        padding: 14px 22px;
+        border-top: 1.5px solid var(--border);
+    }
+
+    .panel-subscription .pag-info {
+        color: var(--muted);
+        font-size: 0.78rem;
+        font-weight: 600;
+    }
+
+    .panel-subscription .pag-btns {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        flex-wrap: wrap;
+    }
+
+    .panel-subscription .pag-btn {
+        border: 1.5px solid var(--border);
+        background: #fff;
+        width: 34px;
+        height: 34px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        border-radius: 10px;
+        font-weight: 800;
+        color: var(--muted);
+        text-decoration: none;
+        font-size: 0.85rem;
+        transition: 0.2s;
+    }
+
+    .panel-subscription .pag-btn.active {
+        background: var(--pkl);
+        border-color: var(--pk);
+        color: var(--pkd);
+    }
+
+    .panel-subscription .pag-btn.is-disabled {
+        opacity: 0.45;
+        cursor: not-allowed;
+    }
+
+    @media (max-width: 640px) {
+        .panel-subscription .sub-manage-actions {
+            width: 100%;
+        }
+
+        .panel-subscription .sub-pause-btn,
+        .panel-subscription .sub-resume-btn,
+        .panel-subscription .sub-upi-note {
+            width: 100%;
+            text-align: center;
+        }
+
+        .panel-subscription .history-pagination {
+            padding: 12px 14px;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .panel-subscription .pag-btn {
+            width: 32px;
+            height: 32px;
+        }
+    }
+</style>
+@endpush
+
 @section('panel-content')
         <div class="page">
 
@@ -27,86 +199,6 @@
                 $gatewayStatuses = $gatewayStatuses ?? [];
                 $activeSub = $manageableSubs->first();
             @endphp
-            <!-- CURRENT PLAN BANNER(S) -->
-            @forelse ($manageableSubs as $subItem)
-                @php
-                    $gwStatus = strtoupper(str_replace(' ', '_', (string) ($gatewayStatuses[$subItem->razorpay_order_id] ?? '')));
-                    $isCustomerUpiPaused = $subItem->status === 'paused' && $gwStatus === 'CUSTOMER_PAUSED';
-                @endphp
-                <div class="current-plan" style="{{ ! $loop->last ? 'margin-bottom: 16px;' : '' }}">
-                    <div class="cp-left">
-                        <div class="cp-badge" style="{{ $subItem->status === 'paused' ? 'background:#fef3c7;color:#b45309;' : '' }}">
-                            @if ($isCustomerUpiPaused)
-                                ⏸️ Paused via UPI App
-                            @elseif ($subItem->status === 'paused')
-                                ⏸️ Paused Plan
-                            @else
-                                ⚡ Active Plan
-                            @endif
-                        </div>
-                        <div class="cp-name">
-                            {{ $subItem->subscriptionPlan?->name ?? 'Diet Plan' }}
-                            @if ($subItem->child)
-                                <span style="font-size: 0.82em; font-weight: 700; opacity: 0.85;">— {{ $subItem->child->name }}</span>
-                            @endif
-                        </div>
-                        <div class="cp-desc">
-                            {{ $subItem->child?->name ? "Unlocking personalized nutrition for " . $subItem->child->name : "Personalized nutrition plan" }}
-                        </div>
-                    </div>
-                    <div class="cp-right">
-                        <div class="cp-price">₹{{ number_format($subItem->amount_paid, 0) }}</div>
-                        <div class="cp-period">{{ (float) $subItem->amount_paid > 0 ? '/cycle' : 'Free' }}</div>
-                        <div class="cp-renew">
-                            @if ($isCustomerUpiPaused)
-                                ⏸️ Paused in UPI App (Valid till {{ $subItem->expires_at ? $subItem->expires_at->format('M d, Y') : 'N/A' }})
-                            @elseif ($subItem->status === 'paused')
-                                ⏸️ AutoPay Paused (Valid till {{ $subItem->expires_at ? $subItem->expires_at->format('M d, Y') : 'N/A' }})
-                            @elseif ($subItem->expires_at)
-                                🔄 Renews on {{ $subItem->expires_at->format('M d, Y') }}
-                            @else
-                                Active
-                            @endif
-                        </div>
-                        <div class="d-flex gap-2 mt-2 flex-wrap justify-content-end">
-                            @php
-                                $isFreeBasicPlan = strtolower((string) ($subItem->subscriptionPlan?->slug ?? $subItem->model ?? '')) === 'basic'
-                                    && (float) $subItem->amount_paid <= 0
-                                    && ! str_starts_with((string) $subItem->razorpay_order_id, 'sub_');
-                            @endphp
-                            @if ($subItem->status === 'active' && ! $isFreeBasicPlan)
-                                <button class="cp-manage-btn" style="background:#f59e0b;" onclick="handleSubAction('pause', {{ $subItem->id }})">
-                                    ⏸️ Pause Plan
-                                </button>
-                            @elseif ($subItem->status === 'paused')
-                                @if ($isCustomerUpiPaused)
-                                    <span style="font-size:12px; color:#fef3c7; font-weight:700; align-self:center;">Resume inside your UPI app</span>
-                                @else
-                                    <button class="cp-manage-btn" style="background:#10b981;" onclick="handleSubAction('resume', {{ $subItem->id }})">
-                                        ▶️ Resume Plan
-                                    </button>
-                                @endif
-                            @endif
-                            <button class="cp-manage-btn" style="background:#ef4444;" onclick="handleSubAction('cancel', {{ $subItem->id }})">
-                                ✖ Cancel
-                            </button>
-                        </div>
-                    </div>
-                </div>
-            @empty
-                <div class="current-plan">
-                    <div class="cp-left">
-                        <div class="cp-badge" style="background:#e5e7eb;color:#374151">No Active Plan</div>
-                        <div class="cp-name">No Active Subscription</div>
-                        <div class="cp-desc">Choose a plan below to start personalized nutrition for your child.</div>
-                    </div>
-                    <div class="cp-right">
-                        <div class="cp-price">₹0</div>
-                        <div class="cp-period">/month</div>
-                        <div class="cp-renew">Inactive</div>
-                    </div>
-                </div>
-            @endforelse
 
             @php
                 $children = $children ?? collect();
@@ -273,7 +365,8 @@
                             </tr>
                         </thead>
                         <tbody>
-                            @forelse ($subscriptions as $histSub)
+                            @php $historyRows = $billingHistory ?? $subscriptions; @endphp
+                            @forelse ($historyRows as $histSub)
                                 @php
                                     $invoiceNo = \App\Services\Ecommerce\InvoiceNumberService::formatDietSubscriptionNumber($histSub->id);
                                     $histPlanName = $histSub->subscriptionPlan?->name ?? ucfirst((string) ($histSub->model ?: 'Diet Plan'));
@@ -326,23 +419,117 @@
                         </tbody>
                     </table>
                 </div>
+                @if(isset($billingHistory) && method_exists($billingHistory, 'hasPages') && $billingHistory->hasPages())
+                    <div class="history-pagination">
+                        <span class="pag-info">
+                            Showing {{ $billingHistory->firstItem() }} to {{ $billingHistory->lastItem() }} of {{ $billingHistory->total() }} entries
+                        </span>
+                        <div class="pag-btns">
+                            @if ($billingHistory->onFirstPage())
+                                <span class="pag-btn is-disabled">‹</span>
+                            @else
+                                <a href="{{ $billingHistory->previousPageUrl() }}" class="pag-btn">‹</a>
+                            @endif
+
+                            @php
+                                $start = max($billingHistory->currentPage() - 2, 1);
+                                $end = min($start + 4, $billingHistory->lastPage());
+                                if ($end - $start < 4) {
+                                    $start = max($end - 4, 1);
+                                }
+                            @endphp
+
+                            @for ($i = $start; $i <= $end; $i++)
+                                @if ($i == $billingHistory->currentPage())
+                                    <span class="pag-btn active">{{ $i }}</span>
+                                @else
+                                    <a href="{{ $billingHistory->url($i) }}" class="pag-btn">{{ $i }}</a>
+                                @endif
+                            @endfor
+
+                            @if ($billingHistory->hasMorePages())
+                                <a href="{{ $billingHistory->nextPageUrl() }}" class="pag-btn">›</a>
+                            @else
+                                <span class="pag-btn is-disabled">›</span>
+                            @endif
+                        </div>
+                    </div>
+                @endif
             </div>
 
-            @if ($activeSub)
-            <!-- CANCEL ZONE -->
-            <div class="cancel-zone">
-                <div class="cancel-head">
-                    <div class="c-icon">⚠️</div>
-                    <h3>Cancel Subscription</h3>
-                </div>
-                <div class="cancel-body">
-                    <div class="cancel-info">
-                        <p>Cancelling <strong>{{ $activeSub->subscriptionPlan?->name ?? 'Diet Plan' }}</strong>@if($activeSub->child) ({{ $activeSub->child->name }})@endif will stop AutoPay recurring charges immediately. You will retain full access until <strong>{{ $activeSub->expires_at ? $activeSub->expires_at->format('M d, Y') : 'the end of your billing cycle' }}</strong>.</p>
+            @foreach ($manageableSubs as $subItem)
+                @php
+                    $gwStatus = strtoupper(str_replace(' ', '_', (string) ($gatewayStatuses[$subItem->razorpay_order_id] ?? '')));
+                    $isCustomerUpiPaused = $subItem->status === 'paused' && $gwStatus === 'CUSTOMER_PAUSED';
+                    $isFreeBasicPlan = strtolower((string) ($subItem->subscriptionPlan?->slug ?? $subItem->model ?? '')) === 'basic'
+                        && (float) $subItem->amount_paid <= 0
+                        && ! str_starts_with((string) $subItem->razorpay_order_id, 'sub_');
+                    $showZoneInitially = $children->isEmpty()
+                        ? $loop->first
+                        : ((string) ($subItem->child_id ?? '') === (string) $initialChildTarget);
+                    $planLabel = $subItem->subscriptionPlan?->name ?? 'Diet Plan';
+                    $priceLabel = (float) $subItem->amount_paid > 0
+                        ? '₹' . number_format((float) $subItem->amount_paid, 0) . '/cycle'
+                        : 'Free';
+                    if ($isCustomerUpiPaused) {
+                        $statusBadgeText = '⏸️ Paused via UPI App';
+                        $renewText = '⏸️ Paused in UPI App (Valid till ' . ($subItem->expires_at ? $subItem->expires_at->format('M d, Y') : 'N/A') . ')';
+                    } elseif ($subItem->status === 'paused') {
+                        $statusBadgeText = '⏸️ Paused Plan';
+                        $renewText = '⏸️ AutoPay Paused (Valid till ' . ($subItem->expires_at ? $subItem->expires_at->format('M d, Y') : 'N/A') . ')';
+                    } elseif ($subItem->expires_at) {
+                        $statusBadgeText = '⚡ Active Plan';
+                        $renewText = '🔄 Renews on ' . $subItem->expires_at->format('M d, Y');
+                    } else {
+                        $statusBadgeText = '⚡ Active Plan';
+                        $renewText = '🔄 Active';
+                    }
+                @endphp
+                <!-- MANAGE / CANCEL ZONE -->
+                <div class="cancel-zone"
+                     data-manage-sub="{{ $subItem->id }}"
+                     data-sub-child-id="{{ $subItem->child_id ?? '' }}"
+                     style="{{ $showZoneInitially ? '' : 'display:none;' }}">
+                    <div class="cancel-head">
+                        <div class="c-icon">⚙️</div>
+                        <h3>
+                            Manage Subscription — {{ $planLabel }}
+                            @if($subItem->child)
+                                ({{ $subItem->child->name }})
+                            @endif
+                        </h3>
                     </div>
-                    <button class="cancel-btn" onclick="handleSubAction('cancel', {{ $activeSub->id }})">Cancel Subscription</button>
+                    <div class="cancel-body">
+                        <div class="cancel-info">
+                            <div class="sub-manage-meta">
+                                <span class="sub-status-pill {{ $subItem->status === 'paused' ? 'is-paused' : '' }}">
+                                    {{ $statusBadgeText }} · {{ $priceLabel }}
+                                </span>
+                                <span class="sub-renew-pill">
+                                    {{ $renewText }}
+                                </span>
+                            </div>
+                            <p>Cancelling <strong>{{ $planLabel }}</strong>@if($subItem->child) ({{ $subItem->child->name }})@endif will stop AutoPay recurring charges immediately. You will retain full access until <strong>{{ $subItem->expires_at ? $subItem->expires_at->format('M d, Y') : 'the end of your billing cycle' }}</strong>.</p>
+                        </div>
+                        <div class="sub-manage-actions">
+                            @if ($subItem->status === 'active' && ! $isFreeBasicPlan)
+                                <button type="button" class="sub-pause-btn" onclick="handleSubAction('pause', {{ $subItem->id }})">
+                                    ⏸️ Pause Plan
+                                </button>
+                            @elseif ($subItem->status === 'paused')
+                                @if ($isCustomerUpiPaused)
+                                    <span class="sub-upi-note">Resume inside your UPI app</span>
+                                @else
+                                    <button type="button" class="sub-resume-btn" onclick="handleSubAction('resume', {{ $subItem->id }})">
+                                        ▶️ Resume Plan
+                                    </button>
+                                @endif
+                            @endif
+                            <button type="button" class="cancel-btn" onclick="handleSubAction('cancel', {{ $subItem->id }})">Cancel Subscription</button>
+                        </div>
+                    </div>
                 </div>
-            </div>
-            @endif
+            @endforeach
 
         </div><!-- /page -->
     </div><!-- /main -->
@@ -437,6 +624,15 @@
                         cta.onclick = () => startDietPlanFlow(card.dataset.planSlug);
                         cta.textContent = (selectedChildActiveRank > 0 ? 'Upgrade to ' : 'Start ') + name;
                     }
+                });
+
+                const hasChildButtons = document.querySelectorAll('.child-target-pill[data-child-target]:not([data-child-target="new"])').length > 0;
+                document.querySelectorAll('.cancel-zone[data-manage-sub]').forEach(zone => {
+                    const zoneChildId = zone.dataset.subChildId || '';
+                    const matches = hasChildButtons
+                        ? (selectedChildTarget !== 'new' && zoneChildId === String(selectedChildTarget))
+                        : true;
+                    zone.style.display = matches ? '' : 'none';
                 });
             }
 

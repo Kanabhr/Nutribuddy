@@ -22,7 +22,7 @@ class UserInvoiceController extends Controller
             ->when($type === 'subscription', fn ($q) => $q->whereNotNull('product_subscription_id'))
             ->when($type === 'one_time', fn ($q) => $q->whereNull('product_subscription_id'))
             ->latest()
-            ->paginate(15)
+            ->paginate(10)
             ->withQueryString();
 
         return view('frontend.account.invoices', compact('orders', 'type'));
@@ -44,6 +44,14 @@ class UserInvoiceController extends Controller
         $this->authorizeOrder($request, $order);
         $order->load(['items.product', 'items.productVariant', 'payments']);
         $invoiceNumber = InvoiceNumberService::formatForDisplay($order->invoice_number, (string) $order->order_number);
+
+        if ($request->boolean('print')) {
+            return response()->view('pdf.invoices.order', [
+                'order' => $order,
+                'invoiceNumber' => $invoiceNumber,
+            ]);
+        }
+
         $filename = str_replace(['/', '\\'], '-', $invoiceNumber) . '.pdf';
 
         return Pdf::loadView('pdf.invoices.order', [

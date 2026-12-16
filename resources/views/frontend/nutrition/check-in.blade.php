@@ -190,6 +190,8 @@
                     </tbody>
                 </table>
             </div>
+
+            @include('partials.user-panel-pagination', ['paginator' => $checkIns, 'label' => 'check-ins'])
         </section>
     @endif
     @else

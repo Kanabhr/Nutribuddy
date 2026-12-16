@@ -10,7 +10,7 @@
                     <h2>Order {{ $order->order_number }}</h2>
                     <p>Placed at: {{ optional($order->placed_at)->format("d M Y h:i A") ?? "-" }}</p>
                 </div>
-                <div class="order-detail-total">{{ number_format($order->grand_total, 2) }}</div>
+                <div class="order-detail-total">₹{{ number_format($order->grand_total, 2) }}</div>
             </div>
 
             <!-- ORDER TRACKING SYSTEM -->
@@ -179,7 +179,7 @@
                     @endif
 
                     @if($couponDiscount > 0.01)
-                    <div class="flex-between text-mn">
+                    <div class="flex-between">
                         <span>Coupon Discount{{ $order->coupon_code ? ' (' . $order->coupon_code . ')' : '' }}:</span>
                         <span>- ₹{{ number_format($couponDiscount, 2) }}</span>
                     </div>
@@ -193,7 +193,7 @@
                     @endif
 
                     @if($onlineSwitchDiscount > 0.01)
-                    <div class="flex-between text-mn">
+                    <div class="flex-between">
                         <span>Online Payment Discount:</span>
                         <span>- ₹{{ number_format($onlineSwitchDiscount, 2) }}</span>
                     </div>

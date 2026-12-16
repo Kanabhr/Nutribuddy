@@ -16,11 +16,30 @@
         <p>All your previous health assessments, newest first.</p>
       </div>
       <div class="page-header-right">
-        <a href="{{ route('user.assessment.index') }}" class="asmnt-btn-primary" style="text-decoration:none;">
+        <a href="{{ route('user.assessment.index', $selectedChildId ? ['child_id' => $selectedChildId] : []) }}" class="asmnt-btn-primary" style="text-decoration:none;">
           + New Assessment
         </a>
       </div>
     </div>
+
+    @if(isset($children) && $children->isNotEmpty())
+      <div class="asmnt-child-bar fade-in d1">
+        <span class="asmnt-child-bar__label">Filter Child:</span>
+        <div class="asmnt-child-chips">
+          <a href="{{ route('user.assessment.history') }}"
+             class="asmnt-child-chip {{ empty($selectedChildId) ? 'is-active' : '' }}">
+            <span>All Children</span>
+          </a>
+          @foreach($children as $childItem)
+            <a href="{{ route('user.assessment.history', ['child_id' => $childItem->id]) }}"
+               class="asmnt-child-chip {{ (int) ($selectedChildId ?? 0) === $childItem->id ? 'is-active' : '' }}">
+              <span>{{ $childItem->sex === 'girl' ? '👧' : '👦' }}</span>
+              <span>{{ $childItem->name }}</span>
+            </a>
+          @endforeach
+        </div>
+      </div>
+    @endif
 
     @if($attempts->isEmpty())
       {{-- Empty State --}}
@@ -28,7 +47,7 @@
         <div class="asmnt-empty-icon">🩺</div>
         <h3>No assessments yet</h3>
         <p>Complete your first child health assessment to see your results here.</p>
-        <a href="{{ route('user.assessment.index') }}" class="asmnt-btn-primary">Start Assessment</a>
+        <a href="{{ route('user.assessment.index', $selectedChildId ? ['child_id' => $selectedChildId] : []) }}" class="asmnt-btn-primary">Start Assessment</a>
       </div>
     @else
 
@@ -59,11 +78,11 @@
         </div>
       </div>
 
-      @if($totalCount >= 2)
+      @if(!empty($canCompare))
         <div class="asmnt-compare-cta fade-in d3">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>
           Want to see progress?
-          <a href="{{ route('user.assessment.compare') }}">Compare latest vs previous →</a>
+          <a href="{{ route('user.assessment.compare', !empty($compareChildId) ? ['child_id' => $compareChildId] : []) }}">Compare latest vs previous →</a>
         </div>
       @endif
 
@@ -74,6 +93,7 @@
             <thead>
               <tr>
                 <th>#</th>
+                <th>Child</th>
                 <th>Date</th>
                 <th>Score</th>
                 <th>Percentage</th>
@@ -88,6 +108,13 @@
                     {{ $attempts->firstItem() + $i }}
                     @if($i === 0 && $attempts->currentPage() === 1)
                       <span class="asmnt-latest-tag">Latest</span>
+                    @endif
+                  </td>
+                  <td>
+                    @if($attempt->child)
+                      <span class="asmnt-child-pill">{{ $attempt->child->sex === 'girl' ? '👧' : '👦' }} {{ $attempt->child->name }}</span>
+                    @else
+                      <span style="color:var(--muted);font-size:.8rem;">General</span>
                     @endif
                   </td>
                   <td>
@@ -123,7 +150,7 @@
                         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg>
                         Detail
                       </a>
-                      <a href="{{ route('user.assessment.index') }}" class="asmnt-action-btn retake" title="Retake Assessment">
+                      <a href="{{ route('user.assessment.index', $attempt->child_id ? ['child_id' => $attempt->child_id] : []) }}" class="asmnt-action-btn retake" title="Retake Assessment">
                         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
                         Retake
                       </a>

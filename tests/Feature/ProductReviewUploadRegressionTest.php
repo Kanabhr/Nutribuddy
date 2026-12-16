@@ -124,4 +124,76 @@ class ProductReviewUploadRegressionTest extends TestCase
             ->assertSee('you have already reviewed this product')
             ->assertDontSee('Post review');
     }
+
+    public function test_user_reviews_page_renders_table_responsive_cards_pending_filter_and_backend_pagination(): void
+    {
+        $user = User::factory()->create();
+        $pendingProduct = Product::factory()->create(['name' => 'Pending Vitamin Gummies']);
+        $reviewedProduct = Product::factory()->create(['name' => 'Already Reviewed Drops']);
+
+        foreach ([$pendingProduct, $reviewedProduct] as $prod) {
+            $order = Order::factory()->create(['user_id' => $user->id, 'status' => 'delivered']);
+            OrderItem::factory()->create([
+                'order_id' => $order->id,
+                'product_id' => $prod->id,
+                'product_name' => $prod->name,
+                'sku' => 'REV-SKU-' . $prod->id,
+            ]);
+        }
+
+        // Create 12 reviews for pagination check (first on the already-reviewed delivered product).
+        ProductReview::create([
+            'product_id' => $reviewedProduct->id,
+            'user_id' => $user->id,
+            'rating' => 5,
+            'comment' => 'Oldest review comment 01',
+            'is_active' => true,
+        ])->forceFill(['created_at' => now()->subDays(20)])->save();
+
+        for ($i = 2; $i <= 12; $i++) {
+            $p = Product::factory()->create(['name' => "History Product {$i}"]);
+            ProductReview::create([
+                'product_id' => $p->id,
+                'user_id' => $user->id,
+                'rating' => 4,
+                'comment' => "Review comment {$i}",
+                'is_active' => $i % 2 === 0,
+            ])->forceFill(['created_at' => now()->subDays(20 - $i)])->save();
+        }
+
+        // Page 1 shows Pending product (Rate Now), hides already reviewed product from Pending, shows table + mobile cards + page 1 of 12 reviews.
+        $page1 = $this->actingAs($user)->get(route('user.reviews.index'));
+        $page1->assertOk()
+            ->assertSee('Pending Vitamin Gummies')
+            ->assertSee('Rate Now')
+            ->assertSee('class="orders-table"', false)
+            ->assertSee('class="mobile-orders"', false)
+            ->assertSee('Showing 1 to 10 of 12 reviews')
+            ->assertSee('Review comment 12')
+            ->assertDontSee('Oldest review comment 01');
+
+        // Confirm Already Reviewed Drops is NOT in Pending list (only in review history).
+        $html = $page1->getContent();
+        $pendingStart = strpos($html, 'PENDING YOUR REVIEW');
+        $historyStart = strpos($html, 'MY REVIEW HISTORY TABLE');
+        $this->assertNotFalse($pendingStart);
+        $this->assertNotFalse($historyStart);
+        $pendingSection = substr($html, $pendingStart, $historyStart - $pendingStart);
+        $this->assertStringContainsString('Pending Vitamin Gummies', $pendingSection);
+        $this->assertStringNotContainsString('Already Reviewed Drops', $pendingSection);
+
+        // Page 2 shows remaining 2 older reviews.
+        $this->actingAs($user)
+            ->get(route('user.reviews.index', ['page' => 2]))
+            ->assertOk()
+            ->assertSee('Showing 11 to 12 of 12 reviews')
+            ->assertSee('Oldest review comment 01');
+
+        // Status filter preserves backend pagination query.
+        $this->actingAs($user)
+            ->get(route('user.reviews.index', ['status' => 'pending']))
+            ->assertOk()
+            ->assertSee('Pending Approval')
+            ->assertDontSee('Oldest review comment 01');
+    }
 }

@@ -25,10 +25,10 @@
                 <div style="max-width: 700px;">
                     <div style="margin-bottom:32px;">
                         <label class="nb-form-label">Select Address Type</label>
-                        <div style="display:flex;gap:12px;">
-                            <button class="nb-type-pill active" data-type="Home" onclick="selectType(this)">🏠 Home</button>
-                            <button class="nb-type-pill" data-type="Work" onclick="selectType(this)">💼 Work</button>
-                            <button class="nb-type-pill" data-type="Other" onclick="selectType(this)">📍 Other</button>
+                        <div class="nb-type-group">
+                            <button type="button" class="nb-type-pill active" data-type="Home" onclick="selectType(this)">🏠 Home</button>
+                            <button type="button" class="nb-type-pill" data-type="Work" onclick="selectType(this)">💼 Work</button>
+                            <button type="button" class="nb-type-pill" data-type="Other" onclick="selectType(this)">📍 Other</button>
                         </div>
                     </div>
 
@@ -54,42 +54,14 @@
                             <input type="text" class="nb-form-input" id="addrLandmark"
                                 placeholder="Near park, opposite school…">
                         </div>
-                        <div class="nb-form-group">
-                            <label class="nb-form-label">Pincode *</label>
-                            <input type="tel" class="nb-form-input" id="addrPincode" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" data-nb-digits="6"
-                                placeholder="6-digit pincode" autocomplete="postal-code">
-                        </div>
-                        <div class="nb-form-group">
-                            <label class="nb-form-label">City *</label>
-                            <input type="text" class="nb-form-input" id="addrCity" placeholder="City">
-                        </div>
-                        <div class="nb-form-group nb-full">
-                            <label class="nb-form-label">State *</label>
-                            <select class="nb-form-input" id="addrState">
-                                <option value="">Select State</option>
-                                <option>Andhra Pradesh</option>
-                                <option>Assam</option>
-                                <option>Bihar</option>
-                                <option>Delhi</option>
-                                <option>Goa</option>
-                                <option>Gujarat</option>
-                                <option>Haryana</option>
-                                <option>Himachal Pradesh</option>
-                                <option>Jharkhand</option>
-                                <option>Karnataka</option>
-                                <option>Kerala</option>
-                                <option>Madhya Pradesh</option>
-                                <option>Maharashtra</option>
-                                <option>Odisha</option>
-                                <option>Punjab</option>
-                                <option>Rajasthan</option>
-                                <option>Tamil Nadu</option>
-                                <option>Telangana</option>
-                                <option>Uttar Pradesh</option>
-                                <option>Uttarakhand</option>
-                                <option>West Bengal</option>
-                            </select>
-                        </div>
+                        @include('partials.user-address-location-fields', [
+                            'states' => $states ?? app(\App\Services\Checkout\StateCityService::class)->checkoutStates(),
+                            'selectedState' => '',
+                            'selectedStateCode' => '',
+                            'selectedCity' => '',
+                            'initialCities' => [],
+                            'pincode' => '',
+                        ])
                     </div>
 
                     <div style="margin-top:40px;display:flex;gap:15px;max-width: 450px;">
@@ -128,13 +100,15 @@
                     return;
                 }
                 const fields = {
+                    label: _selectedType,
                     full_name: document.getElementById('addrFullName').value.trim(),
                     phone: '91' + rawPhone,
                     address_line_1: document.getElementById('addrLine1').value.trim(),
                     landmark: document.getElementById('addrLandmark').value.trim(),
                     postal_code: rawPincode,
                     city: document.getElementById('addrCity').value.trim(),
-                    state: document.getElementById('addrState').value
+                    state: document.getElementById('addrState').value,
+                    enforce_catalog_city: 1
                 };
 
                 if (!fields.full_name || !fields.phone || !fields.address_line_1 || !fields.postal_code || !fields.city || !fields.state) {

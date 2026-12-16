@@ -171,4 +171,19 @@ class UserPanelNavigationTest extends TestCase
             ->get(route('growth-signal'))
             ->assertOk();
     }
+
+    public function test_diet_chart_and_health_assessment_sidebar_dropdowns_are_open_by_default(): void
+    {
+        $html = $this->actingAs(User::factory()->create())
+            ->get(route('userdashboard'))
+            ->assertOk()
+            ->assertSee('<div class="nav-group-links" id="sidebarDietLinks">', false)
+            ->assertSee('<div class="nav-group-links" id="sidebarAssessmentLinks">', false)
+            ->getContent();
+
+        $this->assertDoesNotMatchRegularExpression('/id="sidebarDietLinks"[^>]*hidden/', $html);
+        $this->assertDoesNotMatchRegularExpression('/id="sidebarAssessmentLinks"[^>]*hidden/', $html);
+        $this->assertMatchesRegularExpression('/aria-expanded="true"\s+aria-controls="sidebarDietLinks"/', $html);
+        $this->assertMatchesRegularExpression('/aria-expanded="true"\s+aria-controls="sidebarAssessmentLinks"/', $html);
+    }
 }

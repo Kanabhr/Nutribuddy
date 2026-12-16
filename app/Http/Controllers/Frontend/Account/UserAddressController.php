@@ -9,6 +9,7 @@ use App\Http\Requests\Frontend\StoreAddressRequest;
 use App\Http\Requests\Frontend\UpdateAddressRequest;
 use App\Models\CustomerAddress;
 use App\Services\Access\CustomerAddressService;
+use App\Services\Checkout\StateCityService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -27,15 +28,32 @@ class UserAddressController extends Controller
         return view('frontend.account.profile', ['savedAddresses' => $addresses]);
     }
 
-    public function create()
+    public function create(StateCityService $stateCityService)
     {
-        return view('frontend.account.address-create');
+        $states = $stateCityService->checkoutStates();
+
+        return view('frontend.account.address-create', compact('states'));
     }
 
-    public function edit(Request $request, CustomerAddress $address)
+    public function edit(Request $request, CustomerAddress $address, StateCityService $stateCityService)
     {
         abort_unless((int) $address->user_id === (int) $request->user()->id, 403);
-        return view('frontend.account.address-edit', compact('address'));
+
+        $states = $stateCityService->checkoutStates();
+        $stateInfo = $stateCityService->resolveStateInfo($address->state);
+        $selectedState = $stateInfo['name'] ?? (string) $address->state;
+        $selectedStateCode = $stateInfo['code'] ?? '';
+        $initialCities = $selectedStateCode !== ''
+            ? ($stateCityService->checkoutCitiesForState($selectedStateCode) ?? [])
+            : [];
+
+        return view('frontend.account.address-edit', compact(
+            'address',
+            'states',
+            'selectedState',
+            'selectedStateCode',
+            'initialCities'
+        ));
     }
 
     public function update(UpdateAddressRequest $request, CustomerAddress $address): JsonResponse

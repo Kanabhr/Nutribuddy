@@ -52,8 +52,14 @@ class UserProductSubscriptionController extends Controller
             'product.taxRate',
             'variant',
             'plan.freeGiftVariant.product',
-            'orders' => fn ($q) => $q->with('items')->orderBy('subscription_cycle')->latest('id'),
         ]);
+
+        $cycleOrders = $subscription->orders()
+            ->with('items')
+            ->orderBy('subscription_cycle')
+            ->latest('id')
+            ->paginate(10)
+            ->withQueryString();
 
         $nextCyclePricing = $subscription->product
             ? $this->pricingService->calculateSubscriptionCharge(
@@ -64,7 +70,7 @@ class UserProductSubscriptionController extends Controller
             )
             : null;
 
-        return view('frontend.account.product-subscriptions.show', compact('subscription', 'nextCyclePricing'));
+        return view('frontend.account.product-subscriptions.show', compact('subscription', 'nextCyclePricing', 'cycleOrders'));
     }
 
     public function pause(ManageProductSubscriptionRequest $request, ProductSubscription $subscription): JsonResponse|RedirectResponse

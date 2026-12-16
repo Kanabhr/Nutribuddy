@@ -113,13 +113,9 @@
             </div>
 
             <!-- pagination -->
-            <div class="pagination">
+            <div class="pagination" id="ordersPaginationWrap">
                 <span class="pag-info" id="ordersPaginationInfo">Showing 0 of 0 orders</span>
-                <div class="pag-btns">
-                    <button class="pag-btn">‹</button>
-                    <button class="pag-btn active">1</button>
-                    <button class="pag-btn">›</button>
-                </div>
+                <div class="pag-btns" id="ordersPaginationBtns"></div>
             </div>
         </div>
 
@@ -139,6 +135,9 @@
 
             let allOrders = [];
             let activeStatusFilter = 'all';
+            let currentOrderPage = 1;
+            let searchDebounceTimer = null;
+            let lastPaginationMeta = { current_page: 1, last_page: 1, from: 0, to: 0, total: 0 };
 
             function statusClass(status) {
                 if (status === 'delivered') return 's-delivered';
@@ -219,36 +218,90 @@
                     `;
                     mobile.appendChild(card);
                 });
-
-                applyFilters();
             }
 
-            function updateStats(orders) {
-                const counts = {
-                    total: orders.length,
-                    pending: orders.filter(o => o.status === 'pending').length,
-                    delivered: orders.filter(o => o.status === 'delivered').length,
-                    cancelled: orders.filter(o => o.status === 'cancelled').length,
+            function updateStats(counts, fallbackOrders) {
+                const safeCounts = counts || {
+                    total: (fallbackOrders || []).length,
+                    pending: (fallbackOrders || []).filter(o => o.status === 'pending').length,
+                    delivered: (fallbackOrders || []).filter(o => o.status === 'delivered').length,
+                    cancelled: (fallbackOrders || []).filter(o => o.status === 'cancelled').length,
                 };
 
-                document.getElementById('totalOrdersCount').textContent = counts.total;
-                document.getElementById('pendingOrdersCount').textContent = counts.pending;
-                document.getElementById('deliveredOrdersCount').textContent = counts.delivered;
-                document.getElementById('cancelledOrdersCount').textContent = counts.cancelled;
+                document.getElementById('totalOrdersCount').textContent = safeCounts.total;
+                document.getElementById('pendingOrdersCount').textContent = safeCounts.pending;
+                document.getElementById('deliveredOrdersCount').textContent = safeCounts.delivered;
+                document.getElementById('cancelledOrdersCount').textContent = safeCounts.cancelled;
                 const bannerOrdersCount = document.getElementById('bannerOrdersCount');
                 const bannerPendingCount = document.getElementById('bannerPendingCount');
-                if (bannerOrdersCount) bannerOrdersCount.textContent = counts.total;
-                if (bannerPendingCount) bannerPendingCount.textContent = counts.pending;
+                if (bannerOrdersCount) bannerOrdersCount.textContent = safeCounts.total;
+                if (bannerPendingCount) bannerPendingCount.textContent = safeCounts.pending;
 
-                document.getElementById('tab-all').textContent = `All (${counts.total})`;
-                document.getElementById('tab-pending').textContent = `Pending (${counts.pending})`;
-                document.getElementById('tab-delivered').textContent = `Delivered (${counts.delivered})`;
-                document.getElementById('tab-cancelled').textContent = `Cancelled (${counts.cancelled})`;
+                document.getElementById('tab-all').textContent = `All (${safeCounts.total})`;
+                document.getElementById('tab-pending').textContent = `Pending (${safeCounts.pending})`;
+                document.getElementById('tab-delivered').textContent = `Delivered (${safeCounts.delivered})`;
+                document.getElementById('tab-cancelled').textContent = `Cancelled (${safeCounts.cancelled})`;
             }
 
-            async function loadOrders() {
+            function renderPagination(meta) {
+                const wrap = document.getElementById('ordersPaginationWrap');
+                const info = document.getElementById('ordersPaginationInfo');
+                const btns = document.getElementById('ordersPaginationBtns');
+                if (!info || !btns) return;
+
+                const total = Number(meta?.total || 0);
+                const cur = Number(meta?.current_page || 1);
+                const last = Math.max(1, Number(meta?.last_page || 1));
+                const from = Number(meta?.from || 0);
+                const to = Number(meta?.to || 0);
+
+                if (total === 0) {
+                    info.textContent = 'Showing 0 of 0 orders';
+                } else {
+                    info.textContent = `Showing ${from} to ${to} of ${total} orders`;
+                }
+
+                btns.innerHTML = '';
+                if (wrap) {
+                    wrap.style.display = total > 0 ? 'flex' : 'none';
+                }
+                if (last <= 1) return;
+
+                const makeBtn = (label, page, disabled, active) => {
+                    const b = document.createElement('button');
+                    b.type = 'button';
+                    b.className = 'pag-btn' + (active ? ' active' : '');
+                    b.textContent = label;
+                    b.disabled = Boolean(disabled);
+                    if (disabled) {
+                        b.style.opacity = '0.45';
+                        b.style.cursor = 'not-allowed';
+                    } else if (!active) {
+                        b.addEventListener('click', () => loadOrders(page));
+                    }
+                    return b;
+                };
+
+                btns.appendChild(makeBtn('‹', cur - 1, cur <= 1, false));
+
+                let start = Math.max(cur - 2, 1);
+                let end = Math.min(start + 4, last);
+                if (end - start < 4) {
+                    start = Math.max(end - 4, 1);
+                }
+
+                for (let p = start; p <= end; p++) {
+                    btns.appendChild(makeBtn(String(p), p, false, p === cur));
+                }
+
+                btns.appendChild(makeBtn('›', cur + 1, cur >= last, false));
+            }
+
+            async function loadOrders(page = 1) {
+                currentOrderPage = Math.max(1, Number(page || 1));
                 const dateFrom = document.getElementById('dateFromInput')?.value || '';
                 const dateTo = document.getElementById('dateToInput')?.value || '';
+                const search = document.getElementById('searchInput')?.value.trim() || '';
 
                 if (dateFrom && dateTo && dateFrom > dateTo) {
                     if (typeof nbToast === 'function') {
@@ -258,6 +311,9 @@
                 }
 
                 const url = new URL(apiConfig.listUrl, window.location.origin);
+                url.searchParams.set('page', String(currentOrderPage));
+                if (activeStatusFilter && activeStatusFilter !== 'all') url.searchParams.set('status', activeStatusFilter);
+                if (search) url.searchParams.set('search', search);
                 if (dateFrom) url.searchParams.set('date_from', dateFrom);
                 if (dateTo) url.searchParams.set('date_to', dateTo);
 
@@ -273,8 +329,16 @@
 
                 const payload = await response.json();
                 allOrders = payload.data || [];
+                lastPaginationMeta = {
+                    current_page: payload.current_page || 1,
+                    last_page: payload.last_page || 1,
+                    from: payload.from || 0,
+                    to: payload.to || 0,
+                    total: payload.total || allOrders.length,
+                };
                 renderOrders(allOrders);
-                updateStats(allOrders);
+                updateStats(payload.counts, allOrders);
+                renderPagination(lastPaginationMeta);
                 checkEmpty();
             }
 
@@ -283,49 +347,30 @@
                 document.querySelectorAll('.ftab').forEach(t => t.classList.remove('active'));
                 btn.classList.add('active');
                 activeStatusFilter = status;
-                applyFilters();
-            }
-
-            function applyFilters() {
-                const q = document.getElementById('searchInput').value.toLowerCase().trim();
-                document.querySelectorAll('#ordersBody tr').forEach(tr => {
-                    const id = tr.querySelector('.order-id')?.textContent.toLowerCase() || '';
-                    const matchesStatus = activeStatusFilter === 'all' || tr.dataset.status === activeStatusFilter;
-                    const matchesSearch = !q || id.includes(q);
-                    tr.style.display = matchesStatus && matchesSearch ? '' : 'none';
-                });
-                document.querySelectorAll('#mobileOrders .m-order-card').forEach(c => {
-                    const id = c.querySelector('.m-id')?.textContent.toLowerCase() || '';
-                    const matchesStatus = activeStatusFilter === 'all' || c.dataset.status === activeStatusFilter;
-                    const matchesSearch = !q || id.includes(q);
-                    c.style.display = matchesStatus && matchesSearch ? '' : 'none';
-                });
-                checkEmpty();
+                loadOrders(1);
             }
 
             // search
             function filterOrders() {
-                applyFilters();
+                clearTimeout(searchDebounceTimer);
+                searchDebounceTimer = setTimeout(() => {
+                    loadOrders(1);
+                }, 250);
             }
 
             async function applyDateFilter() {
-                await loadOrders();
+                await loadOrders(1);
             }
 
             async function clearDateFilter() {
                 document.getElementById('dateFromInput').value = '';
                 document.getElementById('dateToInput').value = '';
-                await loadOrders();
+                await loadOrders(1);
             }
 
             function checkEmpty() {
-                const visibleRows = [...document.querySelectorAll('#ordersBody tr')].filter(tr => tr.style.display !== 'none');
-                const visibleCards = [...document.querySelectorAll('#mobileOrders .m-order-card')].filter(c => c.style
-                    .display !== 'none');
-                const empty = visibleRows.length === 0 && visibleCards.length === 0;
+                const empty = allOrders.length === 0;
                 document.getElementById('emptyState').style.display = empty ? 'block' : 'none';
-                document.getElementById('ordersPaginationInfo').textContent =
-                    `Showing ${visibleRows.length} of ${allOrders.length} orders`;
             }
 
             // cancel modal

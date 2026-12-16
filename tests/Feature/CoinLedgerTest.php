@@ -344,6 +344,46 @@ class CoinLedgerTest extends TestCase
         $this->assertStringContainsString('margin-top: 0 !important;', $css);
     }
 
+    public function test_wallet_page_paginates_ten_rows_and_preserves_totals_and_filters(): void
+    {
+        $user = User::factory()->create(['coins_balance' => 100]);
+
+        foreach (range(1, 12) as $i) {
+            CoinTransaction::create([
+                'user_id' => $user->id,
+                'type' => 'earned',
+                'amount' => 10,
+                'remaining' => 10,
+                'status' => 'available',
+                'description' => "Earned batch {$i}",
+            ]);
+        }
+        CoinTransaction::create([
+            'user_id' => $user->id,
+            'type' => 'spent',
+            'amount' => 20,
+            'remaining' => 0,
+            'status' => 'available',
+            'description' => 'Redeemed on checkout',
+        ]);
+
+        $pageOne = $this->actingAs($user)->get(route('wallet'));
+        $pageOne->assertOk()
+            ->assertSee('Showing 1 to 10 of 13 transactions')
+            ->assertSee('wallet-pagination')
+            ->assertSee('120')
+            ->assertSee('20');
+
+        $pageTwo = $this->actingAs($user)->get(route('wallet', ['page' => 2]));
+        $pageTwo->assertOk()
+            ->assertSee('Showing 11 to 13 of 13 transactions');
+
+        $spentOnly = $this->actingAs($user)->get(route('wallet', ['type' => 'spent']));
+        $spentOnly->assertOk()
+            ->assertSee('Redeemed on checkout')
+            ->assertDontSee('Earned batch 1');
+    }
+
     public function test_admin_transactions_page_shows_liability(): void
     {
         $this->app[PermissionRegistrar::class]->forgetCachedPermissions();

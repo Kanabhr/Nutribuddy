@@ -262,9 +262,15 @@ class ReturnWorkflowTest extends TestCase
                 ->assertStatus(422);
         }
 
-        // Customer portal renders updated return progress cleanly.
+        // Customer portal table lists the return and detail page renders updated return progress cleanly.
         $this->actingAs($customer)
             ->get(route('user.orders.returns.index'))
+            ->assertOk()
+            ->assertSee('PRODUCT RECEIVED')
+            ->assertSee(route('user.orders.returns.show', $orderReturn), false);
+
+        $this->actingAs($customer)
+            ->get(route('user.orders.returns.show', $orderReturn))
             ->assertOk()
             ->assertSee('PRODUCT RECEIVED')
             ->assertSee('Pickup Scheduled')

@@ -49,4 +49,39 @@ class UserOrderInvoiceLayoutTest extends TestCase
             ->assertSee('PAN: AAAAA0000A')
             ->assertSee('CIN: U74999GJ2020PTC123456');
     }
+
+    public function test_print_invoice_renders_printable_html_instead_of_downloading_pdf(): void
+    {
+        $owner = User::factory()->create();
+        $other = User::factory()->create();
+        $order = Order::factory()->for($owner)->create(['status' => 'processing']);
+
+        $response = $this->actingAs($owner)
+            ->get(route('user.orders.invoice-download', $order) . '?print=1');
+
+        $response->assertOk();
+        $this->assertStringContainsString('text/html', (string) $response->headers->get('Content-Type'));
+        $this->assertStringNotContainsString('attachment', (string) $response->headers->get('Content-Disposition'));
+        $response->assertSee('window.print()', false);
+
+        $this->actingAs($other)
+            ->get(route('user.orders.invoice-download', $order) . '?print=1')
+            ->assertForbidden();
+    }
+
+    public function test_user_invoices_page_paginates_ten_rows_per_page(): void
+    {
+        $user = User::factory()->create();
+        Order::factory()->count(12)->for($user)->create(['status' => 'processing']);
+
+        $this->actingAs($user)
+            ->get(route('user.invoices.index'))
+            ->assertOk()
+            ->assertSee('Showing 1 to 10 of 12 invoices');
+
+        $this->actingAs($user)
+            ->get(route('user.invoices.index', ['page' => 2]))
+            ->assertOk()
+            ->assertSee('Showing 11 to 12 of 12 invoices');
+    }
 }

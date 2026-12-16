@@ -9,7 +9,7 @@
     $ticketQuery = $user ? \App\Models\SupportTicket::where('user_id', $user->id) : \App\Models\SupportTicket::query()->whereRaw('1 = 0');
     $ticketCount = (clone $ticketQuery)->count();
     $openTicketCount = (clone $ticketQuery)->whereIn('status', ['open', 'pending'])->count();
-    $returnQuery = \App\Models\OrderReturn::whereHas('order', fn ($query) => $query->where('user_id', $user?->id));
+    $returnQuery = \App\Models\OrderReturn::whereHas('order', fn($query) => $query->where('user_id', $user?->id));
     $returnCount = (clone $returnQuery)->count();
     $pendingReturnCount = (clone $returnQuery)->whereIn('status', ['pending', 'approved'])->count();
     $addressCount = $user ? \App\Models\CustomerAddress::where('user_id', $user->id)->count() : 0;
@@ -139,7 +139,7 @@
             'subtitle' => 'View items, status timeline, payment, and delivery details.',
             'stats' => [
                 ['value' => strtoupper($order?->status ?? 'Order'), 'label' => 'Status'],
-                ['value' => 'Rs. ' . number_format((float) ($order?->grand_total ?? 0), 0), 'label' => 'Total'],
+                ['value' => '₹' . number_format((float) ($order?->grand_total ?? 0), 0), 'label' => 'Total'],
             ],
         ];
     } elseif (request()->routeIs('user.orders.invoice-page')) {
@@ -160,6 +160,16 @@
             'stats' => [
                 ['value' => number_format($paidInvoices), 'label' => 'Paid'],
                 ['value' => 'Rs. ' . number_format((float) $spentTotal, 0), 'label' => 'Spent'],
+            ],
+        ];
+    } elseif (request()->routeIs('user.orders.returns.show')) {
+        $ret = request()->route('orderReturn');
+        $hero = [
+            'title' => $ret?->return_number ? 'Return #' . $ret->return_number : 'Return Details',
+            'subtitle' => 'Track return progress, items, uploaded media, and refund status.',
+            'stats' => [
+                ['value' => strtoupper(\App\Support\OrderFlow::returnStatusLabel($ret?->status)), 'label' => 'Status'],
+                ['value' => '₹' . number_format((float) ($ret?->refund_amount ?? 0), 0), 'label' => 'Refund'],
             ],
         ];
     } elseif (request()->routeIs('user.orders.returns.*')) {
@@ -228,9 +238,9 @@
         ];
     } elseif (request()->routeIs('user-return')) {
         $hero = [
-            'title'    => 'Return Policy',
+            'title' => 'Return Policy',
             'subtitle' => 'Understand return eligibility, timelines, and refund rules.',
-            'stats'    => [
+            'stats' => [
                 ['value' => 'Sealed', 'label' => 'Items'],
                 ['value' => 'Policy', 'label' => 'Guide'],
             ],
@@ -238,48 +248,48 @@
     } elseif (request()->routeIs('user.assessment.index')) {
         $questions = \App\Models\AssessmentQuestion::active()->count();
         $hero = [
-            'title'    => 'Health Assessment',
+            'title' => 'Health Assessment',
             'subtitle' => 'Answer every question honestly to get the most accurate score for your child.',
-            'stats'    => [
+            'stats' => [
                 ['value' => $questions, 'label' => 'Questions'],
-                ['value' => '5',       'label' => 'Sections'],
+                ['value' => '5', 'label' => 'Sections'],
             ],
         ];
     } elseif (request()->routeIs('user.assessment.history')) {
         $attemptCount = $user ? \App\Models\AssessmentAttempt::where('user_id', $user->id)->count() : 0;
         $hero = [
-            'title'    => 'Assessment History',
+            'title' => 'Assessment History',
             'subtitle' => 'All previous child health assessments, newest first.',
-            'stats'    => [
+            'stats' => [
                 ['value' => $attemptCount, 'label' => 'Attempts'],
-                ['value' => 'Health',      'label' => 'Track'],
+                ['value' => 'Health', 'label' => 'Track'],
             ],
         ];
     } elseif (request()->routeIs('user.assessment.result')) {
         $attempt = request()->route('attempt');
         $hero = [
-            'title'    => 'Assessment Result',
+            'title' => 'Assessment Result',
             'subtitle' => 'Your child health score breakdown and section insights.',
-            'stats'    => [
+            'stats' => [
                 ['value' => $attempt ? number_format($attempt->percentage, 0) . '%' : '-', 'label' => 'Score'],
                 ['value' => $attempt?->result_level ?? '-', 'label' => 'Rating'],
             ],
         ];
     } elseif (request()->routeIs('user.assessment.compare')) {
         $hero = [
-            'title'    => 'Assessment Comparison',
+            'title' => 'Assessment Comparison',
             'subtitle' => 'Compare your child\'s progress between the last two attempts.',
-            'stats'    => [
-                ['value' => '2',        'label' => 'Attempts'],
+            'stats' => [
+                ['value' => '2', 'label' => 'Attempts'],
                 ['value' => 'Progress', 'label' => 'Insight'],
             ],
         ];
     } elseif (request()->routeIs('user.assessment.detail')) {
         $attempt = request()->route('attempt');
         $hero = [
-            'title'    => 'Assessment Breakdown',
+            'title' => 'Assessment Breakdown',
             'subtitle' => 'Question-by-question answer and score review.',
-            'stats'    => [
+            'stats' => [
                 ['value' => $attempt ? $attempt->total_score . '/' . $attempt->max_score : '-', 'label' => 'Score'],
                 ['value' => $attempt?->result_level ?? '-', 'label' => 'Rating'],
             ],

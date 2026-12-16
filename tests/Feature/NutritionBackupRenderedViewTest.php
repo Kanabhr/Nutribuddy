@@ -518,4 +518,35 @@ class NutritionBackupRenderedViewTest extends TestCase
         $divCloses = preg_match_all('/<\/div>/i', $nutritionSlice);
         $this->assertSame($divOpens, $divCloses, 'Nutrition container and modal HTML should have balanced <div> tags.');
     }
+
+    public function test_nutri_view_uses_shared_top_day_row_without_duplicate_switcher(): void
+    {
+        $parent = User::factory()->create();
+        $child  = Child::create(['user_id' => $parent->id, 'name' => 'Nutri Row Kid', 'sex' => 'boy']);
+        $assessment = ChildAssessment::create([
+            'child_id'          => $child->id,
+            'model_level'       => 'basic',
+            'current_weight_kg' => 20,
+            'current_height_cm' => 115,
+            'diet_type'         => 'vegetarian',
+            'meal_pattern'      => '3 meals',
+        ]);
+        $this->createApproved30DayPlanNoItems($child, $assessment);
+
+        $html = $this->actingAs($parent)
+            ->get(route('nutrition.backup'))
+            ->assertOk()
+            ->getContent();
+
+        $this->assertStringContainsString('id="dateSelectorBar"', $html);
+        $this->assertStringContainsString('id="tab-nutri"', $html);
+        $this->assertStringContainsString('nv-day-panel', $html);
+        $this->assertStringNotContainsString('nv-day-switcher', $html);
+        $this->assertStringNotContainsString('nv-day-button', $html);
+
+        $css = str_replace("\r\n", "\n", (string) file_get_contents(public_path('assets/css/nutrition.css')));
+        $this->assertStringContainsString('.nutri-pdf-dropdown', $css);
+        $this->assertStringContainsString('left: 0;', $css);
+        $this->assertStringContainsString('positionPdfDownloadMenu', $html);
+    }
 }

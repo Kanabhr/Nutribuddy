@@ -30,10 +30,12 @@ class ChildCheckInController extends Controller
         }
 
         $latestAssessment = $child?->assessments()->latest('id')->first();
+        $latestCheckIn = $child
+            ? $child->checkIns()->with('assessment')->latest()->latest('id')->first()
+            : null;
         $checkIns = $child
-            ? $child->checkIns()->with('assessment')->latest()->limit(10)->get()
+            ? $child->checkIns()->with('assessment')->latest()->latest('id')->paginate(10)->withQueryString()
             : collect();
-        $latestCheckIn = $checkIns->first();
         $baselineAt = $latestCheckIn?->created_at ?? $child?->assessments()->orderBy('id')->value('created_at');
         $daysSinceCheckIn = $baselineAt ? (int) \Carbon\Carbon::parse($baselineAt)->diffInDays(now()) : 0;
         $checkInDue = $daysSinceCheckIn >= 90;

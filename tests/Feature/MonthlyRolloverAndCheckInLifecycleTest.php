@@ -1115,4 +1115,183 @@ class MonthlyRolloverAndCheckInLifecycleTest extends TestCase
             ->get(route('diet-subscriptions.invoice-download', $subscription))
             ->assertForbidden();
     }
+
+    public function test_subscription_page_moves_renew_pause_cancel_into_dynamic_bottom_manage_zone(): void
+    {
+        $user = User::factory()->create();
+        $plusPlan = $this->createPlusPlan();
+        $proPlan = SubscriptionPlan::create([
+            'name'            => 'Pro',
+            'slug'            => 'pro',
+            'price'           => 999,
+            'monthly_price'   => 999,
+            'quarterly_price' => 2499,
+            'annual_price'    => 7999,
+            'is_active'       => true,
+        ]);
+
+        $childOne = Child::create(['user_id' => $user->id, 'name' => 'Aarav', 'dob' => now()->subYears(6)->toDateString(), 'sex' => 'boy']);
+        $childTwo = Child::create(['user_id' => $user->id, 'name' => 'Diya', 'dob' => now()->subYears(8)->toDateString(), 'sex' => 'girl']);
+
+        $renewDateOne = now()->addDays(25);
+        $renewDateTwo = now()->addDays(50);
+
+        $subOne = DietSubscription::create([
+            'user_id'              => $user->id,
+            'child_id'             => $childOne->id,
+            'subscription_plan_id' => $plusPlan->id,
+            'model'                => 'Plus',
+            'status'               => 'active',
+            'payment_status'       => 'paid',
+            'razorpay_order_id'    => 'sub_child_one',
+            'amount_paid'          => 799,
+            'starts_at'            => now()->subDays(5),
+            'expires_at'           => $renewDateOne,
+        ]);
+
+        $subTwo = DietSubscription::create([
+            'user_id'              => $user->id,
+            'child_id'             => $childTwo->id,
+            'subscription_plan_id' => $proPlan->id,
+            'model'                => 'Pro',
+            'status'               => 'paused',
+            'payment_status'       => 'paid',
+            'razorpay_order_id'    => 'sub_child_two',
+            'amount_paid'          => 999,
+            'starts_at'            => now()->subDays(10),
+            'expires_at'           => $renewDateTwo,
+        ]);
+
+        $html = $this->actingAs($user)
+            ->get(route('subscription', ['child_id' => $childOne->id]))
+            ->assertOk()
+            ->getContent();
+
+        // Top .current-plan banner cards must not appear anymore.
+        $this->assertStringNotContainsString('class="current-plan"', $html);
+
+        // Child 1's bottom manage card is visible initially with Renew date, Pause, and Cancel.
+        $this->assertStringContainsString('data-manage-sub="' . $subOne->id . '"', $html);
+        $this->assertStringContainsString('data-sub-child-id="' . $childOne->id . '"', $html);
+        $this->assertStringContainsString('Renews on ' . $renewDateOne->format('M d, Y'), $html);
+        $this->assertStringContainsString("handleSubAction('pause', {$subOne->id})", $html);
+        $this->assertStringContainsString("handleSubAction('cancel', {$subOne->id})", $html);
+
+        // Child 2's manage card is also present (hidden until Child 2 pill is selected) with Resume & Valid till date.
+        $this->assertStringContainsString('data-manage-sub="' . $subTwo->id . '"', $html);
+        $this->assertStringContainsString('data-sub-child-id="' . $childTwo->id . '"', $html);
+        $this->assertStringContainsString('Valid till ' . $renewDateTwo->format('M d, Y'), $html);
+        $this->assertStringContainsString("handleSubAction('resume', {$subTwo->id})", $html);
+        $this->assertStringContainsString("handleSubAction('cancel', {$subTwo->id})", $html);
+    }
+
+    public function test_pending_questionnaire_banner_ignores_unpaid_pending_and_deduplicates_per_child(): void
+    {
+        $user = User::factory()->create();
+        $proPlan = SubscriptionPlan::create([
+            'name'            => 'Pro',
+            'slug'            => 'pro',
+            'price'           => 999,
+            'monthly_price'   => 999,
+            'quarterly_price' => 2499,
+            'annual_price'    => 7999,
+            'is_active'       => true,
+        ]);
+
+        $unpaidChild = Child::create(['user_id' => $user->id, 'name' => 'UnpaidKid', 'dob' => now()->subYears(5)->toDateString(), 'sex' => 'girl']);
+        ChildAssessment::create(['child_id' => $unpaidChild->id, 'model_level' => 'basic']);
+        DietSubscription::create([
+            'user_id'              => $user->id,
+            'child_id'             => $unpaidChild->id,
+            'subscription_plan_id' => $proPlan->id,
+            'model'                => 'Pro (Monthly)',
+            'status'               => 'pending',
+            'payment_status'       => 'pending',
+            'amount_paid'          => 999,
+            'starts_at'            => now(),
+            'expires_at'           => now()->addDays(30),
+        ]);
+
+        $paidChild = Child::create(['user_id' => $user->id, 'name' => 'PaidKid', 'dob' => now()->subYears(6)->toDateString(), 'sex' => 'boy']);
+        ChildAssessment::create(['child_id' => $paidChild->id, 'model_level' => 'basic']);
+        DietSubscription::create([
+            'user_id'              => $user->id,
+            'child_id'             => $paidChild->id,
+            'subscription_plan_id' => $proPlan->id,
+            'model'                => 'Pro (Monthly)',
+            'status'               => 'active',
+            'payment_status'       => 'paid',
+            'amount_paid'          => 999,
+            'starts_at'            => now(),
+            'expires_at'           => now()->addDays(30),
+        ]);
+        DietSubscription::create([
+            'user_id'              => $user->id,
+            'child_id'             => $paidChild->id,
+            'subscription_plan_id' => $proPlan->id,
+            'model'                => 'Pro (Quarterly)',
+            'status'               => 'paused',
+            'payment_status'       => 'paid',
+            'amount_paid'          => 2499,
+            'starts_at'            => now(),
+            'expires_at'           => now()->addDays(90),
+        ]);
+
+        $html = $this->actingAs($user)
+            ->get(route('subscription'))
+            ->assertOk()
+            ->getContent();
+
+        $this->assertStringNotContainsString('Your payment for UnpaidKid was successful!', $html);
+        $this->assertSame(1, substr_count($html, 'Your payment for PaidKid was successful!'));
+    }
+
+    public function test_subscription_billing_history_paginates_ten_rows_per_page(): void
+    {
+        $user = User::factory()->create();
+        $plusPlan = $this->createPlusPlan();
+        $child = Child::create([
+            'user_id' => $user->id,
+            'name'    => 'HistKid',
+            'dob'     => now()->subYears(7)->toDateString(),
+            'sex'     => 'boy',
+        ]);
+
+        foreach (range(1, 11) as $i) {
+            DietSubscription::create([
+                'user_id'              => $user->id,
+                'child_id'             => $child->id,
+                'subscription_plan_id' => $plusPlan->id,
+                'model'                => 'Plus (Monthly)',
+                'status'               => 'cancelled',
+                'payment_status'       => 'paid',
+                'amount_paid'          => 799,
+                'starts_at'            => now()->subDays(20 - $i),
+                'expires_at'           => now()->subDays(1),
+            ]);
+        }
+
+        $activeSub = DietSubscription::create([
+            'user_id'              => $user->id,
+            'child_id'             => $child->id,
+            'subscription_plan_id' => $plusPlan->id,
+            'model'                => 'Plus (Monthly)',
+            'status'               => 'active',
+            'payment_status'       => 'paid',
+            'razorpay_order_id'    => 'sub_hist_active',
+            'amount_paid'          => 799,
+            'starts_at'            => now(),
+            'expires_at'           => now()->addDays(29),
+        ]);
+
+        $pageOne = $this->actingAs($user)->get(route('subscription'));
+        $pageOne->assertOk()
+            ->assertSee('Showing 1 to 10 of 12 entries')
+            ->assertSee('history-pagination');
+
+        $pageTwo = $this->actingAs($user)->get(route('subscription', ['page' => 2]));
+        $pageTwo->assertOk()
+            ->assertSee('Showing 11 to 12 of 12 entries')
+            ->assertSee('data-manage-sub="' . $activeSub->id . '"', false);
+    }
 }

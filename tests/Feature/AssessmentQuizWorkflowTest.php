@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\AssessmentOption;
 use App\Models\AssessmentQuestion;
+use App\Models\DietSubscription;
 use App\Models\Nutrition\Child;
 use App\Models\Nutrition\ChildAssessment;
 use App\Models\SubscriptionPlan;
@@ -244,5 +245,143 @@ class AssessmentQuizWorkflowTest extends TestCase
         $this->assertStringContainsString('.panel-assessment .page', $css);
         $this->assertStringContainsString('.panel-assessment .quiz-question-block', $css);
         $this->assertStringContainsString('.panel-assessment .quiz-option', $css);
+    }
+
+    public function test_active_subscription_still_shows_all_assessment_sections_tabs_and_top_score(): void
+    {
+        $user = User::factory()->create();
+        $plan = SubscriptionPlan::firstOrCreate(['slug' => 'basic'], [
+            'name' => 'Basic',
+            'price' => 499,
+            'monthly_price' => 499,
+            'is_active' => true,
+        ]);
+
+        DietSubscription::create([
+            'user_id' => $user->id,
+            'subscription_plan_id' => $plan->id,
+            'model' => 'Basic',
+            'status' => 'active',
+            'payment_status' => 'paid',
+            'amount_paid' => 499,
+            'starts_at' => now(),
+            'expires_at' => now()->addDays(7),
+        ]);
+
+        $order = 0;
+        foreach (array_keys(AssessmentService::SECTORS) as $sector) {
+            for ($i = 1; $i <= 3; $i++) {
+                $order++;
+                $q = AssessmentQuestion::create([
+                    'title' => "{$sector} Q{$i}",
+                    'section' => $sector,
+                    'sort_order' => $order,
+                    'is_active' => true,
+                ]);
+                AssessmentOption::create([
+                    'question_id' => $q->id,
+                    'option_text' => 'Always',
+                    'score' => 5,
+                    'sort_order' => 1,
+                ]);
+            }
+        }
+
+        $response = $this->actingAs($user)
+            ->get(route('user.assessment.index'))
+            ->assertOk()
+            ->assertViewHas('totalQuestions', 18)
+            ->assertSee('id="topTotalScorePct"', false)
+            ->assertSee('id="topTotalPts"', false)
+            ->assertSee('0 / 90 pts')
+            ->assertSee('asmnt-tabs-wrap', false);
+
+        foreach (array_keys(AssessmentService::SECTORS) as $sector) {
+            $response->assertSee($sector)
+                ->assertSee("{$sector} Q3");
+        }
+    }
+
+    public function test_multi_child_assessment_supports_child_selection_filtered_history_and_compare(): void
+    {
+        $this->withoutMiddleware(ValidateCsrfToken::class);
+
+        $parent = User::factory()->create();
+        $otherParent = User::factory()->create();
+
+        $childA = Child::create(['user_id' => $parent->id, 'name' => 'Aarav', 'sex' => 'boy']);
+        $childB = Child::create(['user_id' => $parent->id, 'name' => 'Hemali', 'sex' => 'girl']);
+        $strangerChild = Child::create(['user_id' => $otherParent->id, 'name' => 'Stranger', 'sex' => 'boy']);
+
+        $q = AssessmentQuestion::create([
+            'title' => 'Daily water intake?',
+            'section' => 'Gut & Digestive Health',
+            'sort_order' => 1,
+            'is_active' => true,
+        ]);
+        $optLow = AssessmentOption::create([
+            'question_id' => $q->id,
+            'option_text' => 'Low',
+            'score' => 2,
+            'sort_order' => 1,
+        ]);
+        $optHigh = AssessmentOption::create([
+            'question_id' => $q->id,
+            'option_text' => 'High',
+            'score' => 5,
+            'sort_order' => 2,
+        ]);
+
+        // Selecting Child B renders child pills and sets child_id hidden field to Child B
+        $this->actingAs($parent)
+            ->get(route('user.assessment.index', ['child_id' => $childB->id]))
+            ->assertOk()
+            ->assertSee('Aarav')
+            ->assertSee('Hemali')
+            ->assertSee('value="'.$childB->id.'"', false);
+
+        // Cannot submit assessment for another user's child
+        $this->actingAs($parent)
+            ->post(route('user.assessment.store'), [
+                'child_id' => $strangerChild->id,
+                'answers' => [$q->id => $optHigh->id],
+            ])
+            ->assertSessionHasErrors('child_id');
+
+        // Submit two attempts for Child A and one attempt for Child B
+        $this->actingAs($parent)->post(route('user.assessment.store'), [
+            'child_id' => $childA->id,
+            'answers' => [$q->id => $optLow->id],
+        ])->assertRedirect();
+
+        $this->actingAs($parent)->post(route('user.assessment.store'), [
+            'child_id' => $childA->id,
+            'answers' => [$q->id => $optHigh->id],
+        ])->assertRedirect();
+
+        $this->actingAs($parent)->post(route('user.assessment.store'), [
+            'child_id' => $childB->id,
+            'answers' => [$q->id => $optLow->id],
+        ])->assertRedirect();
+
+        $this->assertDatabaseCount('assessment_attempts', 3);
+        $this->assertSame(2, $childA->quizAttempts()->count());
+        $this->assertSame(1, $childB->quizAttempts()->count());
+
+        // History filtered by Child B only shows 1 attempt and hides Child A's attempts
+        $this->actingAs($parent)
+            ->get(route('user.assessment.history', ['child_id' => $childB->id]))
+            ->assertOk()
+            ->assertViewHas('attempts', fn ($attempts) => $attempts->total() === 1 && $attempts->first()->child_id === $childB->id);
+
+        // Compare works for Child A (2 attempts), and rejects Child B (only 1 attempt)
+        $this->actingAs($parent)
+            ->get(route('user.assessment.compare', ['child_id' => $childA->id]))
+            ->assertOk()
+            ->assertSee('Aarav');
+
+        $this->actingAs($parent)
+            ->get(route('user.assessment.compare', ['child_id' => $childB->id]))
+            ->assertNotFound();
     }
 }

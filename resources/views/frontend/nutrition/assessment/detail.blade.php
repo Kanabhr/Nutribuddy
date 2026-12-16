@@ -14,6 +14,9 @@
       <div class="page-header-left">
         <h1>🔍 Assessment Breakdown</h1>
         <p>
+          @if($attempt->child)
+            <span class="asmnt-child-pill">{{ $attempt->child->sex === 'girl' ? '👧' : '👦' }} {{ $attempt->child->name }}</span> &nbsp;·&nbsp;
+          @endif
           Completed {{ $attempt->completed_at?->format('d M Y, g:i A') }} &nbsp;·&nbsp;
           <strong>{{ $attempt->total_score }} / {{ $attempt->max_score }} pts</strong> &nbsp;·&nbsp;
           <span class="asmnt-level-badge {{ $attempt->resultLevelClass() }} sm">
@@ -99,9 +102,10 @@
     @endforeach
 
     {{-- ACTIONS --}}
+    @php $childParam = $attempt->child_id ? ['child_id' => $attempt->child_id] : []; @endphp
     <div class="asmnt-cta-row fade-in d5">
-      <a href="{{ route('user.assessment.index') }}" class="asmnt-btn-primary">🔄 Retake Assessment</a>
-      <a href="{{ route('user.assessment.history') }}" class="asmnt-btn-outline">📋 View History</a>
+      <a href="{{ route('user.assessment.index', $childParam) }}" class="asmnt-btn-primary">🔄 Retake Assessment</a>
+      <a href="{{ route('user.assessment.history', $childParam) }}" class="asmnt-btn-outline">📋 View History</a>
     </div>
 
   </div>{{-- /page --}}

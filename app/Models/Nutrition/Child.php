@@ -40,6 +40,11 @@ class Child extends Model
         return $this->hasMany(ChildAssessment::class);
     }
 
+    public function quizAttempts()
+    {
+        return $this->hasMany(\App\Models\AssessmentAttempt::class);
+    }
+
     public function checkIns()
     {
         return $this->hasMany(ChildCheckIn::class);

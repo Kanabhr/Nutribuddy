@@ -54,7 +54,7 @@ class InvoiceController extends Controller
             })
             ->latest('placed_at')
             ->latest('id')
-            ->paginate(15)
+            ->paginate(10)
             ->withQueryString();
 
         return view('admin.billing.invoices.index', [

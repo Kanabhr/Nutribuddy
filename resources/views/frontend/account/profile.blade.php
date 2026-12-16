@@ -529,11 +529,33 @@
     background: linear-gradient(to bottom right, #fff, var(--pkl));
 }
 
-.nb-address-grid {
+.panel-personal-info .nb-address-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
-    gap: 32px;
-    margin-top: 32px;
+    grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
+    gap: 22px;
+    padding: 22px !important;
+    margin-top: 0 !important;
+    box-sizing: border-box;
+}
+
+@media (max-width: 640px) {
+    .panel-personal-info .nb-address-grid {
+        grid-template-columns: 1fr;
+        gap: 16px;
+        padding: 16px !important;
+    }
+
+    .panel-personal-info .nb-address-card {
+        padding: 20px !important;
+        border-radius: 20px !important;
+        gap: 14px !important;
+    }
+
+    .panel-personal-info .nb-add-card {
+        min-height: 170px !important;
+        border-radius: 20px !important;
+        padding: 20px !important;
+    }
 }
 
 .nb-address-card {
