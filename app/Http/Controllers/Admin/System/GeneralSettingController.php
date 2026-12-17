@@ -19,34 +19,19 @@ use Illuminate\View\View;
 
 class GeneralSettingController extends Controller
 {
-    public function index(InvoiceNumberService $invoiceNumberService): View
+    public function index(): View
     {
         $settings = [
             'site_name' => (string) Setting::get('site_name', 'NutriBuddy'),
-            'company_name' => (string) Setting::get('company_name', Setting::get('site_name', 'NutriBuddy Kids Pvt. Ltd.')),
+            'website_url' => (string) Setting::get('website_url', config('app.url', 'https://nutribuddy.in')),
             'meta_description' => (string) Setting::get('meta_description', 'Your Health Partner - Premium Nutrition & Wellness Store'),
             'meta_keywords' => (string) Setting::get('meta_keywords', 'nutrition, wellness, health, supplements'),
-            'contact_email' => (string) Setting::get('contact_email', 'admin@nutribuddy.com'),
-            'contact_phone' => (string) Setting::get('contact_phone', '+91 9876543210'),
-            'address' => (string) Setting::get('address', '123 Health St, Wellness City'),
-            'website_url' => (string) Setting::get('website_url', config('app.url', 'https://nutribuddy.in')),
-            'gst_number' => (string) Setting::get('gst_number', ''),
-            'pan_number' => (string) Setting::get('pan_number', ''),
-            'cin_number' => (string) Setting::get('cin_number', ''),
-            'store_state' => (string) Setting::get('store_state', 'Gujarat'),
-            'invoice_prefix' => (string) Setting::get('invoice_prefix', ''),
-            'invoice_next_number' => (string) Setting::get('invoice_next_number', ''),
-            'invoice_preview' => $invoiceNumberService->previewNextInvoiceNumber(),
-            'default_tax_rate_id' => (string) Setting::get('default_tax_rate_id', ''),
             'custom_head_css' => (string) Setting::get('custom_head_css', ''),
             'custom_head_scripts' => (string) Setting::get('custom_head_scripts', ''),
             'custom_body_scripts' => (string) Setting::get('custom_body_scripts', ''),
         ];
 
-        $states = app(StateCityService::class)->checkoutStates();
-        $taxRates = TaxRate::where('is_active', true)->orderBy('sort_order')->orderBy('rate')->get(['id', 'name', 'code', 'rate']);
-
-        return view('admin.system.settings.general', compact('settings', 'states', 'taxRates'));
+        return view('admin.system.settings.general', compact('settings'));
     }
 
     public function update(UpdateGeneralSettingsRequest $request): RedirectResponse
@@ -66,10 +51,6 @@ class GeneralSettingController extends Controller
 
         $settings = [
             'company_name' => $resolved['companyName'] ?? '',
-            'company_phone' => $resolved['companyPhone'] ?? '',
-            'company_email' => $resolved['companyEmail'] ?? '',
-            'company_address' => $resolved['companyAddress'] ?? '',
-            'website_url' => (string) Setting::get('website_url', config('app.url', 'https://nutribuddy.in')),
             'store_state' => $resolved['sellerState'] ?: 'Gujarat',
             'gst_number' => (string) Setting::get('gst_number', ''),
             'pan_number' => (string) Setting::get('pan_number', ''),
@@ -80,10 +61,17 @@ class GeneralSettingController extends Controller
             'default_tax_rate_id' => (string) Setting::get('default_tax_rate_id', ''),
         ];
 
+        $inheritedContact = [
+            'phone' => $resolved['companyPhone'] ?? '',
+            'email' => $resolved['companyEmail'] ?? '',
+            'address' => $resolved['companyAddress'] ?? '',
+            'website' => $resolved['companyWebsite'] ?? '',
+        ];
+
         $states = app(StateCityService::class)->checkoutStates();
         $taxRates = TaxRate::where('is_active', true)->orderBy('sort_order')->orderBy('rate')->get(['id', 'name', 'code', 'rate']);
 
-        return view('admin.system.settings.invoice', compact('settings', 'states', 'taxRates'));
+        return view('admin.system.settings.invoice', compact('settings', 'inheritedContact', 'states', 'taxRates'));
     }
 
     public function updateInvoiceSettings(UpdateInvoiceSettingsRequest $request): RedirectResponse
@@ -190,13 +178,6 @@ class GeneralSettingController extends Controller
         $validated = $request->validated();
 
         Setting::set('phone_login_enabled', $request->has('phone_login_enabled') ? '1' : '0', 'auth');
-        if ($request->has('aisensy_otp_campaign')) {
-            Setting::set(
-                AiSensyService::SETTING_OTP_CAMPAIGN,
-                trim((string) ($validated['aisensy_otp_campaign'] ?? '')),
-                'notifications'
-            );
-        }
         Setting::set('google_login_enabled', $request->has('google_login_enabled') ? '1' : '0', 'auth');
         Setting::set('google_client_id', $validated['google_client_id'] ?? '', 'auth');
         Setting::set('google_client_secret', $validated['google_client_secret'] ?? '', 'auth');

@@ -166,35 +166,41 @@ class InvoiceSettingsAndGstTest extends TestCase
 
     public function test_admin_can_configure_company_gst_and_invoice_number_in_settings_and_administration(): void
     {
-        // Sidebar shows Invoice & Company link under Administration
+        // Sidebar shows Invoice & Company link under Administration without duplicating Contact or General SEO fields
         $this->actingAs($this->admin, 'admin')
             ->get(route('admin.ecommerce.settings.invoice'))
             ->assertOk()
             ->assertSee('Company &amp; Invoice Settings', false)
             ->assertSee('name="company_name"', false)
-            ->assertSee('name="company_address"', false)
-            ->assertSee('name="company_phone"', false)
+            ->assertSee('name="store_state"', false)
             ->assertSee('name="gst_number"', false)
             ->assertSee('name="invoice_prefix"', false)
             ->assertSee('name="invoice_next_number"', false)
+            ->assertDontSee('name="company_phone"', false)
+            ->assertDontSee('name="company_email"', false)
+            ->assertDontSee('name="company_address"', false)
+            ->assertDontSee('name="website_url"', false)
             ->assertSee(route('admin.ecommerce.settings.invoice'));
 
-        // General Settings also exposes GST number & invoice number fields
+        // General Settings must NOT duplicate GST, invoice numbering, company, or contact fields
         $this->actingAs($this->admin, 'admin')
             ->get(route('admin.ecommerce.settings.general'))
             ->assertOk()
-            ->assertSee('name="gst_number"', false)
-            ->assertSee('name="invoice_prefix"', false)
-            ->assertSee('name="invoice_next_number"', false);
+            ->assertSee('name="site_name"', false)
+            ->assertSee('name="website_url"', false)
+            ->assertDontSee('name="gst_number"', false)
+            ->assertDontSee('name="invoice_prefix"', false)
+            ->assertDontSee('name="invoice_next_number"', false)
+            ->assertDontSee('name="company_name"', false)
+            ->assertDontSee('name="store_state"', false)
+            ->assertDontSee('name="contact_phone"', false)
+            ->assertDontSee('name="contact_email"', false)
+            ->assertDontSee('name="address"', false);
 
         // Save Company & Invoice settings via Administration
         $this->actingAs($this->admin, 'admin')
             ->post(route('admin.ecommerce.settings.invoice.update'), [
                 'company_name' => 'NutriBuddy Healthcare Pvt. Ltd.',
-                'company_phone' => '+91 9988776655',
-                'company_email' => 'accounts@nutribuddy.in',
-                'company_address' => '101 Wellness Square, Ahmedabad, Gujarat',
-                'website_url' => 'https://nutribuddy.in',
                 'store_state' => 'Gujarat',
                 'gst_number' => '24aabcn1234a1z9',
                 'pan_number' => 'aabcn1234a',

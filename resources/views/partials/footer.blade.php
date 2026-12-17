@@ -1,12 +1,5 @@
 @php
-    $sideSectionLogo = \App\Models\Setting::get('side_section_logo');
-    $sideSectionLogoExists =
-        $sideSectionLogo && \Illuminate\Support\Facades\Storage::disk('public')->exists($sideSectionLogo);
-    $sideSectionLogoUrl = $sideSectionLogoExists
-        ? asset('storage/' . $sideSectionLogo) .
-        '?v=' .
-        \Illuminate\Support\Facades\Storage::disk('public')->lastModified($sideSectionLogo)
-        : asset('img/logo.png');
+    $brand = \App\Support\StorefrontSettings::resolve();
     $footerProducts = collect();
     if (\Illuminate\Support\Facades\Schema::hasTable('products')) {
         $footerProducts = \App\Models\Product::where('is_active', true)
@@ -18,8 +11,7 @@
 
 <footer class="kiddex-footer">
     <div class="footer-anim">
-        <div class="fa-dot"
-            style="width:300px;height:300px;background:var(--pk);top:-80px;left:-80px;--dur:8s;--del:0s">
+        <div class="fa-dot" style="width:300px;height:300px;background:var(--pk);top:-80px;left:-80px;--dur:8s;--del:0s">
         </div>
         <div class="fa-dot"
             style="width:200px;height:200px;background:var(--pu);bottom:-50px;right:10%;--dur:6s;--del:2s"></div>
@@ -30,44 +22,41 @@
     <div class="footer-widget-area">
         <div class="fw-brand">
             <a href="{{ route('home') }}" class="footer-logo-text">
-                <img src="{{ $sideSectionLogoUrl }}" alt="NutriBuddy"
+                <img src="{{ $brand['logoUrl'] }}" alt="{{ $brand['siteName'] }}"
                     onerror="this.style.display='none';this.nextElementSibling.style.display='inline'">
                 <span
-                    style="display:none;font-family:'Fredoka One',cursive;font-size:1.6rem;color:var(--pk)">NutriBuddy</span>
+                    style="display:none;font-family:'Fredoka One',cursive;font-size:1.6rem;color:var(--pk)">{{ $brand['siteName'] }}</span>
             </a>
+            @if ($brand['description'] !== '')
+                <p class="footer-brand-desc">{{ $brand['description'] }}</p>
+            @endif
             <ul class="footer-contact-list">
                 <li>
                     <span class="fci"><img src="{{ asset('img/location.png') }}" alt=""
                             onerror="this.outerHTML='📍'"></span>
-                    Office No. - 313, Pehel Lakeview, Beside Tragad Underpass, Near Vaishno Devi Circle, Ahmedabad,
-                    Gujarat - 382501
+                    <span>{{ $brand['address'] }}</span>
                 </li>
                 <li>
                     <span class="fci"><img src="{{ asset('img/phone.png') }}" alt=""
                             onerror="this.outerHTML='📞'"></span>
-                    <a
-                        href="tel:{{ preg_replace('/[^0-9+]/', '', \App\Models\Setting::get('side_section_contact_number') ?: '18001234567') }}">{{ \App\Models\Setting::get('side_section_contact_number') ?: '1800-123-4567' }}</a>
+                    <a href="tel:{{ $brand['telHref'] }}">{{ $brand['phone'] }}</a>
                 </li>
                 <li>
                     <span class="fci"><img src="{{ asset('img/email.png') }}" alt=""
                             onerror="this.outerHTML='✉️'"></span>
-                    <a href="mailto:{{ \App\Models\Setting::get('side_section_email') ?: 'hello@nutribuddy.in' }}">{{
-                        \App\Models\Setting::get('side_section_email') ?: 'hello@nutribuddy.in' }}</a>
+                    <a href="mailto:{{ $brand['email'] }}">{{ $brand['email'] }}</a>
                 </li>
             </ul>
             <div class="footer-socials">
-                @php
-                    $socialLinks = json_decode(\App\Models\Setting::get('side_section_social_links', '[]'), true);
-                @endphp
-                @if (!empty($socialLinks))
-                    @foreach ($socialLinks as $link)
-                        @php
-                            $platform = strtolower($link['platform'] ?? '');
-                            $socialIcon = $platform . '.png';
-                        @endphp
-                        <a href="{{ $link['url'] }}" title="{{ ucfirst($link['platform']) }}" target="_blank">
-                            <img src="{{ asset('img/' . $socialIcon) }}" alt="{{ ucfirst($link['platform']) }}"
-                                onerror="this.outerHTML='<span style=\'font-size:1.5rem; color: #fff;\'>🔗</span>'">
+                @if (!empty($brand['socialLinks']))
+                    @foreach ($brand['socialLinks'] as $link)
+                        <a href="{{ $link['url'] }}" title="{{ $link['label'] }}" target="_blank"
+                            rel="noopener noreferrer">
+                            @if ($link['icon'])
+                                <img src="{{ $link['icon'] }}" alt="{{ $link['label'] }}">
+                            @else
+                                <span class="footer-social-monogram">{{ $link['monogram'] }}</span>
+                            @endif
                         </a>
                     @endforeach
                 @else
@@ -155,8 +144,9 @@
 
     <div class="footer-bottom-bar">
         <div class="copyright">
-            © 2026 <a href="{{ route('home') }}">Nutri Buddy Kids</a>. All rights reserved.<br>
-            Created by <a href="https://crescitasoftware.com/" target="_blank" rel="noopener noreferrer">Crescita
+            © {{ now()->year }} <a href="{{ route('home') }}">{{ $brand['siteName'] }}</a>. All rights
+            reserved.<br>
+            Developed by <a href="https://crescitasoftware.com/" target="_blank" rel="noopener noreferrer">Crescita
                 Software</a>.
         </div>
         <ul class="foot-links">
@@ -168,12 +158,14 @@
 </footer>
 
 <script>
-    document.addEventListener('DOMContentLoaded', function () {
+    document.addEventListener('DOMContentLoaded', function() {
         document.querySelectorAll('.newsletterSubscribeForm').forEach(form => {
-            form.addEventListener('submit', async function (event) {
+            form.addEventListener('submit', async function(event) {
                 event.preventDefault();
 
-                const message = form.parentElement?.querySelector('.newsletterSubscribeMessage') || form.querySelector('.newsletterSubscribeMessage');
+                const message = form.parentElement?.querySelector(
+                    '.newsletterSubscribeMessage') || form.querySelector(
+                    '.newsletterSubscribeMessage');
                 const button = form.querySelector('button[type="submit"]');
                 const originalText = button ? button.textContent : '';
                 const formData = new FormData(form);
@@ -194,7 +186,8 @@
                         method: 'POST',
                         headers: {
                             'Accept': 'application/json',
-                            'X-CSRF-TOKEN': form.querySelector('input[name="_token"]')?.value || ''
+                            'X-CSRF-TOKEN': form.querySelector(
+                                'input[name="_token"]')?.value || ''
                         },
                         body: formData
                     });
@@ -204,7 +197,8 @@
                     if (!response.ok) {
                         const errors = payload.errors || {};
                         const firstError = Object.values(errors).flat()[0];
-                        throw new Error(firstError || payload.message || 'Please enter a valid email address.');
+                        throw new Error(firstError || payload.message ||
+                            'Please enter a valid email address.');
                     }
 
                     form.reset();

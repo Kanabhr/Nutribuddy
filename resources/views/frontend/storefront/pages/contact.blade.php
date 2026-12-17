@@ -1,7 +1,8 @@
+@php
+    $brand = \App\Support\StorefrontSettings::resolve();
+@endphp
 @extends('layouts.main')
-@section('title', 'Contact Us – NutriBuddy')
-
-
+@section('title', 'Contact Us – ' . $brand['siteName'])
 
 @section('content')
     <!-- CONTACT HERO -->
@@ -30,7 +31,7 @@
                 <div class="contact-info-details">
                     <h3>Email Us</h3>
                     <p>We're here to help.</p>
-                    <a href="mailto:hello@nutribuddy.in">hello@nutribuddy.in</a>
+                    <a href="mailto:{{ $brand['email'] }}">{{ $brand['email'] }}</a>
                 </div>
             </div>
 
@@ -39,7 +40,7 @@
                 <div class="contact-info-details">
                     <h3>Call Us</h3>
                     <p>Mon - Fri, 9am - 6pm (IST)</p>
-                    <a href="tel:18001234567">1800-123-4567</a>
+                    <a href="tel:{{ $brand['telHref'] }}">{{ $brand['phone'] }}</a>
                 </div>
             </div>
 
@@ -47,7 +48,7 @@
                 <div class="contact-info-icon">🗺️</div>
                 <div class="contact-info-details">
                     <h3>Visit Us</h3>
-                    <p>Office No. - 313, Pehel Lakeview, Beside Tragad Underpass, Near Vaishno Devi Circle, Ahmedabad, Gujarat - 382501</p>
+                    <p>{{ $brand['address'] }}</p>
                 </div>
             </div>
         </div>

@@ -17,20 +17,20 @@ class InvoiceCompanyProfile
         $companyName = (string) (Setting::get('company_name') ?: Setting::get('site_name', 'NutriBuddy'));
 
         $companyAddress = (string) (
-            Setting::get('company_address')
-            ?: (Setting::get('side_section_address')
+            Setting::get('side_section_address')
+            ?: (Setting::get('company_address')
             ?: (Setting::get('address') ?: '42, Wellness Tower, Bengaluru – 560001, Karnataka, India'))
         );
 
         $companyPhone = (string) (
-            Setting::get('company_phone')
-            ?: (Setting::get('side_section_contact_number')
+            Setting::get('side_section_contact_number')
+            ?: (Setting::get('company_phone')
             ?: (Setting::get('contact_phone') ?: '85362536523'))
         );
 
         $companyEmail = (string) (
-            Setting::get('company_email')
-            ?: (Setting::get('side_section_email')
+            Setting::get('side_section_email')
+            ?: (Setting::get('company_email')
             ?: (Setting::get('contact_email') ?: 'nutribuddy@gmail.com'))
         );
 

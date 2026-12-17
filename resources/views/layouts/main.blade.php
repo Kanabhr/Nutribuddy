@@ -1,3 +1,7 @@
+@php
+    $nbBrand = \App\Support\StorefrontSettings::resolve();
+    $nbPushedMeta = trim($__env->yieldPushContent('meta'));
+@endphp
 <!DOCTYPE html>
 <html lang="en">
 
@@ -5,8 +9,14 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="csrf-token" content="{{ csrf_token() }}">
-    <title>@yield('title', 'NutriBuddy')</title>
-    @stack('meta')
+    <title>@yield('title', $nbBrand['siteName'])</title>
+    @if(!str_contains($nbPushedMeta, 'name="description"'))
+        <meta name="description" content="@yield('meta_description', $nbBrand['metaDescription'])">
+    @endif
+    @if(!str_contains($nbPushedMeta, 'name="keywords"') && ($__env->hasSection('meta_keywords') || $nbBrand['metaKeywords'] !== ''))
+        <meta name="keywords" content="@yield('meta_keywords', $nbBrand['metaKeywords'])">
+    @endif
+    {!! $nbPushedMeta !!}
 
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
