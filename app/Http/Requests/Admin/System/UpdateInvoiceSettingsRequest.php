@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests\Admin\System;
 
+use App\Rules\ValidIndianState;
 use Illuminate\Foundation\Http\FormRequest;
 
 class UpdateInvoiceSettingsRequest extends FormRequest
@@ -35,7 +36,7 @@ class UpdateInvoiceSettingsRequest extends FormRequest
             'company_email' => ['nullable', 'email', 'max:255'],
             'company_address' => ['nullable', 'string', 'max:500'],
             'website_url' => ['nullable', 'string', 'max:255'],
-            'store_state' => ['required', 'string', 'max:100'],
+            'store_state' => ['required', 'string', 'max:100', new ValidIndianState()],
             'gst_number' => ['nullable', 'string', 'max:15'],
             'pan_number' => ['nullable', 'string', 'max:50'],
             'cin_number' => ['nullable', 'string', 'max:50'],

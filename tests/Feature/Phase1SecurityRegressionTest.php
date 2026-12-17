@@ -162,7 +162,7 @@ class Phase1SecurityRegressionTest extends TestCase
                 'shipping_name' => 'Parent',
                 'shipping_phone' => '9876543210',
                 'shipping_address_line_1' => '123 Road',
-                'shipping_city' => 'Mumbai',
+                'shipping_city' => 'Mumbai City',
                 'shipping_state' => 'Maharashtra',
                 'shipping_postal_code' => '400001',
             ])

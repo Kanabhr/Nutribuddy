@@ -154,6 +154,12 @@ Route::middleware('auth')->group(function () {
 
     // Keep existing write, JSON, and download endpoints stable.
     Route::post('/personal-info', [UserProfileController::class, 'update'])->name('personal-info.update');
+    Route::post('/personal-info/email/send-otp', [UserProfileController::class, 'sendEmailOtp'])
+        ->middleware('throttle:otp-send')
+        ->name('personal-info.email.send-otp');
+    Route::post('/personal-info/email/verify-otp', [UserProfileController::class, 'verifyEmailOtp'])
+        ->middleware('throttle:otp-verify')
+        ->name('personal-info.email.verify-otp');
     Route::post('/personal-info/refund-payout', [UserProfileController::class, 'updateRefundPayout'])->name('personal-info.refund-payout.update');
     Route::post('/child-profile', [ChildProfileController::class, 'store'])->name('child-profile.store');
     Route::get('/diet-subscriptions/{subscription}/invoice-download', [DietSubscriptionInvoiceController::class, 'download'])->name('diet-subscriptions.invoice-download');

@@ -2,6 +2,9 @@
 
 namespace App\Http\Requests\Frontend;
 
+use App\Rules\ValidCityForState;
+use App\Rules\ValidIndianState;
+use App\Services\Checkout\StateCityService;
 use App\Support\PhoneNumber;
 use Illuminate\Foundation\Http\FormRequest;
 
@@ -29,8 +32,8 @@ class InitiateProductSubscriptionRequest extends FormRequest
             'billing_phone' => ['required_without:billing_address_id', 'nullable', 'string', 'regex:/^91[0-9]{10}$/'],
             'billing_address_line_1' => ['required_without:billing_address_id', 'nullable', 'string', 'max:255'],
             'billing_address_line_2' => ['nullable', 'string', 'max:255'],
-            'billing_city' => ['required_without:billing_address_id', 'nullable', 'string', 'max:100'],
-            'billing_state' => ['required_without:billing_address_id', 'nullable', 'string', 'max:100'],
+            'billing_city' => ['required_without:billing_address_id', 'nullable', 'string', 'max:100', new ValidCityForState('billing_state')],
+            'billing_state' => ['required_without:billing_address_id', 'nullable', 'string', 'max:100', new ValidIndianState()],
             'billing_postal_code' => ['required_without:billing_address_id', 'nullable', 'string', 'regex:/^[0-9]{6}$/'],
 
             // Shipping address (optional if same as billing)
@@ -41,8 +44,8 @@ class InitiateProductSubscriptionRequest extends FormRequest
             'shipping_phone' => [$shippingSameAsBilling ? 'nullable' : 'required_without:address_id', 'nullable', 'string', 'regex:/^91[0-9]{10}$/'],
             'shipping_address_line_1' => [$shippingSameAsBilling ? 'nullable' : 'required_without:address_id', 'nullable', 'string', 'max:255'],
             'shipping_address_line_2' => ['nullable', 'string', 'max:255'],
-            'shipping_city' => [$shippingSameAsBilling ? 'nullable' : 'required_without:address_id', 'nullable', 'string', 'max:100'],
-            'shipping_state' => [$shippingSameAsBilling ? 'nullable' : 'required_without:address_id', 'nullable', 'string', 'max:100'],
+            'shipping_city' => [$shippingSameAsBilling ? 'nullable' : 'required_without:address_id', 'nullable', 'string', 'max:100', new ValidCityForState('shipping_state')],
+            'shipping_state' => [$shippingSameAsBilling ? 'nullable' : 'required_without:address_id', 'nullable', 'string', 'max:100', new ValidIndianState()],
             'shipping_postal_code' => [$shippingSameAsBilling ? 'nullable' : 'required_without:address_id', 'nullable', 'string', 'regex:/^[0-9]{6}$/'],
         ];
     }
@@ -88,6 +91,22 @@ class InitiateProductSubscriptionRequest extends FormRequest
         if ($this->has('customer_gstin')) {
             $gst = strtoupper(trim((string) $this->input('customer_gstin')));
             $this->merge(['customer_gstin' => $gst !== '' ? $gst : null]);
+        }
+
+        $location = app(StateCityService::class);
+        foreach ([['billing_state', 'billing_city'], ['shipping_state', 'shipping_city']] as [$sField, $cField]) {
+            if ($this->filled($sField)) {
+                $stateInfo = $location->resolveStateInfo((string) $this->input($sField));
+                if ($stateInfo) {
+                    $updates[$sField] = $stateInfo['name'];
+                    if ($this->filled($cField)) {
+                        $updates[$cField] = $location->resolveCanonicalCity($stateInfo['name'], (string) $this->input($cField))
+                            ?? trim((string) $this->input($cField));
+                    }
+                    $this->merge($updates ?? []);
+                    $updates = [];
+                }
+            }
         }
     }
 

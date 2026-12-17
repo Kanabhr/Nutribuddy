@@ -273,9 +273,9 @@ class CheckoutFlowTest extends TestCase
             'label' => 'Home',
             'full_name' => 'Priya Sharma',
             'address_line_1' => '42 Sunshine Residency',
-            'city' => 'Noida',
+            'city' => 'Lucknow',
             'state' => 'Uttar Pradesh',
-            'postal_code' => '201301',
+            'postal_code' => '226001',
             'country' => 'India',
         ];
 

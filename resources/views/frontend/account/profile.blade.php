@@ -130,12 +130,16 @@
             <div class="row-icon" style="background:var(--skl)">📧</div>
             <div class="row-content">
               <div class="row-label">Email Address</div>
-              <div class="row-value">{{ $user->email ?: 'Not provided' }}</div>
+              <div class="row-value {{ $user->email ? '' : 'empty' }}" id="profileEmailDisplay">{{ $user->email ?: 'Not provided' }}</div>
             </div>
-            @if($user->email)
-              <span class="row-chip chip-done">✓ Verified</span>
+            @if($user->email && $user->email_verified_at)
+              <span class="row-chip chip-done" style="margin-right:6px;">✓ Verified</span>
+              <span class="row-chip chip-add" onclick="openEmailOtpModal()" style="cursor:pointer;">Edit</span>
+            @elseif($user->email)
+              <span class="row-chip chip-warn" style="margin-right:6px;">⚠ Unverified</span>
+              <span class="row-chip chip-add" onclick="openEmailOtpModal()" style="cursor:pointer;">Verify / Edit</span>
             @else
-              <span class="row-chip chip-warn" onclick="openModal()" style="cursor:pointer">+ Add</span>
+              <span class="row-chip chip-warn" onclick="openEmailOtpModal()" style="cursor:pointer;">+ Add &amp; Verify</span>
             @endif
           </div>
           <div class="info-row">
@@ -357,6 +361,43 @@
   </div><!-- /page -->
 </div><!-- /main -->
 
+<!-- ── VERIFY / EDIT EMAIL OTP MODAL ── -->
+<div class="modal-backdrop" id="emailOtpModal" style="display:none;align-items:center;justify-content:center;">
+  <div class="modal" style="max-width:440px;">
+    <div class="modal-header">
+      <h3>{{ $user->email ? 'Update / Verify Email Address' : 'Add & Verify Email Address' }}</h3>
+      <div class="modal-close" onclick="closeEmailOtpModal()">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+      </div>
+    </div>
+    <p style="font-size:0.84rem;color:var(--muted);margin:0 0 14px;line-height:1.45;">
+      We’ll send a 6-digit verification code to confirm ownership of your email address.
+    </p>
+
+    <div class="form-group full" style="margin-bottom:14px;">
+      <label class="form-label" for="otpTargetEmail">Email Address *</label>
+      <input type="email" class="form-input" id="otpTargetEmail" placeholder="you@example.com" value="{{ $user->email ?? '' }}">
+    </div>
+
+    <div id="emailOtpCodeWrap" style="display:none;margin-bottom:14px;">
+      <label class="form-label" for="emailOtpCodeInput">6-Digit Email OTP *</label>
+      <input type="tel" class="form-input" id="emailOtpCodeInput" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" placeholder="Enter 6-digit code" autocomplete="one-time-code" style="letter-spacing:4px;font-weight:800;font-size:1.05rem;">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-top:6px;">
+        <span id="emailOtpHintText" style="font-size:0.78rem;color:#059669;font-weight:700;"></span>
+        <button type="button" id="btnResendEmailOtp" onclick="sendProfileEmailOtp()" style="background:none;border:0;color:#7c3aed;font-weight:800;font-size:0.78rem;cursor:pointer;padding:0;">Resend OTP</button>
+      </div>
+    </div>
+
+    <div id="emailOtpError" style="display:none;color:#dc2626;background:#fef2f2;border:1px solid #fecaca;border-radius:8px;padding:8px 10px;font-size:0.82rem;font-weight:700;margin-bottom:12px;"></div>
+
+    <div class="modal-btns">
+      <button type="button" class="m-btn-cancel" onclick="closeEmailOtpModal()">Cancel</button>
+      <button type="button" class="m-btn-save" id="btnSendEmailOtp" onclick="sendProfileEmailOtp()">Send OTP</button>
+      <button type="button" class="m-btn-save" id="btnVerifyEmailOtp" onclick="verifyProfileEmailOtp()" style="display:none;">Verify &amp; Save Email</button>
+    </div>
+  </div>
+</div>
+
 <!-- ── COD REFUND PAYOUT MODAL ── -->
 <div class="modal-backdrop" id="refundPayoutModal" style="display:none;align-items:center;justify-content:center;">
   <div class="modal" style="max-width:480px;">
@@ -462,11 +503,19 @@
       </div>
       <div class="form-group full">
         <label class="form-label">Email Address</label>
-        @if($user->email)
-          <input type="email" class="form-input" id="editEmail" placeholder="Email" value="{{ $user->email }}" readonly style="opacity:0.7;cursor:not-allowed">
-        @else
-          <input type="email" class="form-input" id="editEmail" placeholder="Add your email address" value="">
-        @endif
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 12px;border:1.5px solid #e2e8f0;border-radius:10px;background:#f8fafc;">
+          <div>
+            <div style="font-weight:700;color:#0f172a;font-size:0.9rem;">{{ $user->email ?: 'Not added yet' }}</div>
+            @if($user->email && $user->email_verified_at)
+              <span style="font-size:0.75rem;color:#059669;font-weight:700;">✓ Verified</span>
+            @elseif($user->email)
+              <span style="font-size:0.75rem;color:#d97706;font-weight:700;">⚠ Unverified — OTP confirmation required</span>
+            @endif
+          </div>
+          <button type="button" onclick="closeModal(); openEmailOtpModal();" style="border:1.5px solid #7c3aed;background:#fff;color:#7c3aed;border-radius:8px;padding:6px 12px;font-weight:700;font-size:0.8rem;cursor:pointer;white-space:nowrap;">
+            {{ $user->email ? ($user->email_verified_at ? 'Change Email' : 'Verify / Edit') : 'Add Email' }}
+          </button>
+        </div>
       </div>
       <div class="form-group">
         <label class="form-label">Phone Number</label>
@@ -882,10 +931,6 @@ function saveProfile(){
     const formData = new FormData();
     formData.append('first_name', document.getElementById('editFirstName').value.trim());
     formData.append('last_name', document.getElementById('editLastName').value.trim());
-    const emailEl = document.getElementById('editEmail');
-    if (emailEl && !emailEl.readOnly && emailEl.value.trim()) {
-        formData.append('email', emailEl.value.trim());
-    }
     formData.append('phone', document.getElementById('editPhone').value.trim());
     formData.append('dob', document.getElementById('editDob').value);
     formData.append('gender', document.getElementById('editGender').value);
@@ -957,7 +1002,130 @@ document.addEventListener('DOMContentLoaded', function() {
 
     const modalInput = document.getElementById('modalAvatarInput');
     if (modalInput) modalInput.addEventListener('change', (e) => handleAvatarSelect(e, 'modalAvatarPreview'));
+
+    const emailOtpModal = document.getElementById('emailOtpModal');
+    if (emailOtpModal) {
+        emailOtpModal.addEventListener('click', function (e) {
+            if (e.target === this) closeEmailOtpModal();
+        });
+    }
+    const emailOtpCodeInput = document.getElementById('emailOtpCodeInput');
+    if (emailOtpCodeInput) {
+        emailOtpCodeInput.addEventListener('input', function () {
+            this.value = this.value.replace(/\D/g, '').slice(0, 6);
+        });
+    }
 });
+
+function openEmailOtpModal() {
+    const modal = document.getElementById('emailOtpModal');
+    const errEl = document.getElementById('emailOtpError');
+    const codeWrap = document.getElementById('emailOtpCodeWrap');
+    const sendBtn = document.getElementById('btnSendEmailOtp');
+    const verifyBtn = document.getElementById('btnVerifyEmailOtp');
+    const codeInput = document.getElementById('emailOtpCodeInput');
+    if (errEl) { errEl.style.display = 'none'; errEl.textContent = ''; }
+    if (codeWrap) codeWrap.style.display = 'none';
+    if (codeInput) codeInput.value = '';
+    if (sendBtn) { sendBtn.style.display = 'inline-flex'; sendBtn.disabled = false; sendBtn.textContent = 'Send OTP'; }
+    if (verifyBtn) { verifyBtn.style.display = 'none'; verifyBtn.disabled = false; }
+    if (modal) modal.style.display = 'flex';
+}
+
+function closeEmailOtpModal() {
+    const modal = document.getElementById('emailOtpModal');
+    if (modal) modal.style.display = 'none';
+}
+
+async function sendProfileEmailOtp() {
+    const emailEl = document.getElementById('otpTargetEmail');
+    const errEl = document.getElementById('emailOtpError');
+    const codeWrap = document.getElementById('emailOtpCodeWrap');
+    const hintEl = document.getElementById('emailOtpHintText');
+    const sendBtn = document.getElementById('btnSendEmailOtp');
+    const verifyBtn = document.getElementById('btnVerifyEmailOtp');
+    const email = (emailEl?.value || '').trim();
+
+    if (errEl) { errEl.style.display = 'none'; errEl.textContent = ''; }
+    if (!email) {
+        if (errEl) { errEl.textContent = 'Please enter a valid email address.'; errEl.style.display = 'block'; }
+        emailEl?.focus();
+        return;
+    }
+
+    if (sendBtn) { sendBtn.disabled = true; sendBtn.textContent = 'Sending OTP...'; }
+
+    try {
+        const res = await fetch('{{ route("personal-info.email.send-otp") }}', {
+            method: 'POST',
+            headers: {
+                'X-CSRF-TOKEN': _csrf,
+                'Accept': 'application/json',
+                'Content-Type': 'application/json',
+            },
+            body: JSON.stringify({ email }),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+            const firstErr = data.errors ? Object.values(data.errors).flat()[0] : null;
+            if (errEl) { errEl.textContent = firstErr || data.message || 'Unable to send OTP.'; errEl.style.display = 'block'; }
+            return;
+        }
+
+        if (codeWrap) codeWrap.style.display = 'block';
+        if (hintEl) hintEl.textContent = 'Code sent to ' + email;
+        if (sendBtn) sendBtn.style.display = 'none';
+        if (verifyBtn) verifyBtn.style.display = 'inline-flex';
+        document.getElementById('emailOtpCodeInput')?.focus();
+        nbToast(data.message || 'Verification code sent!', 'success');
+    } catch (e) {
+        if (errEl) { errEl.textContent = 'Network error while sending OTP.'; errEl.style.display = 'block'; }
+    } finally {
+        if (sendBtn) { sendBtn.disabled = false; sendBtn.textContent = 'Send OTP'; }
+    }
+}
+
+async function verifyProfileEmailOtp() {
+    const email = (document.getElementById('otpTargetEmail')?.value || '').trim();
+    const otp = (document.getElementById('emailOtpCodeInput')?.value || '').trim();
+    const errEl = document.getElementById('emailOtpError');
+    const verifyBtn = document.getElementById('btnVerifyEmailOtp');
+
+    if (errEl) { errEl.style.display = 'none'; errEl.textContent = ''; }
+    if (!/^[0-9]{6}$/.test(otp)) {
+        if (errEl) { errEl.textContent = 'Please enter the 6-digit verification code.'; errEl.style.display = 'block'; }
+        document.getElementById('emailOtpCodeInput')?.focus();
+        return;
+    }
+
+    if (verifyBtn) { verifyBtn.disabled = true; verifyBtn.textContent = 'Verifying...'; }
+
+    try {
+        const res = await fetch('{{ route("personal-info.email.verify-otp") }}', {
+            method: 'POST',
+            headers: {
+                'X-CSRF-TOKEN': _csrf,
+                'Accept': 'application/json',
+                'Content-Type': 'application/json',
+            },
+            body: JSON.stringify({ email, otp }),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+            const firstErr = data.errors ? Object.values(data.errors).flat()[0] : null;
+            if (errEl) { errEl.textContent = firstErr || data.message || 'Verification failed.'; errEl.style.display = 'block'; }
+            return;
+        }
+
+        closeEmailOtpModal();
+        nbToast(data.message || 'Email verified & saved!', 'success');
+        setTimeout(() => window.location.reload(), 900);
+    } catch (e) {
+        if (errEl) { errEl.textContent = 'Network error while verifying code.'; errEl.style.display = 'block'; }
+    } finally {
+        if (verifyBtn) { verifyBtn.disabled = false; verifyBtn.textContent = 'Verify & Save Email'; }
+    }
+}
 
 // Address management is now on dedicated pages.
 // Only setDefaultAddress and deleteAddress remain here.

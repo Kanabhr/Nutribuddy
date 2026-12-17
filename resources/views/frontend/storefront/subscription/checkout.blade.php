@@ -92,8 +92,9 @@
                                 </div>
                                 <div>
                                     <label style="display:block;font-size:0.82rem;font-weight:700;color:#475569;margin-bottom:4px;">City / District *</label>
-                                    <input type="text" name="billing_city" id="newBillingCity" list="billingCityDatalist" placeholder="Type or pick city" @if($addresses->isEmpty()) required @endif style="width:100%;padding:10px 12px;border:1.5px solid #cbd5e1;border-radius:8px;font-size:0.9rem;">
-                                    <datalist id="billingCityDatalist"></datalist>
+                                    <select name="billing_city" id="newBillingCity" disabled style="width:100%;padding:10px 12px;border:1.5px solid #cbd5e1;border-radius:8px;font-size:0.9rem;background:#fff;">
+                                        <option value="">Select State First</option>
+                                    </select>
                                 </div>
                                 <div>
                                     <label style="display:block;font-size:0.82rem;font-weight:700;color:#475569;margin-bottom:4px;">Pincode *</label>
@@ -169,8 +170,9 @@
                                 </div>
                                 <div>
                                     <label style="display:block;font-size:0.82rem;font-weight:700;color:#475569;margin-bottom:4px;">City / District *</label>
-                                    <input type="text" name="shipping_city" id="newShippingCity" list="shippingCityDatalist" placeholder="Type or pick city" style="width:100%;padding:10px 12px;border:1.5px solid #cbd5e1;border-radius:8px;font-size:0.9rem;">
-                                    <datalist id="shippingCityDatalist"></datalist>
+                                    <select name="shipping_city" id="newShippingCity" disabled style="width:100%;padding:10px 12px;border:1.5px solid #cbd5e1;border-radius:8px;font-size:0.9rem;background:#fff;">
+                                        <option value="">Select State First</option>
+                                    </select>
                                 </div>
                                 <div>
                                     <label style="display:block;font-size:0.82rem;font-weight:700;color:#475569;margin-bottom:4px;">Pincode *</label>
@@ -388,6 +390,11 @@
             newFieldsEl.querySelectorAll(requiredSelector).forEach(el => {
                 el.required = useNew;
             });
+            const bState = newFieldsEl.querySelector('select[name$="_state"]');
+            const bCity = newFieldsEl.querySelector('select[name$="_city"]');
+            if (useNew && bCity && bState && !bState.value) {
+                bCity.disabled = true;
+            }
             refreshActiveGstState();
         };
         toggleEl.addEventListener('change', sync);
@@ -404,9 +411,14 @@
             const useNewShip = !newAddrToggle || newAddrToggle.checked || !savedList;
             newAddrFields?.querySelectorAll('input, select').forEach(el => { el.disabled = !useNewShip; });
             if (useNewShip) {
-                newAddrFields?.querySelectorAll('input[name="shipping_name"],input[name="shipping_phone"],input[name="shipping_address_line_1"],input[name="shipping_city"],select[name="shipping_state"],input[name="shipping_postal_code"]').forEach(el => {
+                newAddrFields?.querySelectorAll('input[name="shipping_name"],input[name="shipping_phone"],input[name="shipping_address_line_1"],select[name="shipping_city"],select[name="shipping_state"],input[name="shipping_postal_code"]').forEach(el => {
                     el.required = true;
                 });
+                const sState = document.getElementById('newShippingState');
+                const sCity = document.getElementById('newShippingCity');
+                if (sCity && sState && !sState.value) {
+                    sCity.disabled = true;
+                }
             }
         }
         refreshActiveGstState();
@@ -416,43 +428,66 @@
         newBillingToggle,
         savedBillingList,
         newBillingFields,
-        'input[name="billing_name"],input[name="billing_phone"],input[name="billing_address_line_1"],input[name="billing_city"],select[name="billing_state"],input[name="billing_postal_code"]'
+        'input[name="billing_name"],input[name="billing_phone"],input[name="billing_address_line_1"],select[name="billing_city"],select[name="billing_state"],input[name="billing_postal_code"]'
     );
     bindAddressBlock(
         newAddrToggle,
         savedList,
         newAddrFields,
-        'input[name="shipping_name"],input[name="shipping_phone"],input[name="shipping_address_line_1"],input[name="shipping_city"],select[name="shipping_state"],input[name="shipping_postal_code"]'
+        'input[name="shipping_name"],input[name="shipping_phone"],input[name="shipping_address_line_1"],select[name="shipping_city"],select[name="shipping_state"],input[name="shipping_postal_code"]'
     );
 
     const citiesUrlTemplate = @json(route('checkout.cities', ['stateCode' => '__STATE__']));
-    async function populateSubCityList(selectId, datalistId) {
-        const sel = document.getElementById(selectId);
-        const list = document.getElementById(datalistId);
-        if (!sel || !list) return;
+    async function populateSubCityList(stateSelectId, citySelectId) {
+        const sel = document.getElementById(stateSelectId);
+        const citySel = document.getElementById(citySelectId);
+        if (!sel || !citySel) return;
         const opt = sel.options[sel.selectedIndex];
         const code = opt?.dataset?.code || sel.value;
-        list.innerHTML = '';
-        if (!code) return;
+        citySel.innerHTML = '';
+        if (!code) {
+            const ph = document.createElement('option');
+            ph.value = '';
+            ph.textContent = 'Select State First';
+            citySel.appendChild(ph);
+            citySel.disabled = true;
+            return;
+        }
+        const loadingOpt = document.createElement('option');
+        loadingOpt.value = '';
+        loadingOpt.textContent = 'Loading cities...';
+        citySel.appendChild(loadingOpt);
+        citySel.disabled = true;
         try {
             const res = await fetch(citiesUrlTemplate.replace('__STATE__', encodeURIComponent(code)), { headers: { 'Accept': 'application/json' } });
-            if (!res.ok) return;
+            if (!res.ok) throw new Error('City load failed');
             const payload = await res.json();
-            (payload.cities || []).forEach(c => {
+            const cities = Array.isArray(payload.cities) ? payload.cities : [];
+            citySel.innerHTML = '';
+            const defaultOpt = document.createElement('option');
+            defaultOpt.value = '';
+            defaultOpt.textContent = cities.length ? 'Select City / District' : 'No cities found';
+            citySel.appendChild(defaultOpt);
+            cities.forEach(c => {
                 const o = document.createElement('option');
                 o.value = c;
-                list.appendChild(o);
+                o.textContent = c;
+                citySel.appendChild(o);
             });
-        } catch (_) {}
+            citySel.disabled = cities.length === 0;
+        } catch (_) {
+            citySel.innerHTML = '<option value="">Unable to load cities</option>';
+            citySel.disabled = true;
+        }
     }
 
     document.getElementById('newBillingState')?.addEventListener('change', () => {
         refreshActiveGstState();
-        populateSubCityList('newBillingState', 'billingCityDatalist');
+        populateSubCityList('newBillingState', 'newBillingCity');
     });
     document.getElementById('newShippingState')?.addEventListener('change', () => {
         refreshActiveGstState();
-        populateSubCityList('newShippingState', 'shippingCityDatalist');
+        populateSubCityList('newShippingState', 'newShippingCity');
     });
 
     sameAsBillingToggle?.addEventListener('change', syncShippingVisibility);

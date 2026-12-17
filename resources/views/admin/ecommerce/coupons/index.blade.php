@@ -119,6 +119,13 @@
                         <label class="form-check-label m-0" for="createCouponActive">Active</label>
                     </div>
                 </div>
+                <div class="col-md-3 d-flex align-items-end">
+                    <input type="hidden" name="is_featured" value="0">
+                    <div class="form-check form-switch d-flex align-items-center gap-2 p-0 mb-8">
+                        <input class="form-check-input m-0 float-none" type="checkbox" value="1" name="is_featured" id="createCouponFeatured">
+                        <label class="form-check-label m-0" for="createCouponFeatured">Featured on Product Page</label>
+                    </div>
+                </div>
                 <div class="col-12">
                     <button type="submit" class="btn btn-primary-600">Create Coupon</button>
                 </div>
@@ -171,6 +178,9 @@
                                     <div class="d-flex flex-column">
                                         <span class="text-md fw-bold text-primary-600">{{ $coupon->code }}</span>
                                         <small class="text-secondary-light">{{ $coupon->name ?? 'No Name' }}</small>
+                                        @if ($coupon->is_featured)
+                                            <span class="badge bg-primary-100 text-primary-600 w-fit px-2 mt-1">Featured on PDP</span>
+                                        @endif
                                     </div>
                                 </td>
                                 <td>
@@ -226,6 +236,7 @@
                                             data-starts_at="{{ $coupon->starts_at ? $coupon->starts_at->timezone(config('app.timezone'))->format('Y-m-d') : '' }}"
                                             data-ends_at="{{ $coupon->ends_at ? $coupon->ends_at->timezone(config('app.timezone'))->format('Y-m-d') : '' }}"
                                             data-is_active="{{ $coupon->is_active }}"
+                                            data-is_featured="{{ $coupon->is_featured ? '1' : '0' }}"
                                             data-action="{{ route('admin.ecommerce.coupons.update', $coupon) }}">
                                             <iconify-icon icon="lucide:edit"></iconify-icon> Edit
                                         </button>
@@ -359,11 +370,20 @@
                                     <input type="date" name="ends_at" id="edit_coupon_ends_at" class="form-control">
                                 </div>
                             </div>
-                            <div class="col-12 d-flex justify-content-end mt-4">
-                                <input type="hidden" name="is_active" value="0">
-                                <div class="form-check form-switch d-flex align-items-center gap-2 p-0 m-0">
-                                    <input class="form-check-input m-0 float-none" type="checkbox" name="is_active" value="1" id="edit_coupon_is_active">
-                                    <label class="form-check-label m-0" for="edit_coupon_is_active">Active</label>
+                            <div class="col-12 d-flex justify-content-end gap-4 mt-4">
+                                <div>
+                                    <input type="hidden" name="is_featured" value="0">
+                                    <div class="form-check form-switch d-flex align-items-center gap-2 p-0 m-0">
+                                        <input class="form-check-input m-0 float-none" type="checkbox" name="is_featured" value="1" id="edit_coupon_is_featured">
+                                        <label class="form-check-label m-0" for="edit_coupon_is_featured">Featured on Product Page</label>
+                                    </div>
+                                </div>
+                                <div>
+                                    <input type="hidden" name="is_active" value="0">
+                                    <div class="form-check form-switch d-flex align-items-center gap-2 p-0 m-0">
+                                        <input class="form-check-input m-0 float-none" type="checkbox" name="is_active" value="1" id="edit_coupon_is_active">
+                                        <label class="form-check-label m-0" for="edit_coupon_is_active">Active</label>
+                                    </div>
                                 </div>
                             </div>
                         </div>
