@@ -218,15 +218,15 @@
                                     <div class="form-group">
                                         <label>State *</label>
                                         <div class="checkout-combobox">
-                                            <input type="text" id="stateField" placeholder="Type or select state" autocomplete="off" data-old-state="{{ old('state') }}">
+                                            <input type="text" id="stateField" placeholder="Select State" readonly autocomplete="off" data-old-state="{{ old('state') }}" style="cursor:pointer;">
                                             <input type="hidden" id="stateCodeField">
                                             <div class="checkout-combobox-menu" id="stateDropdown" hidden></div>
                                         </div>
                                     </div>
                                     <div class="form-group">
-                                        <label>City *</label>
+                                        <label>City / District *</label>
                                         <div class="checkout-combobox checkout-city-select-wrap">
-                                            <input type="text" id="cityField" placeholder="Select state first" autocomplete="off" data-old-city="{{ old('city') }}" disabled>
+                                            <input type="text" id="cityField" placeholder="Select State First" readonly autocomplete="off" data-old-city="{{ old('city') }}" disabled style="cursor:pointer;">
                                             <div class="checkout-combobox-menu" id="cityDropdown" hidden></div>
                                             <span class="checkout-city-spinner" id="citySpinner" aria-hidden="true"></span>
                                         </div>
@@ -320,15 +320,15 @@
                                     <div class="form-group">
                                         <label>State *</label>
                                         <div class="checkout-combobox">
-                                            <input type="text" id="shipStateField" placeholder="Type or select state" autocomplete="off">
+                                            <input type="text" id="shipStateField" placeholder="Select State" readonly autocomplete="off" style="cursor:pointer;">
                                             <input type="hidden" id="shipStateCodeField">
                                             <div class="checkout-combobox-menu" id="shipStateDropdown" hidden></div>
                                         </div>
                                     </div>
                                     <div class="form-group">
-                                        <label>City *</label>
+                                        <label>City / District *</label>
                                         <div class="checkout-combobox checkout-city-select-wrap">
-                                            <input type="text" id="shipCityField" placeholder="Select state first" autocomplete="off" disabled>
+                                            <input type="text" id="shipCityField" placeholder="Select State First" readonly autocomplete="off" disabled style="cursor:pointer;">
                                             <div class="checkout-combobox-menu" id="shipCityDropdown" hidden></div>
                                             <span class="checkout-city-spinner" id="shipCitySpinner" aria-hidden="true"></span>
                                         </div>

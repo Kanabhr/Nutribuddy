@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests\Admin\System;
 
+use App\Rules\ValidIndianState;
 use Illuminate\Foundation\Http\FormRequest;
 
 class UpdateGeneralSettingsRequest extends FormRequest
@@ -41,7 +42,7 @@ class UpdateGeneralSettingsRequest extends FormRequest
             'gst_number' => ['nullable', 'string', 'max:15'],
             'pan_number' => ['nullable', 'string', 'max:50'],
             'cin_number' => ['nullable', 'string', 'max:50'],
-            'store_state' => ['nullable', 'string', 'max:100'],
+            'store_state' => ['nullable', 'string', 'max:100', new ValidIndianState()],
             'invoice_prefix' => ['nullable', 'string', 'max:11', 'regex:/^[A-Z0-9\/-]*$/'],
             'invoice_next_number' => ['nullable', 'integer', 'min:1', 'max:99999999'],
             'default_tax_rate_id' => ['nullable', 'integer', 'exists:tax_rates,id'],

@@ -621,10 +621,11 @@ class ProductDetailViewService
         $tier2Pct = max(0, (int) Setting::get('bulk_tier_2_percent', config('storefront.offers.bulk_tier_2_percent', 10)));
 
         $activeCoupons = Cache::remember(
-            'storefront.pdp.active_coupons.'.StorefrontCache::pdpVersion(),
+            'storefront.pdp.featured_coupons.'.StorefrontCache::pdpVersion(),
             now()->addMinutes(5),
             fn () => Coupon::query()
                 ->where('is_active', true)
+                ->where('is_featured', true)
                 ->whereNull('user_id')
                 ->orderByDesc('discount_value')
                 ->get()

@@ -100,19 +100,21 @@ class AppServiceProvider extends ServiceProvider
 
         RateLimiter::for('otp-send', function (Request $request) {
             $phone = preg_replace('/\D+/', '', (string) $request->input('phone'));
+            $email = Str::lower(trim((string) $request->input('email')));
 
             return [
                 Limit::perMinute(8)->by('otp-send:ip:'.$request->ip()),
-                Limit::perMinute(3)->by('otp-send:phone:'.($phone ?: $request->ip())),
+                Limit::perMinute(3)->by('otp-send:target:'.($phone ?: ($email ?: $request->ip()))),
             ];
         });
 
         RateLimiter::for('otp-verify', function (Request $request) {
             $phone = preg_replace('/\D+/', '', (string) $request->input('phone'));
+            $email = Str::lower(trim((string) $request->input('email')));
 
             return [
                 Limit::perMinute(15)->by('otp-verify:ip:'.$request->ip()),
-                Limit::perMinute(8)->by('otp-verify:phone:'.($phone ?: $request->ip())),
+                Limit::perMinute(8)->by('otp-verify:target:'.($phone ?: ($email ?: $request->ip()))),
             ];
         });
 

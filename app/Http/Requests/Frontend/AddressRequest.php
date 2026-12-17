@@ -2,6 +2,8 @@
 
 namespace App\Http\Requests\Frontend;
 
+use App\Rules\ValidCityForState;
+use App\Rules\ValidIndianState;
 use App\Services\Checkout\StateCityService;
 use App\Support\PhoneNumber;
 use Illuminate\Foundation\Http\FormRequest;
@@ -60,31 +62,13 @@ abstract class AddressRequest extends FormRequest
                 'required',
                 'string',
                 'max:100',
-                function (string $attribute, mixed $value, \Closure $fail) use ($stateCityService): void {
-                    if (! $this->boolean('enforce_catalog_city')) {
-                        return;
-                    }
-                    $stateInfo = $stateCityService->resolveStateInfo((string) $this->input('state'));
-                    if (! $stateInfo) {
-                        return;
-                    }
-                    $cities = $stateCityService->checkoutCitiesForState($stateInfo['code']) ?? [];
-                    $cityNeedle = trim((string) $value);
-                    $exists = collect($cities)->contains(fn (string $c) => strcasecmp($c, $cityNeedle) === 0);
-                    if (! $exists) {
-                        $fail('Please select a valid city / district from the list for the selected state.');
-                    }
-                },
+                new ValidCityForState('state'),
             ],
             'state' => [
                 'required',
                 'string',
                 'max:100',
-                function (string $attribute, mixed $value, \Closure $fail) use ($stateCityService): void {
-                    if (! $stateCityService->resolveStateInfo((string) $value)) {
-                        $fail('Please select a valid state from the list.');
-                    }
-                },
+                new ValidIndianState(),
             ],
             'postal_code' => ['required', 'string', 'regex:/^[0-9]{6}$/'],
             'country' => ['nullable', 'string', 'max:100'],

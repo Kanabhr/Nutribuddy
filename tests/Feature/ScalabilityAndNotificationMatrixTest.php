@@ -99,6 +99,7 @@ class ScalabilityAndNotificationMatrixTest extends TestCase
             'discount_type' => 'percentage',
             'discount_value' => 15,
             'is_active' => true,
+            'is_featured' => true,
         ]);
 
         $rebuilt = $service->build($loaded, null);

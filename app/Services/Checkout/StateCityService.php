@@ -115,4 +115,22 @@ class StateCityService
             ->values()
             ->all();
     }
+
+    /**
+     * Resolves a submitted city / district strictly against the verified catalog for a given state.
+     * Returns canonical catalog casing on match or null when unrecognized.
+     */
+    public function resolveCanonicalCity(?string $stateInput, ?string $cityInput): ?string
+    {
+        $stateInfo = $this->resolveStateInfo($stateInput);
+        $needle = trim((string) $cityInput);
+        if (! $stateInfo || $needle === '') {
+            return null;
+        }
+
+        $cities = $this->checkoutCitiesForState($stateInfo['code']) ?? [];
+        $matched = collect($cities)->first(fn (string $city) => strcasecmp($city, $needle) === 0);
+
+        return is_string($matched) ? $matched : null;
+    }
 }

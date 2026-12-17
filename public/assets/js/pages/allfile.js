@@ -2079,34 +2079,112 @@ window.addEventListener("DOMContentLoaded", () => {
         if (menu) menu.hidden = true;
     }
 
-    function renderCheckoutDropdown(menuId, options = [], onSelect) {
+    function closeAllCheckoutDropdowns(exceptId = null) {
+        ['stateDropdown', 'cityDropdown', 'shipStateDropdown', 'shipCityDropdown'].forEach(id => {
+            if (id !== exceptId) closeCheckoutDropdown(id);
+        });
+    }
+
+    function renderCheckoutDropdown(menuId, options = [], onSelect, searchPlaceholder = 'Search...', selectedValue = '') {
         const menu = document.getElementById(menuId);
         if (!menu) return;
 
+        closeAllCheckoutDropdowns(menuId);
         menu.innerHTML = '';
 
-        if (!options.length) {
-            const empty = document.createElement('div');
-            empty.className = 'checkout-combobox-empty';
-            empty.textContent = 'No matches found';
-            menu.appendChild(empty);
-            menu.hidden = false;
-            return;
-        }
+        const searchWrap = document.createElement('div');
+        searchWrap.className = 'checkout-combobox-search-wrap';
+        const searchInput = document.createElement('input');
+        searchInput.type = 'text';
+        searchInput.className = 'checkout-combobox-search';
+        searchInput.placeholder = searchPlaceholder;
+        searchInput.autocomplete = 'off';
+        searchWrap.appendChild(searchInput);
+        menu.appendChild(searchWrap);
 
-        options.forEach((option, index) => {
-            const btn = document.createElement('button');
-            btn.type = 'button';
-            btn.className = `checkout-combobox-option${index === 0 ? ' active' : ''}`;
-            btn.textContent = option.name || option;
-            btn.addEventListener('mousedown', event => {
-                event.preventDefault();
-                onSelect(option);
+        const listWrap = document.createElement('div');
+        listWrap.className = 'checkout-combobox-list';
+        menu.appendChild(listWrap);
+
+        let visibleOptions = [];
+        let activeIndex = -1;
+
+        const updateActiveOption = (nextIndex, scrollIntoView = false) => {
+            const buttons = listWrap.querySelectorAll('.checkout-combobox-option');
+            if (!buttons.length) {
+                activeIndex = -1;
+                return;
+            }
+            activeIndex = Math.max(0, Math.min(nextIndex, buttons.length - 1));
+            buttons.forEach((b, idx) => b.classList.toggle('active', idx === activeIndex));
+            if (scrollIntoView && buttons[activeIndex]) {
+                buttons[activeIndex].scrollIntoView({ block: 'nearest' });
+            }
+        };
+
+        const drawList = (filterText = '') => {
+            listWrap.innerHTML = '';
+            const target = normalizeLookup(filterText);
+            const normalizedSelected = normalizeLookup(selectedValue);
+            visibleOptions = !target
+                ? options
+                : options.filter(opt => normalizeLookup(opt.name || opt).includes(target));
+
+            if (!visibleOptions.length) {
+                activeIndex = -1;
+                const empty = document.createElement('div');
+                empty.className = 'checkout-combobox-empty';
+                empty.textContent = 'No matches found';
+                listWrap.appendChild(empty);
+                return;
+            }
+
+            const matchedSelectedIdx = normalizedSelected
+                ? visibleOptions.findIndex(opt => normalizeLookup(opt.name || opt) === normalizedSelected)
+                : -1;
+            activeIndex = matchedSelectedIdx >= 0 ? matchedSelectedIdx : 0;
+
+            visibleOptions.forEach((option, index) => {
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.className = `checkout-combobox-option${index === activeIndex ? ' active' : ''}`;
+                btn.textContent = option.name || option;
+                btn.addEventListener('mousedown', event => {
+                    event.preventDefault();
+                    onSelect(option);
+                });
+                listWrap.appendChild(btn);
             });
-            menu.appendChild(btn);
+
+            const activeBtn = listWrap.querySelector('.checkout-combobox-option.active');
+            if (activeBtn && matchedSelectedIdx >= 0) {
+                setTimeout(() => activeBtn.scrollIntoView({ block: 'nearest' }), 0);
+            }
+        };
+
+        searchInput.addEventListener('input', () => drawList(searchInput.value));
+        searchInput.addEventListener('mousedown', event => event.stopPropagation());
+        searchInput.addEventListener('keydown', event => {
+            if (event.key === 'ArrowDown') {
+                event.preventDefault();
+                updateActiveOption(activeIndex + 1, true);
+            } else if (event.key === 'ArrowUp') {
+                event.preventDefault();
+                updateActiveOption(activeIndex - 1, true);
+            } else if (event.key === 'Enter') {
+                event.preventDefault();
+                if (activeIndex >= 0 && visibleOptions[activeIndex]) {
+                    onSelect(visibleOptions[activeIndex]);
+                }
+            } else if (event.key === 'Escape') {
+                event.preventDefault();
+                closeCheckoutDropdown(menuId);
+            }
         });
+        drawList('');
 
         menu.hidden = false;
+        setTimeout(() => searchInput.focus(), 10);
     }
 
     function matchingStates(query = '') {
@@ -2657,7 +2735,7 @@ window.addEventListener("DOMContentLoaded", () => {
 
         checkoutCityOptionsMap[scope] = cities;
         cityEl.value = selectedCity || '';
-        cityEl.placeholder = cities.length ? 'Type or select city' : 'No cities found';
+        cityEl.placeholder = cities.length ? 'Select City / District' : 'No cities found';
         cityEl.disabled = cities.length === 0;
         closeCheckoutDropdown(fields.cityDropdown);
     }
@@ -4484,10 +4562,20 @@ window.addEventListener("DOMContentLoaded", () => {
         const stateEl = addrField(scope, 'state');
         const cityEl = addrField(scope, 'city');
         if (stateEl) {
-            stateEl.addEventListener('input', () => handleStateTyping(scope));
-            stateEl.addEventListener('change', () => handleStateTyping(scope));
-            stateEl.addEventListener('focus', function () {
-                renderCheckoutDropdown(fields.stateDropdown, matchingStates(this.value), st => selectStateOption(st, scope));
+            const toggleStateDropdown = () => {
+                const menu = document.getElementById(fields.stateDropdown);
+                if (menu && !menu.hidden) {
+                    closeCheckoutDropdown(fields.stateDropdown);
+                    return;
+                }
+                renderCheckoutDropdown(fields.stateDropdown, checkoutStateOptions || [], st => selectStateOption(st, scope), 'Search state...', stateEl.value);
+            };
+            stateEl.addEventListener('click', toggleStateDropdown);
+            stateEl.addEventListener('keydown', function (e) {
+                if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    toggleStateDropdown();
+                }
             });
 
             if (stateEl.value) {
@@ -4495,12 +4583,20 @@ window.addEventListener("DOMContentLoaded", () => {
             }
         }
         if (cityEl) {
-            cityEl.addEventListener('input', function () {
-                renderCheckoutDropdown(fields.cityDropdown, matchingCities(this.value, scope), city => selectCityOption(city, scope));
-            });
-            cityEl.addEventListener('focus', function () {
-                if (!this.disabled) {
-                    renderCheckoutDropdown(fields.cityDropdown, matchingCities(this.value, scope), city => selectCityOption(city, scope));
+            const toggleCityDropdown = () => {
+                if (cityEl.disabled) return;
+                const menu = document.getElementById(fields.cityDropdown);
+                if (menu && !menu.hidden) {
+                    closeCheckoutDropdown(fields.cityDropdown);
+                    return;
+                }
+                renderCheckoutDropdown(fields.cityDropdown, checkoutCityOptionsMap[scope] || [], city => selectCityOption(city, scope), 'Search city / district...', cityEl.value);
+            };
+            cityEl.addEventListener('click', toggleCityDropdown);
+            cityEl.addEventListener('keydown', function (e) {
+                if (!this.disabled && (e.key === 'Enter' || e.key === ' ')) {
+                    e.preventDefault();
+                    toggleCityDropdown();
                 }
             });
         }
