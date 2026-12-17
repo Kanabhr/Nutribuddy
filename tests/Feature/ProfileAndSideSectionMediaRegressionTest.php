@@ -62,14 +62,14 @@ class ProfileAndSideSectionMediaRegressionTest extends TestCase
                 'logo' => UploadedFile::fake()->image('new-logo.jpg'),
             ])
             ->assertRedirect()
-            ->assertSessionHas('success', 'Side section settings updated successfully.');
+            ->assertSessionHas('success', 'Header & Footer settings updated successfully.');
 
         $logo = Setting::query()->where('key', 'side_section_logo')->value('value');
         $this->assertNotSame('settings/old.jpg', $logo);
-        $this->assertSame('1234567890', Setting::query()->where('key', 'side_section_contact_number')->value('value'));
+        $this->assertSame('1234567890', Setting::get('side_section_contact_number'));
         $this->assertSame(
             [['platform' => 'instagram', 'url' => 'https://instagram.com/example']],
-            json_decode(Setting::query()->where('key', 'side_section_social_links')->value('value'), true),
+            Setting::getJson('side_section_social_links', []),
         );
         Storage::disk('public')->assertMissing('settings/old.jpg');
         Storage::disk('public')->assertExists($logo);

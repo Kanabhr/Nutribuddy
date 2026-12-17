@@ -136,21 +136,30 @@ class AiSensyCampaignSettingsTest extends TestCase
             ->assertSee('paid_prod');
     }
 
-    public function test_auth_settings_update_saves_otp_campaign_in_database(): void
+    public function test_auth_settings_displays_otp_campaign_read_only_and_avoids_duplicate_override(): void
     {
         $this->withoutVite();
         $this->withoutMiddleware(ValidateCsrfToken::class);
 
+        Setting::set(AiSensyService::SETTING_OTP_CAMPAIGN, 'otp_prod_canonical', 'notifications');
+
         $admin = $this->adminWith(['manage administration']);
+
+        $this->actingAs($admin, 'admin')
+            ->get(route('admin.ecommerce.settings.auth'))
+            ->assertOk()
+            ->assertDontSee('name="aisensy_otp_campaign"', false)
+            ->assertSee('otp_prod_canonical')
+            ->assertSee(route('admin.system.notification-templates.index'));
 
         $this->actingAs($admin, 'admin')
             ->post(route('admin.ecommerce.settings.auth.update'), [
                 'phone_login_enabled' => '1',
-                'aisensy_otp_campaign' => 'auth_otp_camp',
+                'aisensy_otp_campaign' => 'should_not_overwrite',
             ])
             ->assertSessionHas('success');
 
-        $this->assertSame('auth_otp_camp', Setting::get(AiSensyService::SETTING_OTP_CAMPAIGN));
+        $this->assertSame('otp_prod_canonical', Setting::get(AiSensyService::SETTING_OTP_CAMPAIGN));
     }
 
     /** @param list<string> $permissions */

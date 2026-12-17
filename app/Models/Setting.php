@@ -35,6 +35,33 @@ class Setting extends Model
         return static::normalizeScalarValue($all[$key], $default);
     }
 
+    /**
+     * Retrieve a JSON-encoded setting array safely from the cached settings map.
+     *
+     * @param  array<mixed>  $default
+     * @return array<mixed>
+     */
+    public static function getJson(string $key, array $default = []): array
+    {
+        $all = static::allSettings();
+        if (! array_key_exists($key, $all)) {
+            return $default;
+        }
+
+        $raw = $all[$key];
+        if (is_array($raw)) {
+            return $raw;
+        }
+
+        if (! is_string($raw) || trim($raw) === '') {
+            return $default;
+        }
+
+        $decoded = json_decode($raw, true);
+
+        return (json_last_error() === JSON_ERROR_NONE && is_array($decoded)) ? $decoded : $default;
+    }
+
     public static function set(string $key, $value, string $group = 'general')
     {
         if (! static::settingsTableExists()) {

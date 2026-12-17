@@ -9907,7 +9907,32 @@ testi-section {
     align-items: center;
     gap: 8px;
     text-decoration: none;
-    margin-bottom: 16px;
+    margin-bottom: 14px;
+}
+
+.fw-brand .footer-brand-desc {
+    color: #334155;
+    font-size: .82rem;
+    line-height: 1.5;
+    margin: 0 0 14px;
+}
+
+.footer-social-monogram {
+    width: 27px;
+    height: 27px;
+    border-radius: 50%;
+    background: rgba(15, 23, 42, .08);
+    color: #0f172a;
+    font-size: .72rem;
+    font-weight: 800;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.footer-socials a:hover .footer-social-monogram {
+    background: transparent;
+    color: #fff;
 }
 
 .footer-logo-text img {

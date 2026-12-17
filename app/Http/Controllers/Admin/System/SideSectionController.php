@@ -17,7 +17,7 @@ class SideSectionController extends Controller
             'side_section_email' => Setting::get('side_section_email'),
             'side_section_address' => Setting::get('side_section_address'),
             'side_section_description' => Setting::get('side_section_description'),
-            'side_section_social_links' => Setting::get('side_section_social_links', '[]')
+            'side_section_social_links' => Setting::getJson('side_section_social_links', []),
         ];
 
         return view('admin.system.side-section.index', compact('settings'));
@@ -25,8 +25,12 @@ class SideSectionController extends Controller
 
     public function update(UpdateSideSectionRequest $request, SideSectionSettingsService $settingsService)
     {
-        $settingsService->update($request->validated(), $request->file('logo'));
+        $settingsService->update(
+            $request->validated(),
+            $request->file('logo'),
+            $request->boolean('remove_logo')
+        );
 
-        return back()->with('success', 'Side section settings updated successfully.');
+        return back()->with('success', 'Header & Footer settings updated successfully.');
     }
 }

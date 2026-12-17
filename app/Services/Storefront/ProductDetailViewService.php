@@ -823,7 +823,7 @@ class ProductDetailViewService
         return [
             'items' => $items,
             'featuredVideo' => $featuredVideo,
-            'stats' => is_array($rawStats = Setting::get('expert_endorsement_stats')) ? $rawStats : [],
+            'stats' => Setting::getJson('expert_endorsement_stats', []),
         ];
     }
 
