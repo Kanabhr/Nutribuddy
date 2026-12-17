@@ -1,10 +1,5 @@
 @php
-    $sideSectionLogo = \App\Models\Setting::get('side_section_logo');
-    $sideSectionLogoExists = $sideSectionLogo && \Illuminate\Support\Facades\Storage::disk('public')->exists($sideSectionLogo);
-    $sideSectionLogoUrl = $sideSectionLogoExists
-        ? asset('storage/' . $sideSectionLogo) . '?v=' . \Illuminate\Support\Facades\Storage::disk('public')->lastModified($sideSectionLogo)
-        : asset('img/logo.png');
-
+    $brand = \App\Support\StorefrontSettings::resolve();
     $navGroups = app(\App\Services\Admin\AdminNavigationService::class)->groups();
 @endphp
 
@@ -14,11 +9,11 @@
     </button>
     <div>
         <a href="{{ route('admin.index') }}" class="sidebar-logo">
-            <img src="{{ $sideSectionLogoUrl }}" alt="site logo" class="light-logo">
-            <img src="{{ $sideSectionLogoUrl }}" alt="site logo" class="dark-logo">
-            <img src="{{ asset('assets/images/logo-icon.png') }}" alt="site logo" class="logo-icon">
+            <img src="{{ $brand['logoUrl'] }}" alt="{{ $brand['siteName'] }}" class="light-logo">
+            <img src="{{ $brand['logoUrl'] }}" alt="{{ $brand['siteName'] }}" class="dark-logo">
+            <img src="{{ asset('assets/images/logo-icon.png') }}" alt="{{ $brand['siteName'] }}" class="logo-icon">
             <span class="nb-sidebar-brand-text">
-                <strong>NutriBuddy</strong>
+                <strong>{{ $brand['siteName'] }}</strong>
                 <small>Admin Panel</small>
             </span>
         </a>

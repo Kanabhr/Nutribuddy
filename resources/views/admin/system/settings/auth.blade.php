@@ -182,19 +182,19 @@
                         </label>
                     </div>
                 </div>
-                <div class="row g-3">
-                    <div class="col-md-6">
-                        <label class="form-label">AiSensy OTP Campaign Name</label>
-                        <div class="icon-field">
-                            <span class="icon"><iconify-icon icon="solar:chat-round-dots-outline"></iconify-icon></span>
-                            <input type="text" name="aisensy_otp_campaign"
-                                value="{{ old('aisensy_otp_campaign', $settings['aisensy_otp_campaign'] ?? '') }}"
-                                class="form-control"
-                                maxlength="100"
-                                placeholder="e.g. customer_otp_verification">
+                <div class="row g-3 align-items-center">
+                    <div class="col-12">
+                        <div class="p-3 rounded-3 bg-neutral-50 border d-flex flex-wrap align-items-center justify-content-between gap-2">
+                            <div class="text-sm text-secondary-light">
+                                <strong>Active AiSensy OTP Campaign:</strong>
+                                <span class="badge {{ !empty($settings['aisensy_otp_campaign']) ? 'bg-success-100 text-success-600' : 'bg-warning-100 text-warning-600' }} ms-1">
+                                    {{ $settings['aisensy_otp_campaign'] ?: 'Unset (uses env fallback)' }}
+                                </span>
+                            </div>
+                            <a href="{{ route('admin.system.notification-templates.index') }}" class="btn btn-sm btn-outline-primary-600">
+                                Configure in Order Messages
+                            </a>
                         </div>
-                        <small class="text-secondary-light">Approved AiSensy campaign used for login &amp; COD OTP messages.</small>
-                        @error('aisensy_otp_campaign')<span class="text-danger small">{{ $message }}</span>@enderror
                     </div>
                 </div>
             </div>

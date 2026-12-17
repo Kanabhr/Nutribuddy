@@ -9,7 +9,6 @@ class UpdateAuthSettingsRequest extends FormRequest
         return [
             'google_client_id' => ['nullable', 'string', 'max:255'],
             'google_client_secret' => ['nullable', 'string', 'max:255'],
-            'aisensy_otp_campaign' => ['nullable', 'string', 'max:100'],
         ];
     }
 }

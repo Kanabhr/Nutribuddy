@@ -42,6 +42,10 @@ final class StorefrontCache
         if (app()->bound(self::SETTING_INSTANCE)) {
             app()->forgetInstance(self::SETTING_INSTANCE);
         }
+
+        if (app()->bound(StorefrontSettings::INSTANCE_KEY)) {
+            app()->forgetInstance(StorefrontSettings::INSTANCE_KEY);
+        }
     }
 
     public static function forgetSettings(): void

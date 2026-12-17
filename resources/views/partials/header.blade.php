@@ -1,9 +1,5 @@
 @php
-    $sideSectionLogo = \App\Models\Setting::get('side_section_logo');
-    $sideSectionLogoExists = $sideSectionLogo && \Illuminate\Support\Facades\Storage::disk('public')->exists($sideSectionLogo);
-    $sideSectionLogoUrl = $sideSectionLogoExists
-        ? asset('storage/' . $sideSectionLogo) . '?v=' . \Illuminate\Support\Facades\Storage::disk('public')->lastModified($sideSectionLogo)
-        : asset('img/logo.png');
+    $brand = \App\Support\StorefrontSettings::resolve();
     $headerHasActiveDietSubscription = auth()->check()
         && \App\Support\PlanAccess::slugForUser(auth()->user()) !== null;
 @endphp
@@ -14,7 +10,7 @@
                 onerror="this.style.display='none';this.parentElement.innerHTML='<span></span><span></span><span></span>'">
         </button>
     <a href="{{ route('home') }}" class="logo-new">
-        <img src="{{ $sideSectionLogoUrl }}" alt="NutriBuddy">
+        <img src="{{ $brand['logoUrl'] }}" alt="{{ $brand['siteName'] }}">
     </a>
 
     <ul class="nav-links">

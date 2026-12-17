@@ -32,10 +32,6 @@ class UpdateInvoiceSettingsRequest extends FormRequest
     {
         return [
             'company_name' => ['required', 'string', 'max:255'],
-            'company_phone' => ['nullable', 'string', 'max:50'],
-            'company_email' => ['nullable', 'email', 'max:255'],
-            'company_address' => ['nullable', 'string', 'max:500'],
-            'website_url' => ['nullable', 'string', 'max:255'],
             'store_state' => ['required', 'string', 'max:100', new ValidIndianState()],
             'gst_number' => ['nullable', 'string', 'max:15'],
             'pan_number' => ['nullable', 'string', 'max:50'],
