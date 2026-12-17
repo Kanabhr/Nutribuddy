@@ -70,6 +70,7 @@ document.addEventListener('DOMContentLoaded', function() {
             const startsAt = button.getAttribute('data-starts_at');
             const endsAt = button.getAttribute('data-ends_at');
             const isActive = button.getAttribute('data-is_active');
+            const isFeatured = button.getAttribute('data-is_featured');
 
             const form = editModal.querySelector('#editCouponForm');
             form.setAttribute('action', action);
@@ -100,6 +101,8 @@ document.addEventListener('DOMContentLoaded', function() {
             editModal.querySelector('#edit_coupon_starts_at').value = startsAt || '';
             editModal.querySelector('#edit_coupon_ends_at').value = endsAt || '';
             editModal.querySelector('#edit_coupon_is_active').checked = isActive === '1';
+            const featuredCb = editModal.querySelector('#edit_coupon_is_featured');
+            if (featuredCb) featuredCb.checked = isFeatured === '1';
 
             // Trigger change to update icon
             editModal.querySelector('#edit_coupon_discount_type').dispatchEvent(new Event('change'));

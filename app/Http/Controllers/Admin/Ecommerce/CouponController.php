@@ -89,6 +89,7 @@ class CouponController extends Controller
 
         $validated['code'] = strtoupper(trim($validated['code']));
         $validated['is_active'] = (bool) ($validated['is_active'] ?? false);
+        $validated['is_featured'] = (bool) ($validated['is_featured'] ?? false);
         $validated['starts_at'] = $this->normalizeDateInput($validated['starts_at'] ?? null, false);
         $validated['ends_at'] = $this->normalizeDateInput($validated['ends_at'] ?? null, true);
 
@@ -103,6 +104,7 @@ class CouponController extends Controller
 
         $validated['code'] = strtoupper(trim($validated['code']));
         $validated['is_active'] = (bool) ($validated['is_active'] ?? false);
+        $validated['is_featured'] = (bool) ($validated['is_featured'] ?? false);
         $validated['starts_at'] = $this->normalizeDateInput($validated['starts_at'] ?? null, false);
         $validated['ends_at'] = $this->normalizeDateInput($validated['ends_at'] ?? null, true);
 

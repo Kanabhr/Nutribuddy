@@ -64,10 +64,11 @@ class GoogleAuthController extends Controller
             $user = User::where('email', $googleUser->getEmail())->first();
 
             if ($user) {
-                $user->update([
+                $user->forceFill([
                     'google_id' => $googleUser->getId(),
                     'google_avatar' => $googleUser->getAvatar(),
-                ]);
+                    'email_verified_at' => $user->email_verified_at ?? now(),
+                ])->save();
             } else {
                 $user = User::create([
                     'name' => $googleUser->getName(),
@@ -78,6 +79,7 @@ class GoogleAuthController extends Controller
                     'role' => 'customer',
                     'is_active' => true,
                 ]);
+                $user->forceFill(['email_verified_at' => now()])->save();
 
                 if ($user->email) {
                     try {

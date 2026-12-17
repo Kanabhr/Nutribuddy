@@ -25,6 +25,7 @@ class Coupon extends Model
         'starts_at',
         'ends_at',
         'is_active',
+        'is_featured',
     ];
 
     protected function casts(): array
@@ -39,6 +40,7 @@ class Coupon extends Model
             'starts_at' => 'datetime',
             'ends_at' => 'datetime',
             'is_active' => 'boolean',
+            'is_featured' => 'boolean',
         ];
     }
 
