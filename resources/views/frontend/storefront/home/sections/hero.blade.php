@@ -31,7 +31,9 @@ $isBroadcastHero = (bool) ($onlyFirstBanner ?? false);
                     <div class="slide-badge badge-pk">AYURVEDA MEETS MODERN BRAIN NUTRITION
 </div>
                     <h1 class="htitle">Big Dreams Begin <br>With <span class="pop">Healthy Mind</span></h1>
-                    <p class="slide-desc">With Brahmi, Ashwagandha, Flaxseed oil, Vitamin D3 and essential nutrients, these
+                    <p class="slide-desc">With Brahmi, 
+Shankhpushpi, 
+Algal DHA, Vitamin D3 and essential nutrients, these
                         delicious gummies help support focus, memory and healthy brain development.</p>
                     <div class="hero-btns">
                         <a href="{{ route('product.show', 'dha-brahmi-brain-gummies') }}" class="hbtn hbtn-main">Shop Brain Gummies →</a>

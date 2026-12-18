@@ -19,7 +19,7 @@ class ParentalConsentService
     {
         return (string) Setting::get(
             'parental_consent_text',
-            'I confirm that I am the parent or legal guardian of this child and explicitly consent to NutriBuddy collecting, storing, and processing my child\'s health, growth, nutrition questionnaire, and uploaded lab/blood report data solely for generating and managing personalized diet charts under applicable child data protection standards. I understand I may export or request deletion of this data at any time.'
+            'I confirm that I am the parent or legal guardian of this child and explicitly consent to Nutri Buddy collecting, storing, and processing my child\'s health, growth, nutrition questionnaire, and uploaded lab/blood report data solely for generating and managing personalized diet charts under applicable child data protection standards. I understand I may export or request deletion of this data at any time.'
         );
     }
 

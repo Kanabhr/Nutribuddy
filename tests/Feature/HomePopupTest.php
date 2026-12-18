@@ -64,6 +64,10 @@ class HomePopupTest extends TestCase
         $enabledHome->assertSee('id="homePromoPopupClose"', false);
         $enabledHome->assertSee(route('storage.public', ['path' => $firstPath]), false);
         $enabledHome->assertSee('window.setTimeout(openPopup, 2500);', false);
+        $enabledHome->assertSee('localStorage', false);
+        $enabledHome->assertSee('nb_home_popup_last_shown_at', false);
+        $enabledHome->assertSee('24 * 60 * 60 * 1000', false);
+        $enabledHome->assertSee('hasCooldownElapsed()', false);
         $enabledHome->assertDontSee('sessionStorage', false);
 
         // Replace image -> old file must be removed and new image served.

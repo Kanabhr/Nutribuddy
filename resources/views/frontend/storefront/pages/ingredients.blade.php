@@ -133,8 +133,7 @@
         <div class="ing-header reveal">
             <span class="sec-eye">Ingredient Transparency</span>
             <h2 class="sec-title">Journey of Every <span class="acc">Ingredient</span></h2>
-            <p class="sec-sub" style="color:rgba(255,255,255,.5);margin:0 auto"> From ancient forests to your child's gummy,
-                a completely honest story of every ingredient we carefully choose and why.</p>
+            <p class="sec-sub" style="color:rgba(255,255,255,.5);margin:0 auto"> Every ingredient has a purpose. Explore the natural goodness, thoughtful choices, and care behind everything we create for your child.</p>
         </div>
 
 

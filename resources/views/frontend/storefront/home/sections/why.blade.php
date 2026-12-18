@@ -1,6 +1,6 @@
 <section class="why-section reveal" id="why">
         <span class="sec-eye">Why Parents Choose Us</span>
-        <h2 class="sec-title" style="color:white">The NutriBuddy <span class="acc" style="color:var(--ye)">Difference</span>
+        <h2 class="sec-title" style="color:white">The Nutri Buddy <span class="acc" style="color:var(--ye)">Difference</span>
         </h2>
         <div class="why-slider-wrap">
             <button type="button" class="why-slider-btn why-slider-prev" id="whySliderPrev" aria-label="Previous reason">
