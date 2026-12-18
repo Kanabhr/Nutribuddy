@@ -95,7 +95,31 @@
             const closeBtn = document.getElementById('homePromoPopupClose');
             if (!popup) return;
 
+            const STORAGE_KEY = 'nb_home_popup_last_shown_at';
+            const COOLDOWN_MS = 24 * 60 * 60 * 1000;
             let previousOverflow = '';
+
+            const getLastShownAt = function () {
+                try {
+                    const raw = window.localStorage.getItem(STORAGE_KEY);
+                    if (!raw) return null;
+                    const timestamp = Number(raw);
+                    return Number.isFinite(timestamp) && timestamp > 0 ? timestamp : null;
+                } catch (_) {
+                    return null;
+                }
+            };
+
+            const recordPopupShown = function () {
+                try {
+                    window.localStorage.setItem(STORAGE_KEY, String(Date.now()));
+                } catch (_) {}
+            };
+
+            const hasCooldownElapsed = function () {
+                const lastShownAt = getLastShownAt();
+                return lastShownAt === null || (Date.now() - lastShownAt) >= COOLDOWN_MS;
+            };
 
             const closePopup = function () {
                 popup.classList.remove('is-open');
@@ -104,6 +128,8 @@
             };
 
             const openPopup = function () {
+                if (!hasCooldownElapsed()) return;
+                recordPopupShown();
                 previousOverflow = document.body.style.overflow;
                 popup.classList.add('is-open');
                 popup.setAttribute('aria-hidden', 'false');
@@ -124,7 +150,9 @@
                 }
             });
 
-            window.setTimeout(openPopup, 2500);
+            if (hasCooldownElapsed()) {
+                window.setTimeout(openPopup, 2500);
+            }
         })();
     </script>
 @endif

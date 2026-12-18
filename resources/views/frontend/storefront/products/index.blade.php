@@ -23,9 +23,9 @@
             <div class="product-listing-breadcrumb">
                 <a href="{{ url('/') }}">Home</a><span>/</span><span>Products</span>
             </div>
-            <span class="product-listing-hero-badge">Shop NutriBuddy</span>
+            <span class="product-listing-hero-badge">Shop Nutri Buddy</span>
             <h1 class="product-listing-hero-title">Find the Right Nutrition for Growing Kids</h1>
-            <p class="product-listing-hero-sub">Browse every NutriBuddy product with filters for category, price and rating.
+            <p class="product-listing-hero-sub">Browse every Nutri Buddy product with filters for category, price and rating.
             </p>
         </div>
     </section>

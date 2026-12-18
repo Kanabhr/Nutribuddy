@@ -321,7 +321,7 @@
                             </div>
                             <p class="nbs-step-body">
                                 And if one child was facing this, thousands were too.<br />
-                                That moment became the beginning of <span class="nbs-hl-pk">NutriBuddy.</span>
+                                That moment became the beginning of <span class="nbs-hl-pk">Nutri Buddy.</span>
                             </p>
                         </div>
 
@@ -786,7 +786,7 @@
         <div class="nbap-head">
             <div class="nbap-eye"><b></b> Our Approach <b></b></div>
             <h2>How We Build <em>Every Product</em></h2>
-            <p>Every NutriBuddy formula is born from a simple but powerful equation that took us <strong>two years</strong>
+            <p>Every Nutri Buddy formula is born from a simple but powerful equation that took us <strong>two years</strong>
                 to
                 perfect.</p>
         </div>
@@ -898,7 +898,7 @@
                     </div>
                     <div class="nbap-text-wrap">
                         <h3 class="nbap-title">Better Nutrition,<br>Brighter Future</h3>
-                        <p class="nbap-desc">Every NutriBuddy product helps kids grow stronger, smarter &amp; healthier.
+                        <p class="nbap-desc">Every Nutri Buddy product helps kids grow stronger, smarter &amp; healthier.
                         </p>
                     </div>
                 </div>
