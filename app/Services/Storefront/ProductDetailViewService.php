@@ -9,6 +9,7 @@ use App\Models\Product;
 use App\Models\ProductSubscriptionPlan;
 use App\Models\Setting;
 use App\Services\Loyalty\CoinRewardCalculator;
+use App\Support\ExpertEndorsementConfig;
 use App\Support\HtmlSanitizer;
 use App\Support\StorefrontCache;
 use Illuminate\Support\Carbon;
@@ -338,6 +339,25 @@ class ProductDetailViewService
             ->withAvg(['reviews' => fn ($query) => $query->where('is_active', true)], 'rating');
     }
 
+    private function resolveFirstOwnImageUrl(?Product $product, ?Product $currentProduct = null): ?string
+    {
+        if (! $product) {
+            return null;
+        }
+
+        $primary = ($currentProduct !== null && $product->id === $currentProduct->id)
+            ? ($product->images->firstWhere('is_primary', true) ?: $product->images->first())
+            : ($product->primaryImage ?: $product->images->first());
+
+        $candidates = array_merge(
+            [$product->card_image_path, $primary?->image_path],
+            $product->images->pluck('image_path')->all(),
+            [$product->card_hover_image_path]
+        );
+
+        return Product::resolveFirstExistingImage($candidates);
+    }
+
     private function resolveGalleryUrls(Product $product, string $defaultImageUrl): Collection
     {
         $galleryUrls = $product->images
@@ -350,7 +370,22 @@ class ProductDetailViewService
             $cardFallback = Product::resolveFirstExistingImage(
                 [$product->card_image_path, $product->card_hover_image_path]
             );
-            $galleryUrls = collect([$cardFallback ?: $defaultImageUrl]);
+
+            if ($cardFallback !== null) {
+                $galleryUrls = collect([$cardFallback]);
+            } elseif ($product->is_combo) {
+                $comboChildImages = $product->comboItems
+                    ->map(fn ($comboItem) => $this->resolveFirstOwnImageUrl($comboItem->childVariant?->product))
+                    ->filter()
+                    ->unique()
+                    ->values();
+
+                $galleryUrls = $comboChildImages->isNotEmpty()
+                    ? $comboChildImages
+                    : collect([$defaultImageUrl]);
+            } else {
+                $galleryUrls = collect([$defaultImageUrl]);
+            }
         }
 
         return $galleryUrls;
@@ -802,8 +837,14 @@ class ProductDetailViewService
     /** @return array<string, mixed> */
     private function loadExpertEndorsements(Product $product): array
     {
+        $settings = ExpertEndorsementConfig::resolveSettings();
+
         if (! Schema::hasTable('expert_endorsements')) {
-            return ['items' => collect(), 'featuredVideo' => null];
+            return array_merge($settings, [
+                'items' => collect(),
+                'featuredVideo' => null,
+                'featuredVideoMedia' => null,
+            ]);
         }
 
         $items = Cache::remember(
@@ -819,12 +860,15 @@ class ProductDetailViewService
         );
 
         $featuredVideo = $items->first(fn ($item) => filled($item->video_label) || filled($item->video_url));
+        $featuredVideoMedia = $featuredVideo
+            ? ExpertEndorsementConfig::resolveVideoMedia($featuredVideo->video_url)
+            : null;
 
-        return [
+        return array_merge($settings, [
             'items' => $items,
             'featuredVideo' => $featuredVideo,
-            'stats' => Setting::getJson('expert_endorsement_stats', []),
-        ];
+            'featuredVideoMedia' => $featuredVideoMedia,
+        ]);
     }
 
     /** @return array<string, mixed> */
@@ -1061,15 +1105,7 @@ class ProductDetailViewService
         $isSizeAttribute = static fn ($attributeName) => in_array(strtolower(trim((string) $attributeName)), ['size', 'pack size'], true);
 
         $resolveFamilyImage = function (?Product $familyProduct) use ($currentProduct, $defaultImageUrl): string {
-            if (! $familyProduct) {
-                return $defaultImageUrl;
-            }
-            $image = $familyProduct->id === $currentProduct->id
-                ? ($familyProduct->images->firstWhere('is_primary', true) ?: $familyProduct->images->first())
-                : ($familyProduct->primaryImage ?: $familyProduct->images->first());
-            $imagePath = $familyProduct->card_image_path ?: $image?->image_path;
-
-            return Product::resolveImageUrl($imagePath, (string) config('storefront.default_product_image', 'img/product2.png')) ?: $defaultImageUrl;
+            return $this->resolveFirstOwnImageUrl($familyProduct, $currentProduct) ?: $defaultImageUrl;
         };
 
         $individual = $familyProducts->map(function (Product $familyProduct) use ($isAgeAttribute, $isSizeAttribute, $resolveFamilyImage) {
@@ -1190,7 +1226,7 @@ class ProductDetailViewService
 
         $comboImageLimit = max(1, (int) config('storefront.family_combo_image_limit', 3));
 
-        $combos = $familyComboProducts->map(function (Product $comboPack) use ($storewideSubscriptionPlans, $resolveFamilyImage, $comboImageLimit) {
+        $combos = $familyComboProducts->map(function (Product $comboPack) use ($currentProduct, $storewideSubscriptionPlans, $resolveFamilyImage, $comboImageLimit, $defaultImageUrl) {
             $activeVariants = $comboPack->variants
                 ->filter(fn ($v) => $v->is_active)
                 ->sortBy([['is_default', 'desc'], ['position', 'asc'], ['id', 'asc']])
@@ -1201,23 +1237,36 @@ class ProductDetailViewService
             $saving = max(0, $comparePrice - $price);
 
             $images = collect();
-            foreach ($comboPack->comboItems as $comboItem) {
-                $childProd = $comboItem->childVariant?->product;
-                if (! $childProd) {
-                    continue;
-                }
-                $childImgUrl = $resolveFamilyImage($childProd);
-                $repeatCount = max(1, (int) $comboItem->quantity);
-                for ($qIdx = 0; $qIdx < $repeatCount && $images->count() < $comboImageLimit; $qIdx++) {
-                    $images->push([
-                        'src' => $childImgUrl,
-                        'alt' => $childProd->name,
-                    ]);
+            $comboOwnImage = $this->resolveFirstOwnImageUrl($comboPack, $currentProduct);
+
+            if ($comboOwnImage !== null) {
+                $images->push([
+                    'src' => $comboOwnImage,
+                    'alt' => $comboPack->name,
+                ]);
+            } else {
+                foreach ($comboPack->comboItems as $comboItem) {
+                    $childProd = $comboItem->childVariant?->product;
+                    if (! $childProd) {
+                        continue;
+                    }
+                    $childImgUrl = $this->resolveFirstOwnImageUrl($childProd, $currentProduct);
+                    if ($childImgUrl === null) {
+                        continue;
+                    }
+                    $repeatCount = max(1, (int) $comboItem->quantity);
+                    for ($qIdx = 0; $qIdx < $repeatCount && $images->count() < $comboImageLimit; $qIdx++) {
+                        $images->push([
+                            'src' => $childImgUrl,
+                            'alt' => $childProd->name,
+                        ]);
+                    }
                 }
             }
+
             if ($images->isEmpty()) {
                 $images->push([
-                    'src' => $resolveFamilyImage($comboPack),
+                    'src' => $defaultImageUrl,
                     'alt' => $comboPack->name,
                 ]);
             }

@@ -57,10 +57,7 @@
                         <tbody>
                             @foreach ($combos as $combo)
                                 @php
-                                    $primaryImage = $combo->images->where('is_primary', true)->first() ?? $combo->images->first();
-                                    $imageSrc = $combo->card_image_path
-                                        ? asset('storage/' . $combo->card_image_path)
-                                        : ($primaryImage ? asset('storage/' . $primaryImage->image_path) : asset('assets/images/logo-icon.png'));
+                                    $imageSrc = $combo->adminThumbnailUrl();
                                 @endphp
                                 <tr>
                                     <td>

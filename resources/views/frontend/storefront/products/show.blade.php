@@ -933,19 +933,30 @@ html body .pdp-hero .pdp-gallery .thumb img {
     @if ($expertEndorsements['items']->isNotEmpty())
     <section class="doc-section reveal">
         <div style="max-width:1100px;margin:0 auto;">
-            <span class="sec-eye">{{ __('product.endorsements.eyebrow') }}</span>
-            <h2 class="sec-title">{!! \App\Support\HtmlSanitizer::clean(__('product.endorsements.title')) !!}</h2>
-            <p class="sec-sub" style="color:rgba(255,255,255,.5)">{{ __('product.endorsements.subtitle', ['brand' => config('app.name')]) }}</p>
+            <span class="sec-eye">{{ $expertEndorsements['eyebrow'] }}</span>
+            <h2 class="sec-title">{!! $expertEndorsements['title'] !!}</h2>
+            <p class="sec-sub" style="color:rgba(255,255,255,.5)">{{ $expertEndorsements['subtitle'] }}</p>
             <div class="doc-grid">
                 <div>
                     @if ($expertEndorsements['featuredVideo'])
-                    <div class="doc-video-wrap">
-                        <div class="doc-play">▶</div>
-                        <div class="doc-video-label">{{ $expertEndorsements['featuredVideo']->video_label ?: $expertEndorsements['featuredVideo']->name }}</div>
-                    </div>
+                        @php
+                            $videoMedia = $expertEndorsements['featuredVideoMedia'] ?? null;
+                        @endphp
+                        <div class="doc-video-wrap"
+                            @if ($videoMedia)
+                                role="button"
+                                tabindex="0"
+                                aria-label="Play {{ $expertEndorsements['featuredVideo']->video_label ?: $expertEndorsements['featuredVideo']->name }}"
+                                data-doc-video-type="{{ $videoMedia['type'] }}"
+                                data-doc-video-src="{{ $videoMedia['embed_url'] ?? $videoMedia['src'] ?? $videoMedia['url'] ?? '' }}"
+                                data-doc-video-title="{{ $expertEndorsements['featuredVideo']->video_label ?: $expertEndorsements['featuredVideo']->name }}"
+                            @endif>
+                            <div class="doc-play">▶</div>
+                            <div class="doc-video-label">{{ $expertEndorsements['featuredVideo']->video_label ?: $expertEndorsements['featuredVideo']->name }}</div>
+                        </div>
                     @endif
                     @if (!empty($expertEndorsements['stats']))
-                    <div style="margin-top:16px;display:flex;gap:20px;justify-content:center;">
+                    <div style="margin-top:16px;display:flex;gap:20px;justify-content:center;flex-wrap:wrap;">
                         @foreach ($expertEndorsements['stats'] as $stat)
                             <div style="text-align:center;">
                                 <div style="font-family:'Fredoka One',cursive;font-size:1.8rem;color:{{ $stat['color'] ?? 'var(--pk)' }}">{{ $stat['value'] ?? '' }}</div>
@@ -1141,7 +1152,7 @@ html body .pdp-hero .pdp-gallery .thumb img {
     <!-- end ingredients -->
     <!-- ══ HOW IT TRANSFORMS ══ -->
     @if ($transformSection['hasContent'])
-    <section class="section-wrap transform-section reveal">
+    <section id="transform-section" class="section-wrap transform-section reveal">
         <div style="max-width:1200px;margin:0 auto;">
             <span class="sec-eye">{{ __('product.transform.eyebrow') }}</span>
             <h2 class="sec-title">{!! \App\Support\HtmlSanitizer::clean(__('product.transform.title')) !!}</h2>
@@ -2202,6 +2213,57 @@ document.addEventListener('DOMContentLoaded', function () {
     window.addEventListener('load', syncHeight);
     row.querySelectorAll('img').forEach(img => img.addEventListener('load', update, { once: true }));
     syncHeight();
+});
+
+document.addEventListener('DOMContentLoaded', function () {
+    document.querySelectorAll('.doc-video-wrap[data-doc-video-type]').forEach(function (box) {
+        const activateVideo = function () {
+            if (box.dataset.docVideoActive === '1') return;
+            const type = box.dataset.docVideoType || '';
+            const src = box.dataset.docVideoSrc || '';
+            const title = box.dataset.docVideoTitle || 'Pediatrician recommendation';
+            if (!src) return;
+
+            if (type === 'external') {
+                window.open(src, '_blank', 'noopener,noreferrer');
+                return;
+            }
+
+            box.dataset.docVideoActive = '1';
+            box.innerHTML = '';
+
+            if (type === 'youtube') {
+                const iframe = document.createElement('iframe');
+                iframe.src = src;
+                iframe.title = title;
+                iframe.allow = 'accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share';
+                iframe.allowFullscreen = true;
+                iframe.style.width = '100%';
+                iframe.style.height = '100%';
+                iframe.style.border = '0';
+                box.appendChild(iframe);
+            } else if (type === 'video') {
+                const video = document.createElement('video');
+                video.src = src;
+                video.controls = true;
+                video.autoplay = true;
+                video.playsInline = true;
+                video.style.width = '100%';
+                video.style.height = '100%';
+                video.style.objectFit = 'cover';
+                video.style.display = 'block';
+                box.appendChild(video);
+            }
+        };
+
+        box.addEventListener('click', activateVideo);
+        box.addEventListener('keydown', function (event) {
+            if (event.key === 'Enter' || event.key === ' ') {
+                event.preventDefault();
+                activateVideo();
+            }
+        });
+    });
 });
 </script>
 

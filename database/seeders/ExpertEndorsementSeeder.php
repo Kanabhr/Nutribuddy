@@ -3,6 +3,8 @@
 namespace Database\Seeders;
 
 use App\Models\ExpertEndorsement;
+use App\Models\Setting;
+use App\Support\ExpertEndorsementConfig;
 use Illuminate\Database\Seeder;
 
 class ExpertEndorsementSeeder extends Seeder
@@ -40,6 +42,14 @@ class ExpertEndorsementSeeder extends Seeder
             ExpertEndorsement::firstOrCreate(
                 ['name' => $row['name'], 'product_id' => null],
                 $row
+            );
+        }
+
+        if (Setting::where('key', ExpertEndorsementConfig::SETTING_STATS)->doesntExist()) {
+            Setting::set(
+                ExpertEndorsementConfig::SETTING_STATS,
+                json_encode(ExpertEndorsementConfig::defaultStats()),
+                ExpertEndorsementConfig::SETTING_GROUP
             );
         }
     }

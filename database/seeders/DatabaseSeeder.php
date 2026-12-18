@@ -32,6 +32,7 @@ class DatabaseSeeder extends Seeder
             IcmrTargetsSeeder::class,
             DeficiencyRulesSeeder::class,
             NutritionTipsSeeder::class,
+            ExpertEndorsementSeeder::class,
         ]);
     }
 }
