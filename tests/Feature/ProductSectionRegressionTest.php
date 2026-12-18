@@ -347,6 +347,7 @@ class ProductSectionRegressionTest extends TestCase
             $response->assertSee('pdp-reference-features');
             $response->assertSee('assets/brain/routine-before.png');
             $response->assertSee('assets/brain/routine-after.webp');
+            $response->assertSee('id="transform-section"', false);
             $response->assertSee('Reveal before and after routine images');
             $response->assertSee('pdp-formula-reveal');
             $response->assertSeeInOrder([

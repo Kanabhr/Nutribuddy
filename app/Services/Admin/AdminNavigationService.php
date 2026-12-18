@@ -438,6 +438,13 @@ class AdminNavigationService
                                 'dot' => 'text-info-main',
                             ],
                             [
+                                'label' => 'Pediatricians Say',
+                                'route' => 'admin.expert-endorsements.index',
+                                'active_routes' => ['admin.expert-endorsements.*'],
+                                'permissions' => ['view content', 'manage content'],
+                                'dot' => 'text-pink',
+                            ],
+                            [
                                 'label' => 'Home Popup',
                                 'route' => 'admin.home-popup.edit',
                                 'active_routes' => ['admin.home-popup.*'],

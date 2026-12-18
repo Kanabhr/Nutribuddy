@@ -1407,6 +1407,10 @@
 
 /* Mobile: ≤640px */
 @media (max-width: 640px) {
+    .hero .slide-text {
+        z-index: 6;
+    }
+
     .doc-info {
         flex-direction: row;
         gap: 14px;

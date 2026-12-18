@@ -249,18 +249,20 @@
                         <div class="row g-4">
                             <div class="col-md-6">
                                 <label class="form-label fw-bold">Default Card Image</label>
-                                @if($product->card_image_path)
+                                @php $comboCardUrl = \App\Models\Product::resolveImageUrl($product->card_image_path); @endphp
+                                @if($comboCardUrl)
                                     <div class="mb-12 radius-12 overflow-hidden border bg-white shadow-sm" style="width:120px;">
-                                        <img src="{{ asset('storage/' . $product->card_image_path) }}" class="w-100 object-fit-cover" style="aspect-ratio:1/1;">
+                                        <img src="{{ $comboCardUrl }}" class="w-100 object-fit-cover" style="aspect-ratio:1/1;">
                                     </div>
                                 @endif
                                 <input type="file" name="card_image" class="form-control" accept="image/*">
                             </div>
                             <div class="col-md-6">
                                 <label class="form-label fw-bold">Hover Card Image</label>
-                                @if($product->card_hover_image_path)
+                                @php $comboHoverUrl = \App\Models\Product::resolveImageUrl($product->card_hover_image_path); @endphp
+                                @if($comboHoverUrl)
                                     <div class="mb-12 radius-12 overflow-hidden border bg-white shadow-sm" style="width:120px;">
-                                        <img src="{{ asset('storage/' . $product->card_hover_image_path) }}" class="w-100 object-fit-cover" style="aspect-ratio:1/1;">
+                                        <img src="{{ $comboHoverUrl }}" class="w-100 object-fit-cover" style="aspect-ratio:1/1;">
                                     </div>
                                 @endif
                                 <input type="file" name="card_hover_image" class="form-control" accept="image/*">
@@ -279,11 +281,14 @@
                         @if($product->images->count() > 0)
                             <div class="row g-3 mb-24">
                                 @foreach($product->images as $img)
-                                    <div class="col-6 col-sm-4 col-md-3 col-lg-2 position-relative">
-                                        <div class="border radius-8 overflow-hidden bg-light" style="aspect-ratio:1/1;">
-                                            <img src="{{ asset('storage/' . $img->image_path) }}" class="w-100 h-100 object-fit-cover">
+                                    @php $galleryImgUrl = \App\Models\Product::resolveImageUrl($img->image_path); @endphp
+                                    @if($galleryImgUrl)
+                                        <div class="col-6 col-sm-4 col-md-3 col-lg-2 position-relative">
+                                            <div class="border radius-8 overflow-hidden bg-light" style="aspect-ratio:1/1;">
+                                                <img src="{{ $galleryImgUrl }}" class="w-100 h-100 object-fit-cover">
+                                            </div>
                                         </div>
-                                    </div>
+                                    @endif
                                 @endforeach
                             </div>
                         @endif
