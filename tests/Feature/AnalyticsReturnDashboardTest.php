@@ -289,4 +289,123 @@ class AnalyticsReturnDashboardTest extends TestCase
         $this->assertSame(0, $todaySummary['returns']);
         $this->assertSame(1, $todaySummary['all_time_returns']);
     }
+
+    public function test_analytics_sales_and_orders_exclude_cancelled_rto_failed_and_uncollected_cod_and_deduct_refunds(): void
+    {
+        $customer = User::factory()->create(['role' => 'customer', 'name' => 'Analytics Buyer']);
+        $category = Category::factory()->create();
+        $product = Product::factory()->create(['category_id' => $category->id, 'name' => 'Immunity Gummies']);
+
+        $createOrderWithItem = function (array $orderData, float $lineTotal) use ($customer, $product): Order {
+            $order = Order::factory()->create(array_merge([
+                'user_id' => $customer->id,
+                'customer_name' => $customer->name,
+                'customer_email' => $customer->email,
+                'shipping_state' => 'Maharashtra',
+                'shipping_city' => 'Mumbai',
+            ], $orderData));
+
+            OrderItem::create([
+                'order_id' => $order->id,
+                'product_id' => $product->id,
+                'product_name' => $product->name,
+                'sku' => 'IMG-ANA-1',
+                'quantity' => 1,
+                'unit_price' => $lineTotal,
+                'line_total' => $lineTotal,
+            ]);
+
+            return $order;
+        };
+
+        // 1. Online paid -> counted immediately (1000).
+        $createOrderWithItem([
+            'payment_method' => 'cashfree',
+            'payment_status' => 'paid',
+            'status' => 'confirmed',
+            'grand_total' => 1000,
+        ], 1000);
+
+        // 2. Online partially refunded (800 gross - 300 completed refund = 500 net).
+        $partial = $createOrderWithItem([
+            'payment_method' => 'upi',
+            'payment_status' => 'partially_refunded',
+            'status' => 'delivered',
+            'grand_total' => 800,
+        ], 800);
+        OrderReturn::create([
+            'order_id' => $partial->id,
+            'return_number' => 'RET-ANA-PARTIAL',
+            'reason' => 'Partial damage',
+            'status' => 'completed',
+            'refund_amount' => 300,
+        ]);
+
+        // 3. COD delivered + paid -> counted (700).
+        $createOrderWithItem([
+            'payment_method' => 'cod',
+            'payment_status' => 'paid',
+            'status' => 'delivered',
+            'grand_total' => 700,
+        ], 700);
+
+        // 4. COD confirmed + marked paid (NOT delivered yet) -> valid order, NOT collected revenue.
+        $createOrderWithItem([
+            'payment_method' => 'cod',
+            'payment_status' => 'paid',
+            'status' => 'confirmed',
+            'grand_total' => 900,
+        ], 900);
+
+        // 5. Cancelled (even paid), RTO (even paid), Failed, Refunded -> excluded from Revenue & Orders.
+        $createOrderWithItem([
+            'payment_method' => 'cod',
+            'payment_status' => 'paid',
+            'status' => 'cancelled',
+            'grand_total' => 2399,
+        ], 2399);
+        $createOrderWithItem([
+            'payment_method' => 'cashfree',
+            'payment_status' => 'paid',
+            'status' => 'shipped',
+            'shiprocket_status' => 'RTO INITIATED',
+            'grand_total' => 1200,
+        ], 1200);
+        $createOrderWithItem([
+            'payment_method' => 'cashfree',
+            'payment_status' => 'failed',
+            'status' => 'pending',
+            'grand_total' => 1100,
+        ], 1100);
+        $createOrderWithItem([
+            'payment_method' => 'cashfree',
+            'payment_status' => 'refunded',
+            'status' => 'returned',
+            'grand_total' => 1500,
+        ], 1500);
+
+        $response = $this->actingAs($this->admin, 'admin')
+            ->get(route('admin.analytics'))
+            ->assertOk();
+
+        $summary = $response->viewData('summary');
+        $productRows = $response->viewData('productRows');
+
+        // Collected Revenue = 1000 + (800 - 300) + 700 = 2200 across 3 collected orders; 4 valid active orders total.
+        $this->assertEquals(2200.0, $summary['revenue']);
+        $this->assertSame(3, $summary['paid_orders']);
+        $this->assertSame(4, $summary['orders']);
+        $this->assertEquals(round(2200 / 3, 2), $summary['average_order_value']);
+        $this->assertEquals(2200.0, $productRows->first()['revenue']);
+
+        // AJAX tables work cleanly with the updated collected SQL scope.
+        $this->actingAs($this->admin, 'admin')
+            ->getJson(route('admin.analytics.table', 'users'))
+            ->assertOk()
+            ->assertJsonPath('data.0.paid_orders', 3);
+
+        $this->actingAs($this->admin, 'admin')
+            ->getJson(route('admin.analytics.table', 'shipments'))
+            ->assertOk();
+    }
 }
