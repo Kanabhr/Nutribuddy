@@ -13,10 +13,12 @@ use App\Models\ProductReview;
 use App\Models\ProductSubscription;
 use App\Models\StorefrontTrafficDaily;
 use App\Models\User;
+use App\Services\Checkout\StateCityService;
 use App\Services\InventoryBatchService;
 use App\Services\Shipping\ShipmentService;
 use App\Support\OrderFlow;
 use Carbon\Carbon;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
@@ -29,6 +31,14 @@ class DashboardOverviewService
 
     private const RENEWAL_LOOKAHEAD_DAYS = 7;
 
+    /** Zone => states matching storage/app/india_states_districts.json. */
+    private const ZONE_STATES = [
+        'North' => ['Delhi', 'Haryana', 'Punjab', 'Uttar Pradesh', 'Uttarakhand', 'Himachal Pradesh', 'Jammu And Kashmir', 'Ladakh', 'Chandigarh'],
+        'South' => ['Karnataka', 'Tamil Nadu', 'Telangana', 'Kerala', 'Andhra Pradesh', 'Puducherry', 'Lakshadweep'],
+        'West' => ['Maharashtra', 'Gujarat', 'Rajasthan', 'Goa', 'Madhya Pradesh', 'Chhattisgarh', 'The Dadra And Nagar Haveli And Daman And Diu'],
+        'East' => ['West Bengal', 'Odisha', 'Assam', 'Bihar', 'Jharkhand', 'Sikkim', 'Arunachal Pradesh', 'Nagaland', 'Manipur', 'Meghalaya', 'Mizoram', 'Tripura', 'Andaman And Nicobar Islands'],
+    ];
+
     public function dateRange(): array
     {
         $request = request();
@@ -38,6 +48,8 @@ class DashboardOverviewService
         }
 
         $hasCustomRange = $request->filled('start_date') && $request->filled('end_date');
+        $rawPeriod = strtolower(trim((string) $request->get('period', '7')));
+
         if ($hasCustomRange) {
             $startDate = Carbon::parse($request->get('start_date'))->startOfDay();
             $endDate = Carbon::parse($request->get('end_date'))->endOfDay();
@@ -46,24 +58,34 @@ class DashboardOverviewService
                 [$startDate, $endDate] = [$endDate->copy()->startOfDay(), $startDate->copy()->endOfDay()];
             }
 
-            $period = $startDate->diffInDays($endDate) + 1;
+            $period = max(1, (int) $startDate->diffInDays($endDate) + 1);
+            $preset = 'custom';
+        } elseif ($rawPeriod === 'all') {
+            $startDate = $this->earliestRecordDate();
+            $endDate = now()->endOfDay();
+            $period = max(1, (int) $startDate->diffInDays($endDate) + 1);
+            $preset = 'all';
         } else {
-            $period = (int) $request->integer('period', 7);
+            $period = (int) $rawPeriod;
             if (! in_array($period, [7, 30, 90, 365], true)) {
                 $period = 7;
             }
 
             $endDate = now()->endOfDay();
             $startDate = now()->subDays($period - 1)->startOfDay();
+            $preset = (string) $period;
         }
 
-        return [$startDate, $endDate, $period, $compare, $hasCustomRange];
+        return [$startDate, $endDate, $period, $compare, $hasCustomRange, $preset];
     }
 
     public function stats(): array
     {
-        [$startDate, $endDate, $period, $compare, $hasCustomRange] = $this->dateRange();
+        $range = $this->dateRange();
+        [$startDate, $endDate, $period, $compare, $hasCustomRange] = $range;
+        $preset = $range[5] ?? ($hasCustomRange ? 'custom' : (string) $period);
 
+        $isAllTime = $preset === 'all';
         $previousStartDate = $compare === 'last_year'
             ? $startDate->copy()->subYear()
             : $startDate->copy()->subDays($period);
@@ -83,40 +105,37 @@ class DashboardOverviewService
         $totalCustomers = User::where($customerScope)->count();
         $customersThisWeek = User::where($customerScope)->where('created_at', '>=', $weekStart)->count();
 
-        $validOrdersScope = fn ($query) => $query
-            ->where('status', '!=', 'cancelled')
-            ->where('payment_status', '!=', 'failed')
-            ->where(function ($paymentQuery) {
-                $paymentQuery->where('payment_status', 'paid')
-                    ->orWhereRaw("LOWER(COALESCE(payment_method, '')) IN ('cod', 'cash_on_delivery')");
-            });
-        $paidOrdersScope = fn ($query) => $query
-            ->where('status', '!=', 'cancelled')
-            ->where('payment_status', 'paid');
+        $validOrdersScope = fn (Builder $query) => $this->applyValidOrdersScope($query);
+        $collectedRevenueScope = fn (Builder $query) => $this->applyCollectedRevenueScope($query);
 
         $totalOrders = Order::where($validOrdersScope)->count();
         $ordersInPeriod = Order::where($validOrdersScope)->whereBetween('created_at', [$startDate, $endDate])->count();
         $ordersThisWeek = Order::where($validOrdersScope)->where('created_at', '>=', $weekStart)->count();
 
-        $totalSales = (float) Order::where($paidOrdersScope)->sum('grand_total');
-        $salesInPeriod = (float) Order::where($paidOrdersScope)->whereBetween('created_at', [$startDate, $endDate])->sum('grand_total');
-        $salesThisWeek = (float) Order::where($paidOrdersScope)->where('created_at', '>=', $weekStart)->sum('grand_total');
-        $previousSales = (float) Order::where($paidOrdersScope)->whereBetween('created_at', [$previousStartDate, $previousEndDate])->sum('grand_total');
-        $previousOrders = Order::where($validOrdersScope)->whereBetween('created_at', [$previousStartDate, $previousEndDate])->count();
+        $allCollected = $this->collectedOrdersCollection(null, null);
+        $periodCollected = $this->collectedOrdersCollection($startDate, $endDate);
+        $weekCollected = $this->collectedOrdersCollection($weekStart, now()->endOfDay());
+        $previousCollected = $isAllTime ? collect() : $this->collectedOrdersCollection($previousStartDate, $previousEndDate);
 
-        $paidOrdersInPeriod = Order::where($paidOrdersScope)->whereBetween('created_at', [$startDate, $endDate])->count();
-        $previousPaidOrders = Order::where($paidOrdersScope)->whereBetween('created_at', [$previousStartDate, $previousEndDate])->count();
-        $averageOrderValue = $paidOrdersInPeriod > 0 ? $salesInPeriod / $paidOrdersInPeriod : 0;
-        $previousAverageOrderValue = $previousPaidOrders > 0 ? $previousSales / $previousPaidOrders : 0;
+        $totalSales = round((float) $allCollected->sum('net_total'), 2);
+        $salesInPeriod = round((float) $periodCollected->sum('net_total'), 2);
+        $salesThisWeek = round((float) $weekCollected->sum('net_total'), 2);
+        $previousSales = round((float) $previousCollected->sum('net_total'), 2);
+        $previousOrders = $isAllTime ? 0 : Order::where($validOrdersScope)->whereBetween('created_at', [$previousStartDate, $previousEndDate])->count();
 
-        $totalExpense = (float) OrderReturn::whereIn('status', ['approved', 'completed'])->sum('refund_amount');
-        $expenseInPeriod = (float) OrderReturn::whereIn('status', ['approved', 'completed'])->whereBetween('created_at', [$startDate, $endDate])->sum('refund_amount');
-        $expenseThisWeek = (float) OrderReturn::whereIn('status', ['approved', 'completed'])->where('created_at', '>=', $weekStart)->sum('refund_amount');
+        $collectedOrdersInPeriod = $periodCollected->count();
+        $previousCollectedOrders = $previousCollected->count();
+        $averageOrderValue = $collectedOrdersInPeriod > 0 ? round($salesInPeriod / $collectedOrdersInPeriod, 2) : 0.0;
+        $previousAverageOrderValue = $previousCollectedOrders > 0 ? round($previousSales / $previousCollectedOrders, 2) : 0.0;
 
-        // Top Selling Products
+        $totalExpense = (float) OrderReturn::whereIn('status', ['approved', 'refund_processed', 'completed'])->sum('refund_amount');
+        $expenseInPeriod = (float) OrderReturn::whereIn('status', ['approved', 'refund_processed', 'completed'])->whereBetween('created_at', [$startDate, $endDate])->sum('refund_amount');
+        $expenseThisWeek = (float) OrderReturn::whereIn('status', ['approved', 'refund_processed', 'completed'])->where('created_at', '>=', $weekStart)->sum('refund_amount');
+
+        // Top Selling Products (based on actual collected orders, excluding cancelled/failed/refunded/RTO/uncollected COD)
         $topSellingProducts = OrderItem::select('product_id', 'product_name', DB::raw('SUM(quantity) as total_qty'), DB::raw('SUM(line_total) as total_revenue'))
-            ->whereHas('order', function ($q) use ($startDate, $endDate) {
-                $q->whereBetween('created_at', [$startDate, $endDate])->where('payment_status', 'paid');
+            ->whereHas('order', function ($q) use ($startDate, $endDate, $collectedRevenueScope) {
+                $collectedRevenueScope($q->whereBetween('created_at', [$startDate, $endDate]));
             })
             ->groupBy('product_id', 'product_name')
             ->orderBy('total_qty', 'desc')
@@ -139,12 +158,15 @@ class DashboardOverviewService
         $orderBuckets = Order::query()
             ->where($validOrdersScope)
             ->whereBetween('created_at', [$startDate, $endDate])
-            ->selectRaw("{$bucketExpression} as bucket, COUNT(*) as order_count, SUM(CASE WHEN payment_status = ? THEN 1 ELSE 0 END) as paid_order_count, SUM(CASE WHEN payment_status = ? THEN grand_total ELSE 0 END) as revenue", ['paid', 'paid'])
+            ->selectRaw("{$bucketExpression} as bucket, COUNT(*) as order_count")
             ->groupBy('bucket')
             ->get()
             ->keyBy('bucket');
+        $collectedByBucket = $periodCollected->groupBy(function (array $row) use ($bucketByMonth): string {
+            return $bucketByMonth ? $row['created_at']->format('Y-m') : $row['created_at']->toDateString();
+        });
         $returnBuckets = OrderReturn::query()
-            ->whereIn('status', ['approved', 'completed'])
+            ->whereIn('status', ['approved', 'refund_processed', 'completed'])
             ->whereBetween('created_at', [$startDate, $endDate])
             ->selectRaw("{$bucketExpression} as bucket, SUM(refund_amount) as expense")
             ->groupBy('bucket')
@@ -152,15 +174,15 @@ class DashboardOverviewService
             ->keyBy('bucket');
 
         $bucketKeys = $periodBuckets->map(fn (Carbon $bucket) => $bucketByMonth ? $bucket->format('Y-m') : $bucket->toDateString());
-        $revenueSeries = $bucketKeys->map(fn ($key) => (float) ($orderBuckets->get($key)->revenue ?? 0))->all();
+        $revenueSeries = $bucketKeys->map(fn ($key) => round((float) ($collectedByBucket->get($key)?->sum('net_total') ?? 0), 2))->all();
         $orderCountSeries = $bucketKeys->map(fn ($key) => (int) ($orderBuckets->get($key)->order_count ?? 0))->all();
-        $paidOrderCountSeries = $bucketKeys->map(fn ($key) => (int) ($orderBuckets->get($key)->paid_order_count ?? 0))->all();
+        $collectedOrderCountSeries = $bucketKeys->map(fn ($key) => (int) ($collectedByBucket->get($key)?->count() ?? 0))->all();
         $expenseSeries = $bucketKeys->map(fn ($key) => (float) ($returnBuckets->get($key)->expense ?? 0))->all();
 
         $todayStart = now()->startOfDay();
         $todayEnd = now()->endOfDay();
         $ordersToday = Order::where($validOrdersScope)->whereBetween('created_at', [$todayStart, $todayEnd])->count();
-        $revenueToday = (float) Order::where($paidOrdersScope)->whereBetween('created_at', [$todayStart, $todayEnd])->sum('grand_total');
+        $revenueToday = round((float) $this->collectedOrdersCollection($todayStart, $todayEnd)->sum('net_total'), 2);
         $pendingFulfillment = Order::whereIn('status', ['pending', 'confirmed', 'processing', 'packed'])->count();
         $inTransit = Order::whereIn('status', ['shipped', 'out_for_delivery'])->count();
         $reviewsAwaitingReply = ProductReview::where('is_active', false)->count();
@@ -178,8 +200,10 @@ class DashboardOverviewService
         $activeSubscriptions = $activeProductSubscriptions + $activeDietSubscriptions;
         $subscriptionsInPeriod = ProductSubscription::whereBetween('created_at', [$startDate, $endDate])->count()
             + DietSubscription::whereIn('payment_status', ['paid', 'free'])->whereBetween('created_at', [$startDate, $endDate])->count();
-        $previousSubscriptions = ProductSubscription::whereBetween('created_at', [$previousStartDate, $previousEndDate])->count()
-            + DietSubscription::whereIn('payment_status', ['paid', 'free'])->whereBetween('created_at', [$previousStartDate, $previousEndDate])->count();
+        $previousSubscriptions = $isAllTime
+            ? 0
+            : (ProductSubscription::whereBetween('created_at', [$previousStartDate, $previousEndDate])->count()
+                + DietSubscription::whereIn('payment_status', ['paid', 'free'])->whereBetween('created_at', [$previousStartDate, $previousEndDate])->count());
         $subscriptionsThisWeek = ProductSubscription::where('created_at', '>=', $weekStart)->count()
             + DietSubscription::whereIn('payment_status', ['paid', 'free'])->where('created_at', '>=', $weekStart)->count();
 
@@ -196,10 +220,14 @@ class DashboardOverviewService
             ->pluck('total', 'bucket');
         $subscriptionSeries = $bucketKeys->map(fn ($key) => (int) ($productSubBuckets->get($key, 0) + $dietSubBuckets->get($key, 0)))->all();
 
-        $zoneSales = $this->zoneSales($startDate, $endDate);
-        $recentOrders = Order::with(['items', 'user'])->latest()->take(8)->get();
+        $zoneSales = $this->zoneSales($periodCollected);
+        $recentOrders = Order::with(['items', 'user'])
+            ->where($validOrdersScope)
+            ->latest()
+            ->take(8)
+            ->get();
 
-        $commercial = $this->buildCommercialMetrics($startDate, $endDate, $lowStockSkus);
+        $commercial = $this->buildCommercialMetrics($startDate, $endDate, $lowStockSkus, $periodCollected);
         $needsAttention = $this->buildNeedsAttention($lowStockSkus, $expiringBatchIds);
         $retention = $this->buildRetention();
 
@@ -211,6 +239,7 @@ class DashboardOverviewService
                 'customers_this_week' => $customersThisWeek,
                 'total_orders' => $totalOrders,
                 'orders_in_period' => $ordersInPeriod,
+                'collected_orders_in_period' => $collectedOrdersInPeriod,
                 'orders_this_week' => $ordersThisWeek,
                 'total_sales' => $totalSales,
                 'sales_in_period' => $salesInPeriod,
@@ -265,8 +294,8 @@ class DashboardOverviewService
                 'expense' => $expenseSeries,
                 'orders' => $orderCountSeries,
                 'subscriptions' => $subscriptionSeries,
-                'aov' => collect($revenueSeries)->map(function ($revenue, $index) use ($paidOrderCountSeries) {
-                    $orders = (int) ($paidOrderCountSeries[$index] ?? 0);
+                'aov' => collect($revenueSeries)->map(function ($revenue, $index) use ($collectedOrderCountSeries) {
+                    $orders = (int) ($collectedOrderCountSeries[$index] ?? 0);
 
                     return $orders > 0 ? round((float) $revenue / $orders, 2) : 0;
                 })->values()->all(),
@@ -276,6 +305,7 @@ class DashboardOverviewService
             'recentOrders' => $recentOrders,
             'filters' => [
                 'period' => $period,
+                'preset' => $preset,
                 'compare' => $compare,
                 'is_custom_range' => $hasCustomRange,
                 'start_date' => $startDate->toDateString(),
@@ -308,60 +338,191 @@ class DashboardOverviewService
         };
     }
 
-    private function zoneSales(Carbon $startDate, Carbon $endDate): array
+    private function earliestRecordDate(): Carbon
     {
-        $north = ['delhi', 'haryana', 'punjab', 'uttar pradesh', 'rajasthan', 'uttarakhand', 'himachal pradesh', 'jammu', 'kashmir', 'chandigarh'];
-        $south = ['karnataka', 'tamil nadu', 'kerala', 'andhra pradesh', 'telangana', 'puducherry'];
-        $west = ['maharashtra', 'gujarat', 'goa', 'madhya pradesh', 'chhattisgarh'];
+        $dates = array_filter([
+            Order::min('created_at'),
+            OrderReturn::min('created_at'),
+            ProductSubscription::min('created_at'),
+            DietSubscription::min('created_at'),
+        ]);
 
-        $totals = ['North' => 0.0, 'South' => 0.0, 'West' => 0.0, 'East' => 0.0];
+        if ($dates === []) {
+            return now()->startOfMonth();
+        }
 
-        Order::where('payment_status', 'paid')
-            ->whereBetween('created_at', [$startDate, $endDate])
-            ->select('shipping_state', DB::raw('SUM(grand_total) as total'))
-            ->groupBy('shipping_state')
-            ->get()
-            ->each(function ($row) use (&$totals, $north, $south, $west) {
-                $state = strtolower((string) $row->shipping_state);
-                $zone = 'East';
-                if (in_array($state, $north, true)) {
-                    $zone = 'North';
-                } elseif (in_array($state, $south, true)) {
-                    $zone = 'South';
-                } elseif (in_array($state, $west, true)) {
-                    $zone = 'West';
-                }
+        return Carbon::parse(min($dates))->startOfDay();
+    }
 
-                $totals[$zone] += (float) $row->total;
+    private function applyValidOrdersScope(Builder $query): Builder
+    {
+        return $query
+            ->whereNotIn('status', ['cancelled', 'returned'])
+            ->whereNotIn('payment_status', ['failed', 'refunded'])
+            ->whereRaw("UPPER(COALESCE(shiprocket_status, '')) NOT LIKE '%RTO%'")
+            ->where(function ($paymentQuery): void {
+                $paymentQuery->whereIn('payment_status', ['paid', 'partially_refunded'])
+                    ->orWhereRaw("LOWER(COALESCE(payment_method, '')) IN ('cod', 'cash_on_delivery')");
             });
+    }
+
+    /**
+     * Realized cash-collected orders only:
+     * - Online payments once paid (or partially refunded), excluding cancelled/returned/RTO.
+     * - COD orders only once delivered AND cash collected (paid/partially refunded), excluding RTO/cancelled/returned.
+     */
+    private function applyCollectedRevenueScope(Builder $query): Builder
+    {
+        return $query
+            ->whereNotIn('status', ['cancelled', 'returned'])
+            ->whereIn('payment_status', ['paid', 'partially_refunded'])
+            ->whereRaw("UPPER(COALESCE(shiprocket_status, '')) NOT LIKE '%RTO%'")
+            ->where(function ($paymentQuery): void {
+                $paymentQuery->whereRaw("LOWER(COALESCE(payment_method, '')) NOT IN ('cod', 'cash_on_delivery')")
+                    ->orWhere('status', 'delivered');
+            });
+    }
+
+    /**
+     * Load collected orders with net_total after deducting settled/completed refunds without double subtraction.
+     *
+     * @return Collection<int, array{id: int, is_cod: bool, shipping_state: ?string, net_total: float, created_at: Carbon}>
+     */
+    private function collectedOrdersCollection(?Carbon $startDate, ?Carbon $endDate): Collection
+    {
+        $query = $this->applyCollectedRevenueScope(Order::query());
+
+        if ($startDate !== null && $endDate !== null) {
+            $query->whereBetween('created_at', [$startDate, $endDate]);
+        }
+
+        $orders = $query->get(['id', 'payment_method', 'shipping_state', 'grand_total', 'created_at']);
+        if ($orders->isEmpty()) {
+            return collect();
+        }
+
+        $orderIds = $orders->pluck('id')->all();
+
+        $paymentRefunds = DB::table('payments')
+            ->whereIn('order_id', $orderIds)
+            ->where('transaction_type', 'refund')
+            ->whereIn('status', ['refunded', 'success', 'paid'])
+            ->selectRaw('order_id, COALESCE(SUM(amount), 0) as refunded')
+            ->groupBy('order_id')
+            ->pluck('refunded', 'order_id');
+
+        $returnRefunds = OrderReturn::query()
+            ->whereIn('order_id', $orderIds)
+            ->whereIn('status', OrderFlow::REFUND_PHASE_RETURN_STATUSES)
+            ->selectRaw('order_id, COALESCE(SUM(refund_amount), 0) as refunded')
+            ->groupBy('order_id')
+            ->pluck('refunded', 'order_id');
+
+        return $orders->map(function (Order $order) use ($paymentRefunds, $returnRefunds): array {
+            $gross = max(0.0, (float) $order->grand_total);
+            $refunded = max(
+                (float) ($paymentRefunds->get($order->id) ?? 0),
+                (float) ($returnRefunds->get($order->id) ?? 0)
+            );
+            $netTotal = round(max(0.0, $gross - min($gross, $refunded)), 2);
+            $method = strtolower(trim((string) $order->payment_method));
+
+            return [
+                'id' => (int) $order->id,
+                'is_cod' => in_array($method, ['cod', 'cash_on_delivery'], true),
+                'shipping_state' => $order->shipping_state,
+                'net_total' => $netTotal,
+                'created_at' => $order->created_at ? Carbon::parse($order->created_at) : now(),
+            ];
+        })->values();
+    }
+
+    private function zoneSales(Collection $periodCollected): array
+    {
+        $totals = ['North' => 0.0, 'South' => 0.0, 'West' => 0.0, 'East' => 0.0];
+        $otherTotal = 0.0;
+
+        foreach ($periodCollected as $row) {
+            $state = $this->canonicalState($row['shipping_state']);
+            $zone = $this->zoneForState($state);
+            if ($zone === null) {
+                $otherTotal += (float) $row['net_total'];
+            } else {
+                $totals[$zone] += (float) $row['net_total'];
+            }
+        }
+
+        if ($otherTotal > 0) {
+            $totals['Other'] = round($otherTotal, 2);
+        }
 
         $grandTotal = array_sum($totals);
 
         return collect($totals)->map(fn ($value, $zone) => [
             'zone' => $zone,
-            'total' => $value,
+            'total' => round($value, 2),
             'percent' => $grandTotal > 0 ? round(($value / $grandTotal) * 100, 1) : 0,
         ])->values()->all();
     }
 
-    /** Builds period commercial metrics: Prepaid/COD split, RTO%, Repeat Customer%, Conversion & Abandoned Carts, Low Stock. */
-    private function buildCommercialMetrics(Carbon $startDate, Carbon $endDate, Collection $lowStockSkus): array
+    private function canonicalState(?string $state): string
     {
-        $split = Order::query()
+        $state = trim((string) $state);
+        if ($state === '' || strtolower($state) === 'unknown') {
+            return 'Unknown';
+        }
+
+        if (ctype_digit($state)) {
+            $byCode = app(StateCityService::class)->getStateCityData()[$state]['name'] ?? null;
+            if ($byCode) {
+                $state = $byCode;
+            }
+        }
+
+        $normalize = fn (string $value) => preg_replace('/\s+/', ' ', str_replace(['&', '-'], [' and ', ' '], strtolower(trim($value))));
+        $aliases = ['orissa' => 'Odisha', 'uttaranchal' => 'Uttarakhand', 'jammu and kashmir' => 'Jammu And Kashmir', 'nct of delhi' => 'Delhi', 'new delhi' => 'Delhi'];
+        $key = $normalize($state);
+        if (isset($aliases[$key])) {
+            return $aliases[$key];
+        }
+
+        foreach (self::ZONE_STATES as $states) {
+            foreach ($states as $name) {
+                if ($normalize($name) === $key) {
+                    return $name;
+                }
+            }
+        }
+
+        return $state;
+    }
+
+    private function zoneForState(?string $state): ?string
+    {
+        foreach (self::ZONE_STATES as $zone => $states) {
+            if (in_array($state, $states, true)) {
+                return $zone;
+            }
+        }
+
+        return null;
+    }
+
+    /** Builds period commercial metrics: Prepaid/COD split, RTO%, Repeat Customer%, Conversion & Abandoned Carts, Low Stock. */
+    private function buildCommercialMetrics(Carbon $startDate, Carbon $endDate, Collection $lowStockSkus, Collection $periodCollected): array
+    {
+        $split = $this->applyValidOrdersScope(Order::query())
             ->whereBetween('created_at', [$startDate, $endDate])
-            ->where('status', '!=', 'cancelled')
             ->selectRaw("
-                SUM(CASE WHEN LOWER(COALESCE(payment_method, '')) = 'cod' THEN 1 ELSE 0 END) as cod_orders,
-                COALESCE(SUM(CASE WHEN LOWER(COALESCE(payment_method, '')) = 'cod' THEN grand_total ELSE 0 END), 0) as cod_revenue,
-                SUM(CASE WHEN LOWER(COALESCE(payment_method, '')) != 'cod' THEN 1 ELSE 0 END) as prepaid_orders,
-                COALESCE(SUM(CASE WHEN LOWER(COALESCE(payment_method, '')) != 'cod' THEN grand_total ELSE 0 END), 0) as prepaid_revenue
+                SUM(CASE WHEN LOWER(COALESCE(payment_method, '')) IN ('cod', 'cash_on_delivery') THEN 1 ELSE 0 END) as cod_orders,
+                SUM(CASE WHEN LOWER(COALESCE(payment_method, '')) NOT IN ('cod', 'cash_on_delivery') THEN 1 ELSE 0 END) as prepaid_orders
             ")
             ->first();
 
         $prepaidOrders = (int) ($split->prepaid_orders ?? 0);
         $codOrders = (int) ($split->cod_orders ?? 0);
-        $prepaidRevenue = (float) ($split->prepaid_revenue ?? 0);
-        $codRevenue = (float) ($split->cod_revenue ?? 0);
+        $prepaidRevenue = round((float) $periodCollected->where('is_cod', false)->sum('net_total'), 2);
+        $codRevenue = round((float) $periodCollected->where('is_cod', true)->sum('net_total'), 2);
         $totalActiveOrders = $prepaidOrders + $codOrders;
         $totalSplitRevenue = $prepaidRevenue + $codRevenue;
 
@@ -380,18 +541,16 @@ class DashboardOverviewService
         $dispatchedCount = $dispatchedOrders->count();
         $rtoRate = $dispatchedCount > 0 ? round(($rtoCount / $dispatchedCount) * 100, 1) : 0.0;
 
-        $periodCustomerIds = Order::query()
+        $periodCustomerIds = $this->applyValidOrdersScope(Order::query())
             ->whereBetween('created_at', [$startDate, $endDate])
-            ->where('status', '!=', 'cancelled')
             ->whereNotNull('user_id')
             ->distinct()
             ->pluck('user_id');
 
         $activeCustomerCount = $periodCustomerIds->count();
         $repeatCustomerCount = $activeCustomerCount > 0
-            ? Order::query()
+            ? $this->applyValidOrdersScope(Order::query())
                 ->whereIn('user_id', $periodCustomerIds)
-                ->where('status', '!=', 'cancelled')
                 ->select('user_id')
                 ->groupBy('user_id')
                 ->havingRaw('COUNT(*) >= 2')

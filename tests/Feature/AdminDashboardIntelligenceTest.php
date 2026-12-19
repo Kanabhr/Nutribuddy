@@ -281,9 +281,13 @@ class AdminDashboardIntelligenceTest extends TestCase
 
         $data = app(DashboardOverviewService::class)->stats();
 
-        $this->assertSame(3, $data['commercial']['prepaid_orders']);
-        $this->assertSame(1, $data['commercial']['cod_orders']);
-        $this->assertEquals(75.0, $data['commercial']['prepaid_order_pct']);
+        // Only valid active orders (excludes failed & RTO): ORD-PREPAID-1 (1000) + ORD-DELAY-72 (600).
+        $this->assertSame(2, $data['commercial']['prepaid_orders']);
+        $this->assertSame(0, $data['commercial']['cod_orders']);
+        $this->assertEquals(100.0, $data['commercial']['prepaid_order_pct']);
+        $this->assertEquals(1600.0, $data['stats']['sales_in_period']);
+        $this->assertSame(2, $data['stats']['orders_in_period']);
+        $this->assertEquals(800.0, $data['stats']['average_order_value']);
         $this->assertEquals(50.0, $data['commercial']['rto_rate']); // 1 RTO / 2 dispatched in 7d period
         $this->assertEquals(1000.0, $data['commercial']['abandoned_carts_value']);
         $this->assertSame(1, $data['commercial']['abandoned_carts_count']);
@@ -314,5 +318,143 @@ class AdminDashboardIntelligenceTest extends TestCase
             ->assertSee('EXP-35-LOT')
             ->assertSee('Reorder Rahul')
             ->assertSee('Mandate debit declined');
+    }
+
+    public function test_revenue_counts_only_collected_online_and_delivered_paid_cod_minus_refunds_and_supports_all_period(): void
+    {
+        $admin = $this->dashboardAdmin();
+        $customer = User::factory()->create(['role' => 'customer', 'name' => 'Revenue Tester']);
+
+        // 1. Online paid -> counted in Revenue immediately (1000).
+        Order::factory()->create([
+            'user_id' => $customer->id,
+            'order_number' => 'ORD-REV-ONLINE',
+            'payment_method' => 'cashfree',
+            'payment_status' => 'paid',
+            'status' => 'confirmed',
+            'shipping_state' => 'Maharashtra',
+            'grand_total' => 1000,
+            'created_at' => now()->subDays(1),
+        ]);
+
+        // 2. Online partially refunded (800 gross - 300 completed refund = 500 net collected).
+        $partialOrder = Order::factory()->create([
+            'user_id' => $customer->id,
+            'order_number' => 'ORD-REV-PARTIAL',
+            'payment_method' => 'upi',
+            'payment_status' => 'partially_refunded',
+            'status' => 'delivered',
+            'shipping_state' => 'Karnataka',
+            'grand_total' => 800,
+            'created_at' => now()->subDays(1),
+        ]);
+        OrderReturn::create([
+            'order_id' => $partialOrder->id,
+            'return_number' => 'RET-PARTIAL-1',
+            'reason' => 'One item damaged',
+            'status' => 'completed',
+            'refund_amount' => 300,
+        ]);
+        Payment::create([
+            'order_id' => $partialOrder->id,
+            'provider' => 'cashfree',
+            'transaction_type' => 'refund',
+            'status' => 'refunded',
+            'currency' => 'INR',
+            'amount' => 300,
+        ]);
+
+        // 3. COD delivered + paid -> counted in Revenue (700).
+        Order::factory()->create([
+            'user_id' => $customer->id,
+            'order_number' => 'ORD-REV-COD-DELIVERED',
+            'payment_method' => 'cod',
+            'payment_status' => 'paid',
+            'status' => 'delivered',
+            'shipping_state' => 'Delhi',
+            'grand_total' => 700,
+            'created_at' => now()->subDays(1),
+        ]);
+
+        // 4. COD shipped but NOT delivered (even if pending) -> NOT counted in Revenue, counted as active COD order.
+        Order::factory()->create([
+            'user_id' => $customer->id,
+            'order_number' => 'ORD-COD-PENDING',
+            'payment_method' => 'cod',
+            'payment_status' => 'pending',
+            'status' => 'shipped',
+            'shipping_state' => 'Delhi',
+            'grand_total' => 900,
+            'created_at' => now()->subDays(1),
+        ]);
+
+        // 5. Cancelled (even paid), Failed, Refunded, Returned, and RTO -> ALL excluded from Revenue & Orders.
+        Order::factory()->create([
+            'user_id' => $customer->id,
+            'order_number' => 'ORD-CANCELLED-PAID',
+            'payment_method' => 'cashfree',
+            'payment_status' => 'paid',
+            'status' => 'cancelled',
+            'grand_total' => 1500,
+            'created_at' => now()->subDays(1),
+        ]);
+        Order::factory()->create([
+            'user_id' => $customer->id,
+            'order_number' => 'ORD-REFUNDED',
+            'payment_method' => 'cashfree',
+            'payment_status' => 'refunded',
+            'status' => 'returned',
+            'grand_total' => 1200,
+            'created_at' => now()->subDays(1),
+        ]);
+        Order::factory()->create([
+            'user_id' => $customer->id,
+            'order_number' => 'ORD-RTO-PAID',
+            'payment_method' => 'cashfree',
+            'payment_status' => 'paid',
+            'status' => 'shipped',
+            'shiprocket_status' => 'RTO DELIVERED',
+            'grand_total' => 1100,
+            'created_at' => now()->subDays(1),
+        ]);
+
+        // 6. Older collected order (45 days ago) for `period=all`.
+        $older = Order::factory()->create([
+            'user_id' => $customer->id,
+            'order_number' => 'ORD-OLD-PAID',
+            'payment_method' => 'cashfree',
+            'payment_status' => 'paid',
+            'status' => 'delivered',
+            'shipping_state' => 'Maharashtra',
+            'grand_total' => 600,
+            'created_at' => now()->subDays(45),
+        ]);
+        \DB::table('orders')->where('id', $older->id)->update(['created_at' => now()->subDays(45)]);
+
+        // 7D window: 1000 + (800 - 300) + 700 = 2200 net collected across 3 collected orders; 4 valid orders total.
+        $sevenDayResp = $this->actingAs($admin, 'admin')->get(route('admin.index'))->assertOk();
+        $sevenDayData = app(DashboardOverviewService::class)->stats();
+
+        $this->assertEquals(2200.0, $sevenDayData['stats']['sales_in_period']);
+        $this->assertSame(3, $sevenDayData['stats']['collected_orders_in_period']);
+        $this->assertSame(4, $sevenDayData['stats']['orders_in_period']);
+        $this->assertSame(2, $sevenDayData['commercial']['prepaid_orders']);
+        $this->assertSame(2, $sevenDayData['commercial']['cod_orders']);
+        $this->assertEquals(1500.0, $sevenDayData['commercial']['prepaid_revenue']);
+        $this->assertEquals(700.0, $sevenDayData['commercial']['cod_revenue']);
+        $this->assertEquals(2800.0, $sevenDayData['stats']['total_sales']);
+        $sevenDayResp->assertSee('>All</a>', false);
+
+        // Empty date window shows contextual "View All Time" shortcut when historical orders exist.
+        $emptyWindowResp = $this->actingAs($admin, 'admin')->get(route('admin.index', [
+            'start_date' => now()->subDays(120)->toDateString(),
+            'end_date' => now()->subDays(110)->toDateString(),
+        ]))->assertOk();
+        $emptyWindowResp->assertSee('View All Time');
+
+        // `period=all` includes the 45-day-old order -> 2200 + 600 = 2800 net collected.
+        $allResp = $this->actingAs($admin, 'admin')->get(route('admin.index', ['period' => 'all']))->assertOk();
+        $allResp->assertSee('₹2,800');
+        $allResp->assertSee('Net collected');
     }
 }

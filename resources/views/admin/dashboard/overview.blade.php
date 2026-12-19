@@ -5,6 +5,8 @@
     $subTitle = 'Performance Dashboard';
 
     $period = (int) ($filters['period'] ?? 7);
+    $preset = $filters['preset'] ?? ((bool) ($filters['is_custom_range'] ?? false) ? 'custom' : (string) $period);
+    $isAllTime = $preset === 'all';
     $compare = $filters['compare'] ?? 'previous';
     $isCustomRange = (bool) ($filters['is_custom_range'] ?? false);
 
@@ -141,7 +143,9 @@ SCRIPT;
         .nb-dashboard .nb-seg .active { background: #fff; box-shadow: 0 5px 18px rgba(18, 26, 21, .08); color: #2f5d3a; }
         .nb-dashboard .nb-kpi-accent { border-radius: 14px 14px 0 0; height: 4px; left: 0; position: absolute; right: 0; top: 0; }
         .nb-dashboard .nb-kpi-card { min-height: 142px; overflow: hidden; position: relative; }
-        .nb-dashboard .nb-kpi-spark { bottom: 12px; height: 48px; position: absolute; right: 12px; width: 96px; }
+        .nb-dashboard .nb-kpi-spark { flex-shrink: 0; height: 44px; width: 88px; }
+        .nb-dashboard .nb-date-input { flex: 0 0 auto; max-width: 162px; min-width: 140px; width: auto !important; }
+        .nb-dashboard .nb-compare-select { flex: 0 0 auto; min-width: 132px; width: auto !important; }
         .nb-dashboard .nb-mini-grid { display: grid; gap: 16px; grid-template-columns: repeat(5, minmax(0, 1fr)); }
         .nb-dashboard .nb-mini-card { background: #fff; border: 1px solid #eef1e9; border-radius: 14px; box-shadow: 0 6px 20px rgba(18, 26, 21, .035); display: flex; flex-direction: column; height: 100%; justify-content: space-between; padding: 16px 18px; transition: border-color .16s ease, transform .16s ease; }
         .nb-dashboard .nb-mini-card:hover { border-color: #d6e2d0; transform: translateY(-1px); }
@@ -164,12 +168,13 @@ SCRIPT;
         .nb-dashboard .nb-activity { border-left: 2px solid #e6ecdf; padding-left: 12px; }
         .nb-dashboard .nb-activity.is-done { border-left-color: #2f5d3a; }
         .nb-dashboard .nb-muted { color: #718076; }
-        .nb-dashboard .nb-date-input { min-width: 150px; }
         @media (max-width: 1399.98px) {
             .nb-dashboard .nb-mini-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
         }
         @media (max-width: 767.98px) {
             .nb-dashboard .nb-mini-grid { grid-template-columns: 1fr; }
+            .nb-dashboard .nb-date-input,
+            .nb-dashboard .nb-compare-select { max-width: none; width: 100% !important; }
         }
     </style>
 
@@ -177,18 +182,24 @@ SCRIPT;
         <form method="GET" action="{{ request()->url() }}" class="nb-filter-bar mb-24">
             <span class="text-sm fw-bold nb-muted">Period</span>
             <div class="nb-seg">
-                @foreach ([7 => '7D', 30 => '30D', 90 => '90D', 365 => '12M'] as $value => $label)
-                    <a href="{{ request()->fullUrlWithQuery(['period' => $value, 'compare' => $compare, 'start_date' => null, 'end_date' => null]) }}" class="{{ !$isCustomRange && $period === $value ? 'active' : '' }}">{{ $label }}</a>
+                @foreach (['7' => '7D', '30' => '30D', '90' => '90D', '365' => '12M', 'all' => 'All'] as $value => $label)
+                    <a href="{{ request()->fullUrlWithQuery(['period' => $value, 'compare' => $compare, 'start_date' => null, 'end_date' => null]) }}"
+                       class="{{ !$isCustomRange && (string) $preset === (string) $value ? 'active' : '' }}">{{ $label }}</a>
                 @endforeach
             </div>
 
-            <label class="text-sm fw-bold nb-muted ms-lg-2" for="start_date">Date range</label>
-            <input type="date" name="start_date" id="start_date" class="form-control nb-date-input" value="{{ $filters['start_date'] }}">
-            <span class="text-xs nb-muted">to</span>
-            <input type="date" name="end_date" id="end_date" class="form-control nb-date-input" value="{{ $filters['end_date'] }}">
+            <div class="d-flex flex-wrap align-items-center gap-2 ms-lg-2">
+                <label class="text-sm fw-bold nb-muted mb-0" for="start_date">Date range</label>
+                <input type="date" name="start_date" id="start_date" class="form-control form-control-sm nb-date-input" value="{{ $filters['start_date'] }}">
+                <span class="text-xs nb-muted">to</span>
+                <input type="date" name="end_date" id="end_date" class="form-control form-control-sm nb-date-input" value="{{ $filters['end_date'] }}">
+                <select name="compare" class="form-select form-select-sm nb-compare-select" aria-label="Compare against">
+                    <option value="previous" @selected($compare === 'previous')>vs Prev Period</option>
+                    <option value="last_year" @selected($compare === 'last_year')>vs Last Year</option>
+                </select>
+            </div>
 
-            <input type="hidden" name="period" value="{{ $period }}">
-            <div class="ms-auto d-flex align-items-center gap-2">
+            <div class="ms-auto d-flex flex-wrap align-items-center gap-2">
                 <span class="text-xs nb-muted">{{ \Carbon\Carbon::parse($filters['start_date'])->format('d M Y') }} - {{ \Carbon\Carbon::parse($filters['end_date'])->format('d M Y') }}</span>
                 <button type="submit" class="btn btn-primary-600 btn-sm d-inline-flex align-items-center gap-1">
                     <iconify-icon icon="solar:calendar-search-bold"></iconify-icon>
@@ -201,25 +212,45 @@ SCRIPT;
             </div>
         </form>
 
+        @if (($stats['orders_in_period'] ?? 0) === 0 && ($stats['total_orders'] ?? 0) > 0 && !$isAllTime)
+            <div class="alert alert-info d-flex flex-wrap align-items-center justify-content-between gap-2 radius-12 mb-24 py-12 px-16 border-0 bg-info-focus text-info-main">
+                <div class="text-sm fw-medium">
+                    No active orders placed between <strong>{{ \Carbon\Carbon::parse($filters['start_date'])->format('d M Y') }}</strong> and <strong>{{ \Carbon\Carbon::parse($filters['end_date'])->format('d M Y') }}</strong>.
+                    You have <strong>{{ number_format($stats['total_orders']) }}</strong> valid orders and <strong>₹{{ number_format($stats['total_sales'], 0) }}</strong> net collected revenue all-time.
+                </div>
+                <a href="{{ request()->fullUrlWithQuery(['period' => 'all', 'start_date' => null, 'end_date' => null]) }}" class="btn btn-sm btn-primary-600 flex-shrink-0">
+                    View All Time
+                </a>
+            </div>
+        @endif
+
         <div class="row gy-4">
             <div class="col-xxl-3 col-sm-6">
                 <div class="card nb-kpi-card h-100">
                     <div class="nb-kpi-accent bg-success-main"></div>
-                    <div class="card-body p-20">
-                        <p class="text-sm nb-muted fw-bold mb-8">Revenue</p>
-                        <h5 id="kpiRevenue" class="mb-8 fw-bold">₹{{ number_format($stats['sales_in_period'], 0) }}</h5>
+                    <div class="card-body p-20 d-flex flex-column justify-content-between gap-2">
+                        <div>
+                            <p class="text-sm nb-muted fw-bold mb-6">Revenue</p>
+                            <h5 id="kpiRevenue" class="mb-0 fw-bold">₹{{ number_format($stats['sales_in_period'], 0) }}</h5>
+                        </div>
                         @php
                             $salesAbs = (float) ($abs_deltas['sales'] ?? 0);
                             $salesPrev = (float) ($previous['sales'] ?? 0);
                         @endphp
-                        <div class="d-flex flex-wrap align-items-center gap-2">
-                            <span class="badge {{ $salesDelta['class'] }} rounded-pill fw-bold">
-                                <i class="{{ $salesDelta['arrow'] }}"></i>
-                                {{ $salesAbs >= 0 ? '+' : '-' }}₹{{ number_format(abs($salesAbs), 0) }} ({{ number_format($salesDelta['value'], 1) }}%)
-                            </span>
-                            <span class="text-xs nb-muted">vs ₹{{ number_format($salesPrev, 0) }} prev</span>
+                        <div class="d-flex align-items-end justify-content-between gap-2">
+                            <div class="d-flex flex-wrap align-items-center gap-2 min-w-0">
+                                @if ($isAllTime)
+                                    <span class="text-xs nb-muted">Net collected · {{ number_format($stats['collected_orders_in_period'] ?? 0) }} orders</span>
+                                @else
+                                    <span class="badge {{ $salesDelta['class'] }} rounded-pill fw-bold">
+                                        <i class="{{ $salesDelta['arrow'] }}"></i>
+                                        {{ $salesAbs >= 0 ? '+' : '-' }}₹{{ number_format(abs($salesAbs), 0) }} ({{ number_format($salesDelta['value'], 1) }}%)
+                                    </span>
+                                    <span class="text-xs nb-muted">vs ₹{{ number_format($salesPrev, 0) }} prev</span>
+                                @endif
+                            </div>
+                            <div class="nb-kpi-spark" id="sparkRevenue"></div>
                         </div>
-                        <div class="nb-kpi-spark" id="sparkRevenue"></div>
                     </div>
                 </div>
             </div>
@@ -227,21 +258,29 @@ SCRIPT;
             <div class="col-xxl-3 col-sm-6">
                 <div class="card nb-kpi-card h-100">
                     <div class="nb-kpi-accent bg-info-main"></div>
-                    <div class="card-body p-20">
-                        <p class="text-sm nb-muted fw-bold mb-8">Orders</p>
-                        <h5 id="kpiOrders" class="mb-8 fw-bold">{{ number_format($stats['orders_in_period']) }}</h5>
+                    <div class="card-body p-20 d-flex flex-column justify-content-between gap-2">
+                        <div>
+                            <p class="text-sm nb-muted fw-bold mb-6">Orders</p>
+                            <h5 id="kpiOrders" class="mb-0 fw-bold">{{ number_format($stats['orders_in_period']) }}</h5>
+                        </div>
                         @php
                             $ordersAbs = (int) ($abs_deltas['orders'] ?? 0);
                             $ordersPrev = (int) ($previous['orders'] ?? 0);
                         @endphp
-                        <div class="d-flex flex-wrap align-items-center gap-2">
-                            <span class="badge {{ $ordersDelta['class'] }} rounded-pill fw-bold">
-                                <i class="{{ $ordersDelta['arrow'] }}"></i>
-                                {{ $ordersAbs >= 0 ? '+' : '-' }}{{ number_format(abs($ordersAbs)) }} ({{ number_format($ordersDelta['value'], 1) }}%)
-                            </span>
-                            <span class="text-xs nb-muted">vs {{ number_format($ordersPrev) }} prev</span>
+                        <div class="d-flex align-items-end justify-content-between gap-2">
+                            <div class="d-flex flex-wrap align-items-center gap-2 min-w-0">
+                                @if ($isAllTime)
+                                    <span class="text-xs nb-muted">{{ number_format($stats['collected_orders_in_period'] ?? 0) }} collected</span>
+                                @else
+                                    <span class="badge {{ $ordersDelta['class'] }} rounded-pill fw-bold">
+                                        <i class="{{ $ordersDelta['arrow'] }}"></i>
+                                        {{ $ordersAbs >= 0 ? '+' : '-' }}{{ number_format(abs($ordersAbs)) }} ({{ number_format($ordersDelta['value'], 1) }}%)
+                                    </span>
+                                    <span class="text-xs nb-muted">vs {{ number_format($ordersPrev) }} prev</span>
+                                @endif
+                            </div>
+                            <div class="nb-kpi-spark" id="sparkOrders"></div>
                         </div>
-                        <div class="nb-kpi-spark" id="sparkOrders"></div>
                     </div>
                 </div>
             </div>
@@ -249,21 +288,29 @@ SCRIPT;
             <div class="col-xxl-3 col-sm-6">
                 <div class="card nb-kpi-card h-100">
                     <div class="nb-kpi-accent bg-warning-main"></div>
-                    <div class="card-body p-20">
-                        <p class="text-sm nb-muted fw-bold mb-8">Avg. Order Value</p>
-                        <h5 id="kpiAov" class="mb-8 fw-bold">₹{{ number_format($stats['average_order_value'], 0) }}</h5>
+                    <div class="card-body p-20 d-flex flex-column justify-content-between gap-2">
+                        <div>
+                            <p class="text-sm nb-muted fw-bold mb-6">Avg. Order Value</p>
+                            <h5 id="kpiAov" class="mb-0 fw-bold">₹{{ number_format($stats['average_order_value'], 0) }}</h5>
+                        </div>
                         @php
                             $aovAbs = (float) ($abs_deltas['average_order_value'] ?? 0);
                             $aovPrev = (float) ($previous['average_order_value'] ?? 0);
                         @endphp
-                        <div class="d-flex flex-wrap align-items-center gap-2">
-                            <span class="badge {{ $aovDelta['class'] }} rounded-pill fw-bold">
-                                <i class="{{ $aovDelta['arrow'] }}"></i>
-                                {{ $aovAbs >= 0 ? '+' : '-' }}₹{{ number_format(abs($aovAbs), 0) }} ({{ number_format($aovDelta['value'], 1) }}%)
-                            </span>
-                            <span class="text-xs nb-muted">vs ₹{{ number_format($aovPrev, 0) }} prev</span>
+                        <div class="d-flex align-items-end justify-content-between gap-2">
+                            <div class="d-flex flex-wrap align-items-center gap-2 min-w-0">
+                                @if ($isAllTime)
+                                    <span class="text-xs nb-muted">Per collected order</span>
+                                @else
+                                    <span class="badge {{ $aovDelta['class'] }} rounded-pill fw-bold">
+                                        <i class="{{ $aovDelta['arrow'] }}"></i>
+                                        {{ $aovAbs >= 0 ? '+' : '-' }}₹{{ number_format(abs($aovAbs), 0) }} ({{ number_format($aovDelta['value'], 1) }}%)
+                                    </span>
+                                    <span class="text-xs nb-muted">vs ₹{{ number_format($aovPrev, 0) }} prev</span>
+                                @endif
+                            </div>
+                            <div class="nb-kpi-spark" id="sparkAov"></div>
                         </div>
-                        <div class="nb-kpi-spark" id="sparkAov"></div>
                     </div>
                 </div>
             </div>
@@ -271,22 +318,28 @@ SCRIPT;
             <div class="col-xxl-3 col-sm-6">
                 <div class="card nb-kpi-card h-100">
                     <div class="nb-kpi-accent bg-danger-main"></div>
-                    <div class="card-body p-20">
-                        <p class="text-sm nb-muted fw-bold mb-8">Active Subscriptions</p>
-                        <h5 id="kpiSubscriptions" class="mb-8 fw-bold">{{ number_format($stats['active_subscriptions']) }}</h5>
+                    <div class="card-body p-20 d-flex flex-column justify-content-between gap-2">
+                        <div>
+                            <p class="text-sm nb-muted fw-bold mb-6">Active Subscriptions</p>
+                            <h5 id="kpiSubscriptions" class="mb-0 fw-bold">{{ number_format($stats['active_subscriptions']) }}</h5>
+                        </div>
                         @php
                             $subAbs = (int) ($abs_deltas['subscriptions'] ?? 0);
                         @endphp
-                        <div class="d-flex flex-wrap align-items-center gap-2">
-                            <span class="badge {{ $subscriptionDelta['class'] }} rounded-pill fw-bold">
-                                <i class="{{ $subscriptionDelta['arrow'] }}"></i>
-                                {{ $subAbs >= 0 ? '+' : '-' }}{{ number_format(abs($subAbs)) }} ({{ number_format($subscriptionDelta['value'], 1) }}%)
-                            </span>
-                            <span class="text-xs nb-muted">
-                                {{ number_format($stats['active_product_subscriptions'] ?? 0) }} Product · {{ number_format($stats['active_diet_subscriptions'] ?? 0) }} Diet
-                            </span>
+                        <div class="d-flex align-items-end justify-content-between gap-2">
+                            <div class="d-flex flex-wrap align-items-center gap-2 min-w-0">
+                                @if (!$isAllTime)
+                                    <span class="badge {{ $subscriptionDelta['class'] }} rounded-pill fw-bold">
+                                        <i class="{{ $subscriptionDelta['arrow'] }}"></i>
+                                        {{ $subAbs >= 0 ? '+' : '-' }}{{ number_format(abs($subAbs)) }} ({{ number_format($subscriptionDelta['value'], 1) }}%)
+                                    </span>
+                                @endif
+                                <span class="text-xs nb-muted">
+                                    {{ number_format($stats['active_product_subscriptions'] ?? 0) }} Product · {{ number_format($stats['active_diet_subscriptions'] ?? 0) }} Diet
+                                </span>
+                            </div>
+                            <div class="nb-kpi-spark" id="sparkSubscriptions"></div>
                         </div>
-                        <div class="nb-kpi-spark" id="sparkSubscriptions"></div>
                     </div>
                 </div>
             </div>
@@ -294,12 +347,15 @@ SCRIPT;
             {{-- Commercial, Conversion, RTO, Repeat & Stock Health Strip --}}
             <div class="col-12">
                 <div class="nb-mini-grid">
+                    @php
+                        $splitOrderTotal = (int) ($commercial['prepaid_orders'] ?? 0) + (int) ($commercial['cod_orders'] ?? 0);
+                    @endphp
                     <div class="nb-mini-card">
                         <div class="d-flex justify-content-between align-items-center gap-2 mb-8">
                             <span class="nb-mini-label">Prepaid vs COD Split</span>
                             <span class="badge bg-success-focus text-success-main rounded-pill">{{ number_format($commercial['prepaid_order_pct'] ?? 0, 0) }}% Prepaid</span>
                         </div>
-                        <div class="progress mb-10" style="height: 8px; border-radius: 999px; background: #fde68a;">
+                        <div class="progress mb-10" style="height: 8px; border-radius: 999px; background: {{ $splitOrderTotal > 0 ? '#fde68a' : '#eef1e9' }};">
                             <div class="progress-bar bg-success" role="progressbar" style="width: {{ min(100, (float) ($commercial['prepaid_order_pct'] ?? 0)) }}%"></div>
                         </div>
                         <div class="d-flex justify-content-between gap-2 nb-mini-sub fw-semibold">

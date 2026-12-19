@@ -10,7 +10,10 @@ class DashboardExportDataService
     public function buildSheets(array $stats, Carbon $startDate, Carbon $endDate, int $period, string $compare, bool $hasCustomRange): array
     {
         $rangeLabel = $startDate->toDateString().' to '.$endDate->toDateString();
-        $filterType = $hasCustomRange ? 'Custom date range' : $period.' days';
+        $preset = (string) ($stats['filters']['preset'] ?? ($hasCustomRange ? 'custom' : (string) $period));
+        $filterType = $preset === 'all'
+            ? 'All time'
+            : ($hasCustomRange ? 'Custom date range' : $period.' days');
         $compareLabel = $compare === 'last_year' ? 'Last year' : 'Previous period';
         $chart = $stats['revenueChart'];
         $deltas = $stats['deltas'];
@@ -144,9 +147,9 @@ class DashboardExportDataService
                 ['In Transit', (int) $stats['snapshot']['in_transit']],
                 ['Returns To Process', (int) $stats['snapshot']['returns_to_process']],
                 ['Reviews Awaiting Reply', (int) $stats['snapshot']['reviews_awaiting_reply']],
-                ['Batches Expiring <= 30 Days', (int) ($stats['snapshot']['expiring_batches'] ?? 0)],
+                ['Batches Expiring (Alert Window)', (int) ($stats['snapshot']['expiring_batches'] ?? 0)],
                 ['Expired Blocked Units', (int) ($stats['snapshot']['expired_blocked_units'] ?? 0)],
-                ['Low Stock SKUs (<= 10)', (int) ($stats['snapshot']['low_stock_items'] ?? 0)],
+                ['Low Stock SKUs (Threshold)', (int) ($stats['snapshot']['low_stock_items'] ?? 0)],
             ],
             'Top Products Card' => array_merge([
                 ['Top Products Card'],
