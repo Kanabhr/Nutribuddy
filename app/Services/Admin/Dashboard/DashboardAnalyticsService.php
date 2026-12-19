@@ -11,6 +11,7 @@ use App\Services\Checkout\StateCityService;
 use App\Support\OrderFlow;
 use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
 class DashboardAnalyticsService
@@ -27,17 +28,19 @@ class DashboardAnalyticsService
     {
         [$startDate, $endDate, $preset, $productId, $segment] = $this->resolveFilters();
 
-        $ordersQuery = $this->analyticsOrdersQuery($startDate, $endDate, $productId, $segment);
-        $allOrdersQuery = $this->analyticsOrdersQuery($startDate, $endDate, $productId, $segment, false);
-        $allOrderStats = (clone $allOrdersQuery)->selectRaw('COUNT(*) as orders, COUNT(DISTINCT user_id) as customers, SUM(CASE WHEN user_id IS NULL THEN 1 ELSE 0 END) as guest_orders, SUM(discount_total) as discount, SUM(shipping_total) as shipping')->first();
+        $ordersQuery = $this->analyticsOrdersQuery($startDate, $endDate, $productId, $segment, 'collected');
+        $validOrdersQuery = $this->analyticsOrdersQuery($startDate, $endDate, $productId, $segment, 'valid');
+        $allOrdersQuery = $this->analyticsOrdersQuery($startDate, $endDate, $productId, $segment, 'all');
 
-        $stateRows = (clone $ordersQuery)->selectRaw("COALESCE(NULLIF(shipping_state, ''), 'Unknown') as state, SUM(grand_total) as revenue, COUNT(*) as orders")
-            ->groupBy('shipping_state')->get()
-            ->map(fn ($row) => ['state' => $this->canonicalState($row->state), 'revenue' => (float) $row->revenue, 'orders' => (int) $row->orders])
-            ->groupBy('state')
+        $validOrderStats = (clone $validOrdersQuery)->selectRaw('COUNT(*) as orders, COUNT(DISTINCT user_id) as customers, SUM(CASE WHEN user_id IS NULL THEN 1 ELSE 0 END) as guest_orders, SUM(discount_total) as discount, SUM(shipping_total) as shipping')->first();
+        $collectedOrders = $this->collectedOrdersCollection($ordersQuery);
+        $collectedNetById = $collectedOrders->keyBy('id');
+
+        $stateRows = $collectedOrders
+            ->groupBy(fn (array $row) => $this->canonicalState($row['shipping_state']))
             ->map(function ($rows, $state) {
-                $revenue = (float) $rows->sum('revenue');
-                $count = (int) $rows->sum('orders');
+                $revenue = round((float) $rows->sum('net_total'), 2);
+                $count = $rows->count();
 
                 return ['state' => $state, 'zone' => $this->zoneForState($state), 'revenue' => $revenue, 'orders' => $count, 'aov' => $count ? round($revenue / $count, 2) : 0];
             })->values();
@@ -65,24 +68,34 @@ class DashboardAnalyticsService
         }
         $zoneGrandTotal = (float) $stateRows->sum('revenue');
         $zones = $zoneTotals->map(fn ($totals, $zone) => [
-            'zone' => $zone, 'key' => strtolower($zone), 'total' => $totals['total'],
+            'zone' => $zone, 'key' => strtolower($zone), 'total' => round($totals['total'], 2),
             'percent' => $zoneGrandTotal > 0 ? round(($totals['total'] / $zoneGrandTotal) * 100, 1) : 0,
             'orders' => $totals['orders'],
             'state_count' => count(self::ZONE_STATES[$zone]),
             'states' => implode(', ', self::ZONE_STATES[$zone]),
         ])->values();
 
-        $cityRows = (clone $ordersQuery)->selectRaw("COALESCE(NULLIF(shipping_city, ''), 'Unknown') as city, SUM(grand_total) as revenue, COUNT(*) as orders")
-            ->groupBy('shipping_city')->orderByDesc('revenue')->limit(8)->get()->map(fn ($row) => ['city' => $row->city, 'revenue' => (float) $row->revenue, 'orders' => (int) $row->orders])->values();
-
-        $customerIds = (clone $ordersQuery)->whereNotNull('user_id')->select('user_id')->distinct();
-        $genderRows = User::whereIn('id', $customerIds)
-            ->selectRaw("COALESCE(NULLIF(gender, ''), 'Not set') as label, COUNT(*) as total")
-            ->groupBy('label')
-            ->orderByDesc('total')
-            ->get()
-            ->map(fn ($row) => ['label' => ucfirst((string) $row->label), 'total' => (int) $row->total])
+        $cityRows = $collectedOrders
+            ->groupBy(fn (array $row) => trim((string) ($row['shipping_city'] ?? '')) !== '' ? trim((string) $row['shipping_city']) : 'Unknown')
+            ->map(fn ($rows, $city) => [
+                'city' => $city,
+                'revenue' => round((float) $rows->sum('net_total'), 2),
+                'orders' => $rows->count(),
+            ])
+            ->sortByDesc('revenue')
+            ->take(8)
             ->values();
+
+        $customerIds = $collectedOrders->pluck('user_id')->filter()->unique()->values();
+        $genderRows = $customerIds->isNotEmpty()
+            ? User::whereIn('id', $customerIds)
+                ->selectRaw("COALESCE(NULLIF(gender, ''), 'Not set') as label, COUNT(*) as total")
+                ->groupBy('label')
+                ->orderByDesc('total')
+                ->get()
+                ->map(fn ($row) => ['label' => ucfirst((string) $row->label), 'total' => (int) $row->total])
+                ->values()
+            : collect();
 
         $ageBuckets = collect([
             'Under 18' => 0,
@@ -92,52 +105,86 @@ class DashboardAnalyticsService
             '45+' => 0,
             'Not set' => 0,
         ]);
-        User::whereIn('id', (clone $customerIds))->get(['dob'])->each(function ($user) use (&$ageBuckets) {
-            if (! $user->dob) {
-                $ageBuckets->put('Not set', $ageBuckets->get('Not set', 0) + 1);
+        if ($customerIds->isNotEmpty()) {
+            User::whereIn('id', $customerIds)->get(['dob'])->each(function ($user) use (&$ageBuckets) {
+                if (! $user->dob) {
+                    $ageBuckets->put('Not set', $ageBuckets->get('Not set', 0) + 1);
 
-                return;
-            }
-            $age = Carbon::parse($user->dob)->age;
-            $bucket = $age < 18 ? 'Under 18' : ($age <= 24 ? '18-24' : ($age <= 34 ? '25-34' : ($age <= 44 ? '35-44' : '45+')));
-            $ageBuckets->put($bucket, $ageBuckets->get($bucket, 0) + 1);
-        });
+                    return;
+                }
+                $age = Carbon::parse($user->dob)->age;
+                $bucket = $age < 18 ? 'Under 18' : ($age <= 24 ? '18-24' : ($age <= 34 ? '25-34' : ($age <= 44 ? '35-44' : '45+')));
+                $ageBuckets->put($bucket, $ageBuckets->get($bucket, 0) + 1);
+            });
+        }
 
-        $channelRows = (clone $ordersQuery)->selectRaw("COALESCE(NULLIF(UPPER(payment_method), ''), 'UNKNOWN') as label, SUM(grand_total) as total")
-            ->groupBy('payment_method')->orderByDesc('total')->get()->map(fn ($row) => ['label' => $row->label, 'total' => (float) $row->total])->values();
+        $channelRows = $collectedOrders
+            ->groupBy(function (array $row): string {
+                $method = strtoupper(trim((string) ($row['payment_method'] ?? '')));
 
-        $paidStats = (clone $ordersQuery)->selectRaw('COUNT(*) as orders, SUM(grand_total) as revenue')->first();
-        $paidRevenue = (float) $paidStats->revenue;
-        $allOrderCount = (int) $allOrderStats->orders;
-        $paidOrderCount = (int) $paidStats->orders;
-        $uniqueCustomerCount = (int) $allOrderStats->customers;
-        $guestOrderCount = (int) $allOrderStats->guest_orders;
-        $totalDiscount = (float) $allOrderStats->discount;
-        $totalShipping = (float) $allOrderStats->shipping;
-        $averageOrderValue = $paidOrderCount > 0 ? round($paidRevenue / $paidOrderCount, 2) : 0;
-
-        $productRows = OrderItem::select('product_id', 'product_name', DB::raw('SUM(quantity) as quantity'), DB::raw('SUM(line_total) as revenue'), DB::raw('COUNT(DISTINCT order_id) as orders'))
-            ->whereHas('order', function ($query) use ($startDate, $endDate, $productId, $segment) {
-                $this->applyAnalyticsOrderFilters($query, $startDate, $endDate, $productId, $segment, true);
+                return $method !== '' ? $method : 'UNKNOWN';
             })
-            ->when($productId, fn ($query) => $query->where('product_id', $productId))
-            ->groupBy('product_id', 'product_name')
-            ->orderByDesc('revenue')
-            ->take(12)
-            ->get()
-            ->map(fn ($row) => [
-                'product' => $row->product_name,
-                'orders' => (int) $row->orders,
-                'quantity' => (int) $row->quantity,
-                'revenue' => (float) $row->revenue,
-                'aov' => (int) $row->orders > 0 ? round((float) $row->revenue / (int) $row->orders, 2) : 0,
+            ->map(fn ($rows, $label) => [
+                'label' => $label,
+                'total' => round((float) $rows->sum('net_total'), 2),
             ])
+            ->sortByDesc('total')
             ->values();
 
-        $orderStatusRows = (clone $allOrdersQuery)->selectRaw("COALESCE(NULLIF(status, ''), 'unknown') as status, COUNT(*) as orders, SUM(CASE WHEN payment_status = 'paid' THEN grand_total ELSE 0 END) as revenue")
-            ->groupBy('status')->orderByDesc('orders')->get()->map(fn ($row) => [
-                'status' => ucfirst(str_replace('_', ' ', (string) $row->status)), 'orders' => (int) $row->orders, 'revenue' => (float) $row->revenue,
-            ])->values();
+        $paidRevenue = round((float) $collectedOrders->sum('net_total'), 2);
+        $allOrderCount = (int) ($validOrderStats->orders ?? 0);
+        $paidOrderCount = $collectedOrders->count();
+        $uniqueCustomerCount = (int) ($validOrderStats->customers ?? 0);
+        $guestOrderCount = (int) ($validOrderStats->guest_orders ?? 0);
+        $totalDiscount = (float) ($validOrderStats->discount ?? 0);
+        $totalShipping = (float) ($validOrderStats->shipping ?? 0);
+        $averageOrderValue = $paidOrderCount > 0 ? round($paidRevenue / $paidOrderCount, 2) : 0;
+
+        $productRows = OrderItem::select('order_id', 'product_id', 'product_name', 'quantity', 'line_total')
+            ->whereHas('order', function ($query) use ($startDate, $endDate, $productId, $segment) {
+                $this->applyAnalyticsOrderFilters($query, $startDate, $endDate, $productId, $segment, 'collected');
+            })
+            ->when($productId, fn ($query) => $query->where('product_id', $productId))
+            ->get()
+            ->groupBy(fn (OrderItem $item) => ($item->product_id ?? '0').'::'.$item->product_name)
+            ->map(function ($items) use ($collectedNetById) {
+                $first = $items->first();
+                $revenue = $items->sum(function (OrderItem $item) use ($collectedNetById): float {
+                    $orderInfo = $collectedNetById->get($item->order_id);
+                    if (! $orderInfo || $orderInfo['gross_total'] <= 0) {
+                        return (float) $item->line_total;
+                    }
+
+                    return (float) $item->line_total * ($orderInfo['net_total'] / $orderInfo['gross_total']);
+                });
+                $orderCount = $items->pluck('order_id')->unique()->count();
+
+                return [
+                    'product' => $first->product_name,
+                    'orders' => $orderCount,
+                    'quantity' => (int) $items->sum('quantity'),
+                    'revenue' => round((float) $revenue, 2),
+                    'aov' => $orderCount > 0 ? round((float) $revenue / $orderCount, 2) : 0,
+                ];
+            })
+            ->sortByDesc('revenue')
+            ->take(12)
+            ->values();
+
+        $orderStatusRows = (clone $allOrdersQuery)
+            ->get(['id', 'status'])
+            ->groupBy(fn (Order $row) => trim((string) ($row->status ?? '')) !== '' ? trim((string) $row->status) : 'unknown')
+            ->map(function ($rows, $status) use ($collectedNetById) {
+                $rev = $rows->sum(fn (Order $row) => (float) ($collectedNetById->get($row->id)['net_total'] ?? 0));
+
+                return [
+                    'status' => ucfirst(str_replace('_', ' ', (string) $status)),
+                    'orders' => $rows->count(),
+                    'revenue' => round((float) $rev, 2),
+                ];
+            })
+            ->sortByDesc('orders')
+            ->values();
 
         $paymentStatusRows = (clone $allOrdersQuery)->selectRaw("COALESCE(NULLIF(payment_status, ''), 'unknown') as payment_label, COUNT(*) as orders, SUM(grand_total) as amount")
             ->groupBy('payment_status')->orderByDesc('orders')->get()->map(fn ($row) => [
@@ -275,15 +322,17 @@ class DashboardAnalyticsService
         $orderIndex = (int) data_get($request->all(), 'order.0.column', -1);
         $orderDirection = data_get($request->all(), 'order.0.dir') === 'asc' ? 'asc' : 'desc';
 
+        $collectedSql = $this->collectedRevenueSqlExpression();
+
         if ($table === 'users') {
-            $query = $this->analyticsOrdersQuery($startDate, $endDate, $productId, $segment, false)
-                ->selectRaw("COALESCE(NULLIF(customer_name, ''), 'Guest') as customer, COALESCE(NULLIF(customer_email, ''), '-') as email, COUNT(*) as orders, SUM(CASE WHEN payment_status = 'paid' THEN 1 ELSE 0 END) as paid_orders, SUM(CASE WHEN payment_status = 'paid' THEN grand_total ELSE 0 END) as revenue, MAX(created_at) as last_order")
+            $query = $this->analyticsOrdersQuery($startDate, $endDate, $productId, $segment, 'valid')
+                ->selectRaw("COALESCE(NULLIF(customer_name, ''), 'Guest') as customer, COALESCE(NULLIF(customer_email, ''), '-') as email, COUNT(*) as orders, SUM(CASE WHEN {$collectedSql} THEN 1 ELSE 0 END) as paid_orders, SUM(CASE WHEN {$collectedSql} THEN grand_total ELSE 0 END) as revenue, MAX(created_at) as last_order")
                 ->groupBy('user_id', 'customer_name', 'customer_email');
             if ($search !== '') {
                 $query->havingRaw('customer LIKE ? OR email LIKE ?', ['%'.$search.'%', '%'.$search.'%']);
             }
             $filtered = DB::query()->fromSub(clone $query, 'analytics_users')->count();
-            $total = DB::query()->fromSub($this->analyticsOrdersQuery($startDate, $endDate, $productId, $segment, false)
+            $total = DB::query()->fromSub($this->analyticsOrdersQuery($startDate, $endDate, $productId, $segment, 'valid')
                 ->select('user_id', 'customer_name', 'customer_email')->groupBy('user_id', 'customer_name', 'customer_email'), 'analytics_users')->count();
             $userOrderColumns = ['customer', 'email', 'orders', 'paid_orders', 'revenue', 'last_order'];
             $userOrderColumn = $userOrderColumns[$orderIndex] ?? null;
@@ -293,14 +342,14 @@ class DashboardAnalyticsService
                 'last_order' => $row->last_order ? Carbon::parse($row->last_order)->format('d M Y') : '-',
             ])->all();
         } elseif ($table === 'shipments') {
-            $query = $this->analyticsOrdersQuery($startDate, $endDate, $productId, $segment, false)
-                ->selectRaw("COALESCE(NULLIF(fulfillment_status, ''), NULLIF(status, ''), 'unknown') as status, COUNT(*) as orders, SUM(shipping_total) as shipping, SUM(CASE WHEN payment_status = 'paid' THEN grand_total ELSE 0 END) as revenue")
+            $query = $this->analyticsOrdersQuery($startDate, $endDate, $productId, $segment, 'all')
+                ->selectRaw("COALESCE(NULLIF(fulfillment_status, ''), NULLIF(status, ''), 'unknown') as status, COUNT(*) as orders, SUM(shipping_total) as shipping, SUM(CASE WHEN {$collectedSql} THEN grand_total ELSE 0 END) as revenue")
                 ->groupBy('fulfillment_status', 'status');
             if ($search !== '') {
                 $query->havingRaw('status LIKE ?', ['%'.$search.'%']);
             }
             $filtered = DB::query()->fromSub(clone $query, 'analytics_shipments')->count();
-            $total = DB::query()->fromSub($this->analyticsOrdersQuery($startDate, $endDate, $productId, $segment, false)
+            $total = DB::query()->fromSub($this->analyticsOrdersQuery($startDate, $endDate, $productId, $segment, 'all')
                 ->select('fulfillment_status', 'status')->groupBy('fulfillment_status', 'status'), 'analytics_shipments')->count();
             $shipmentOrderColumns = ['status', 'orders', 'shipping', 'revenue'];
             $shipmentOrderColumn = $shipmentOrderColumns[$orderIndex] ?? null;
@@ -382,21 +431,23 @@ class DashboardAnalyticsService
         return Carbon::parse(min($dates))->startOfDay();
     }
 
-    private function analyticsOrdersQuery(Carbon $startDate, Carbon $endDate, ?int $productId, string $segment, bool $paidOnly = true): Builder
+    private function analyticsOrdersQuery(Carbon $startDate, Carbon $endDate, ?int $productId, string $segment, string|bool $mode = 'collected'): Builder
     {
         $query = Order::query();
 
-        $this->applyAnalyticsOrderFilters($query, $startDate, $endDate, $productId, $segment, $paidOnly);
+        $this->applyAnalyticsOrderFilters($query, $startDate, $endDate, $productId, $segment, $mode);
 
         return $query;
     }
 
-    private function applyAnalyticsOrderFilters(Builder $query, Carbon $startDate, Carbon $endDate, ?int $productId, string $segment, bool $paidOnly = true): void
+    private function applyAnalyticsOrderFilters(Builder $query, Carbon $startDate, Carbon $endDate, ?int $productId, string $segment, string|bool $mode = 'collected'): void
     {
         $query->whereBetween('created_at', [$startDate, $endDate]);
 
-        if ($paidOnly) {
-            $query->where('payment_status', 'paid');
+        if ($mode === true || $mode === 'collected') {
+            $this->applyCollectedRevenueScope($query);
+        } elseif ($mode === 'valid') {
+            $this->applyValidOrdersScope($query);
         }
 
         if ($productId) {
@@ -404,6 +455,91 @@ class DashboardAnalyticsService
         }
 
         $this->applyAnalyticsOrderSegmentFilter($query, $startDate, $segment);
+    }
+
+    private function applyValidOrdersScope(Builder $query): Builder
+    {
+        return $query
+            ->whereNotIn('status', ['cancelled', 'returned'])
+            ->whereNotIn('payment_status', ['failed', 'refunded'])
+            ->whereRaw("UPPER(COALESCE(shiprocket_status, '')) NOT LIKE '%RTO%'")
+            ->where(function ($paymentQuery): void {
+                $paymentQuery->whereIn('payment_status', ['paid', 'partially_refunded'])
+                    ->orWhereRaw("LOWER(COALESCE(payment_method, '')) IN ('cod', 'cash_on_delivery')");
+            });
+    }
+
+    private function applyCollectedRevenueScope(Builder $query): Builder
+    {
+        return $query
+            ->whereNotIn('status', ['cancelled', 'returned'])
+            ->whereIn('payment_status', ['paid', 'partially_refunded'])
+            ->whereRaw("UPPER(COALESCE(shiprocket_status, '')) NOT LIKE '%RTO%'")
+            ->where(function ($paymentQuery): void {
+                $paymentQuery->whereRaw("LOWER(COALESCE(payment_method, '')) NOT IN ('cod', 'cash_on_delivery')")
+                    ->orWhere('status', 'delivered');
+            });
+    }
+
+    private function collectedRevenueSqlExpression(): string
+    {
+        return "status NOT IN ('cancelled', 'returned') AND payment_status IN ('paid', 'partially_refunded') AND UPPER(COALESCE(shiprocket_status, '')) NOT LIKE '%RTO%' AND (LOWER(COALESCE(payment_method, '')) NOT IN ('cod', 'cash_on_delivery') OR status = 'delivered')";
+    }
+
+    /**
+     * Load collected orders with net_total after deducting settled/completed refunds without double subtraction.
+     *
+     * @return Collection<int, array{id: int, user_id: ?int, shipping_state: ?string, shipping_city: ?string, payment_method: ?string, gross_total: float, net_total: float}>
+     */
+    private function collectedOrdersCollection(Builder $ordersQuery)
+    {
+        $orders = (clone $ordersQuery)->get([
+            'id',
+            'user_id',
+            'shipping_state',
+            'shipping_city',
+            'payment_method',
+            'grand_total',
+        ]);
+
+        if ($orders->isEmpty()) {
+            return collect();
+        }
+
+        $orderIds = $orders->pluck('id')->all();
+
+        $paymentRefunds = DB::table('payments')
+            ->whereIn('order_id', $orderIds)
+            ->where('transaction_type', 'refund')
+            ->whereIn('status', ['refunded', 'success', 'paid'])
+            ->selectRaw('order_id, COALESCE(SUM(amount), 0) as refunded')
+            ->groupBy('order_id')
+            ->pluck('refunded', 'order_id');
+
+        $returnRefunds = OrderReturn::query()
+            ->whereIn('order_id', $orderIds)
+            ->whereIn('status', OrderFlow::REFUND_PHASE_RETURN_STATUSES)
+            ->selectRaw('order_id, COALESCE(SUM(refund_amount), 0) as refunded')
+            ->groupBy('order_id')
+            ->pluck('refunded', 'order_id');
+
+        return $orders->map(function (Order $order) use ($paymentRefunds, $returnRefunds): array {
+            $gross = max(0.0, (float) $order->grand_total);
+            $refunded = max(
+                (float) ($paymentRefunds->get($order->id) ?? 0),
+                (float) ($returnRefunds->get($order->id) ?? 0)
+            );
+
+            return [
+                'id' => (int) $order->id,
+                'user_id' => $order->user_id ? (int) $order->user_id : null,
+                'shipping_state' => $order->shipping_state,
+                'shipping_city' => $order->shipping_city,
+                'payment_method' => $order->payment_method,
+                'gross_total' => $gross,
+                'net_total' => round(max(0.0, $gross - min($gross, $refunded)), 2),
+            ];
+        })->values();
     }
 
     private function applyAnalyticsOrderSegmentFilter(Builder $query, Carbon $startDate, string $segment): void
@@ -465,7 +601,7 @@ class DashboardAnalyticsService
 
     private function cohortRetention(Carbon $startDate, Carbon $endDate, ?int $productId): array
     {
-        $baseQuery = Order::query()->where('payment_status', 'paid');
+        $baseQuery = $this->applyCollectedRevenueScope(Order::query());
         if ($productId) {
             $baseQuery->whereHas('items', fn ($itemQuery) => $itemQuery->where('product_id', $productId));
         }

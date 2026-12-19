@@ -34,7 +34,7 @@ document.addEventListener('DOMContentLoaded', function () {
   let activeMetric = 'rev';
 
   function money(value) {
-    return 'Rs. ' + Number(value || 0).toLocaleString('en-IN', { maximumFractionDigits: 0 });
+    return '₹' + Number(value || 0).toLocaleString('en-IN', { maximumFractionDigits: 0 });
   }
 
   function metricValue(row, metric) {
@@ -140,13 +140,13 @@ document.addEventListener('DOMContentLoaded', function () {
     table('#userAnalyticsTable', 'users', [
       { data: 'customer', render: text }, { data: 'email', render: text },
       { data: 'orders' }, { data: 'paid_orders' },
-      { data: 'revenue', render: value => 'Rs. ' + Number(value || 0).toLocaleString('en-IN', { maximumFractionDigits: 0 }) },
+      { data: 'revenue', render: value => '₹' + Number(value || 0).toLocaleString('en-IN', { maximumFractionDigits: 0 }) },
       { data: 'last_order', render: text }
     ]);
     table('#shipmentAnalyticsTable', 'shipments', [
       { data: 'status', render: text }, { data: 'orders' },
-      { data: 'shipping', render: value => 'Rs. ' + Number(value || 0).toLocaleString('en-IN', { maximumFractionDigits: 0 }) },
-      { data: 'revenue', render: value => 'Rs. ' + Number(value || 0).toLocaleString('en-IN', { maximumFractionDigits: 0 }) }
+      { data: 'shipping', render: value => '₹' + Number(value || 0).toLocaleString('en-IN', { maximumFractionDigits: 0 }) },
+      { data: 'revenue', render: value => '₹' + Number(value || 0).toLocaleString('en-IN', { maximumFractionDigits: 0 }) }
     ]);
     table('#cohortRetentionTable', 'cohorts', [
       { data: 'cohort', render: text },
@@ -162,7 +162,7 @@ SCRIPT;
     <style>
         .nb-analytics .card { border: 1px solid #eef1e9; box-shadow: 0 10px 28px rgba(18, 26, 21, .04); }
         .nb-analytics .nb-filter-bar { align-items: center; background: #fff; border: 1px solid #eef1e9; border-radius: 12px; display: flex; flex-wrap: wrap; gap: 12px; padding: 14px; }
-        .nb-analytics .nb-date-input { min-width: 150px; }
+        .nb-analytics .nb-date-input { flex: 0 0 auto; max-width: 165px; min-width: 142px; width: auto !important; }
         .nb-analytics .nb-zone-card { border: 1px solid #e7ecdf; border-radius: 12px; cursor: pointer; padding: 16px; transition: .18s ease; }
         .nb-analytics .nb-zone-card:hover, .nb-analytics .nb-zone-card.is-active { border-color: #2f5d3a; box-shadow: 0 12px 26px rgba(47, 93, 58, .08); transform: translateY(-2px); }
         .nb-analytics .nb-zone-name { color: #718076; font-size: 12px; font-weight: 800; text-transform: uppercase; }
@@ -185,7 +185,13 @@ SCRIPT;
         .nb-analytics .nb-kpi-note { color: #718076; font-size: 12px; margin-top: 4px; }
         .nb-analytics .nb-section-title { align-items: center; display: flex; justify-content: space-between; gap: 12px; margin-bottom: 16px; }
         .nb-analytics .nb-table-wrap { max-height: 420px; overflow: auto; }
-        .nb-analytics .nb-table-wrap th { background: #f8faf6; position: sticky; top: 0; z-index: 1; }
+        .nb-analytics .nb-table-wrap th { background: #f8faf6; position: sticky; top: 0; white-space: nowrap; z-index: 1; }
+        .nb-analytics .nb-product-table td:first-child { max-width: 300px; min-width: 160px; white-space: normal; word-break: break-word; }
+        .nb-analytics .nb-product-table th,
+        .nb-analytics .nb-product-table td { padding-left: 12px; padding-right: 12px; }
+        @media (max-width: 767.98px) {
+            .nb-analytics .nb-date-input { max-width: none; width: 100% !important; }
+        }
         @media (max-width: 575px) {
             .nb-analytics .nb-state-bar, .nb-analytics .nb-city-bar { grid-template-columns: 1fr; }
             .nb-analytics .nb-state-value { text-align: left; }
@@ -239,8 +245,8 @@ SCRIPT;
                 <div class="card nb-kpi h-100">
                     <div class="card-body p-20">
                         <div class="nb-kpi-label">Sales</div>
-                        <div class="nb-kpi-value">Rs. {{ number_format($summary['revenue'] ?? 0, 0) }}</div>
-                        <div class="nb-kpi-note">{{ number_format($summary['paid_orders'] ?? 0) }} paid orders - AOV Rs. {{ number_format($summary['average_order_value'] ?? 0, 0) }}</div>
+                        <div class="nb-kpi-value">₹{{ number_format($summary['revenue'] ?? 0, 0) }}</div>
+                        <div class="nb-kpi-note">{{ number_format($summary['paid_orders'] ?? 0) }} collected orders · AOV ₹{{ number_format($summary['average_order_value'] ?? 0, 0) }}</div>
                     </div>
                 </div>
             </div>
@@ -249,7 +255,7 @@ SCRIPT;
                     <div class="card-body p-20">
                         <div class="nb-kpi-label">Orders</div>
                         <div class="nb-kpi-value">{{ number_format($summary['orders'] ?? 0) }}</div>
-                        <div class="nb-kpi-note">All payment statuses in selected range</div>
+                        <div class="nb-kpi-note">Valid active orders in selected range</div>
                     </div>
                 </div>
             </div>
@@ -267,7 +273,7 @@ SCRIPT;
                     <div class="card-body p-20">
                         <div class="nb-kpi-label">Returns</div>
                         <div class="nb-kpi-value">{{ number_format($summary['returns'] ?? 0) }}</div>
-                        <div class="nb-kpi-note">{{ number_format($summary['return_rate'] ?? 0, 2) }}% rate - Rs. {{ number_format($summary['refunds'] ?? 0, 0) }} approved refund</div>
+                        <div class="nb-kpi-note">{{ number_format($summary['return_rate'] ?? 0, 2) }}% rate · ₹{{ number_format($summary['refunds'] ?? 0, 0) }} approved refund</div>
                     </div>
                 </div>
             </div>
@@ -278,28 +284,28 @@ SCRIPT;
                         <div class="nb-section-title">
                             <div>
                                 <h6 class="mb-2 fw-bold">Product Analytics</h6>
-                                <p class="text-sm text-secondary-light mb-0">Top products by paid revenue, quantity and order count</p>
+                                <p class="text-sm text-secondary-light mb-0">Top products by net collected revenue, quantity and order count</p>
                             </div>
                         </div>
                         <div class="table-responsive nb-table-wrap">
-                            <table class="table bordered-table mb-0">
+                            <table class="table bordered-table nb-product-table mb-0">
                                 <thead>
                                     <tr>
                                         <th>Product</th>
-                                        <th>Orders</th>
-                                        <th>Qty</th>
-                                        <th>Revenue</th>
-                                        <th>AOV</th>
+                                        <th class="text-end">Orders</th>
+                                        <th class="text-end">Qty</th>
+                                        <th class="text-end">Revenue</th>
+                                        <th class="text-end">AOV</th>
                                     </tr>
                                 </thead>
                                 <tbody>
                                     @forelse ($productRows as $row)
                                         <tr>
                                             <td class="fw-bold">{{ $row['product'] }}</td>
-                                            <td>{{ number_format($row['orders']) }}</td>
-                                            <td>{{ number_format($row['quantity']) }}</td>
-                                            <td>Rs. {{ number_format($row['revenue'], 0) }}</td>
-                                            <td>Rs. {{ number_format($row['aov'], 0) }}</td>
+                                            <td class="text-end text-nowrap">{{ number_format($row['orders']) }}</td>
+                                            <td class="text-end text-nowrap">{{ number_format($row['quantity']) }}</td>
+                                            <td class="text-end text-nowrap">₹{{ number_format($row['revenue'], 0) }}</td>
+                                            <td class="text-end text-nowrap">₹{{ number_format($row['aov'], 0) }}</td>
                                         </tr>
                                     @empty
                                         <tr><td colspan="5" class="text-center text-secondary-light">No product sales found.</td></tr>
@@ -316,11 +322,11 @@ SCRIPT;
                     <div class="card-body p-24">
                         <h6 class="mb-18 fw-bold">Sales Summary</h6>
                         @foreach ([
-                            'Gross paid revenue' => 'Rs. ' . number_format($summary['revenue'] ?? 0, 0),
-                            'Average order value' => 'Rs. ' . number_format($summary['average_order_value'] ?? 0, 0),
-                            'Discount given' => 'Rs. ' . number_format($summary['discount'] ?? 0, 0),
-                            'Shipping charged' => 'Rs. ' . number_format($summary['shipping'] ?? 0, 0),
-                            'Refund value' => 'Rs. ' . number_format($summary['refunds'] ?? 0, 0),
+                            'Net collected revenue' => '₹' . number_format($summary['revenue'] ?? 0, 0),
+                            'Average order value' => '₹' . number_format($summary['average_order_value'] ?? 0, 0),
+                            'Discount given' => '₹' . number_format($summary['discount'] ?? 0, 0),
+                            'Shipping charged' => '₹' . number_format($summary['shipping'] ?? 0, 0),
+                            'Approved refund value' => '₹' . number_format($summary['refunds'] ?? 0, 0),
                         ] as $label => $value)
                             <div class="d-flex align-items-center justify-content-between py-10 border-bottom">
                                 <span class="text-sm text-secondary-light">{{ $label }}</span>
@@ -374,7 +380,7 @@ SCRIPT;
                                 @forelse ($orderStatusRows as $row)
                                     <div class="d-flex align-items-center justify-content-between py-8 border-bottom">
                                         <span class="text-sm fw-bold">{{ $row['status'] }}</span>
-                                        <span class="text-sm">{{ number_format($row['orders']) }} - Rs. {{ number_format($row['revenue'], 0) }}</span>
+                                        <span class="text-sm">{{ number_format($row['orders']) }} - ₹{{ number_format($row['revenue'], 0) }}</span>
                                     </div>
                                 @empty
                                     <div class="text-sm text-secondary-light">No order data found.</div>
@@ -385,7 +391,7 @@ SCRIPT;
                                 @forelse ($paymentStatusRows as $row)
                                     <div class="d-flex align-items-center justify-content-between py-8 border-bottom">
                                         <span class="text-sm fw-bold">{{ $row['status'] }}</span>
-                                        <span class="text-sm">{{ number_format($row['orders']) }} - Rs. {{ number_format($row['amount'], 0) }}</span>
+                                        <span class="text-sm">{{ number_format($row['orders']) }} - ₹{{ number_format($row['amount'], 0) }}</span>
                                     </div>
                                 @empty
                                     <div class="text-sm text-secondary-light">No payment data found.</div>
@@ -447,7 +453,7 @@ SCRIPT;
                             <div class="col-4">
                                 <div class="p-10 rounded-3 border bg-light-soft">
                                     <div class="text-xs text-secondary-light fw-bold">Approved Refunds</div>
-                                    <div class="fw-bold text-success-600">Rs. {{ number_format($summary['refunds'] ?? 0, 0) }}</div>
+                                    <div class="fw-bold text-success-600">₹{{ number_format($summary['refunds'] ?? 0, 0) }}</div>
                                 </div>
                             </div>
                             <div class="col-4">
@@ -472,7 +478,7 @@ SCRIPT;
                                     @endphp
                                     <div class="d-flex align-items-center justify-content-between py-8 border-bottom">
                                         <span class="badge bg-{{ $retStatusClass }}-100 text-{{ $retStatusClass }}-600 fw-semibold">{{ $row['status'] }}</span>
-                                        <span class="text-sm fw-medium">{{ number_format($row['returns']) }} · Rs. {{ number_format($row['refund'], 0) }}</span>
+                                        <span class="text-sm fw-medium">{{ number_format($row['returns']) }} · ₹{{ number_format($row['refund'], 0) }}</span>
                                     </div>
                                 @empty
                                     <div class="text-sm text-secondary-light">
@@ -496,9 +502,9 @@ SCRIPT;
                                             <span class="badge bg-light text-dark border">{{ number_format($row['returns']) }}</span>
                                         </div>
                                         <div class="text-xs text-secondary-light">
-                                            Approved Rs. {{ number_format($row['refund'], 0) }}
+                                            Approved ₹{{ number_format($row['refund'], 0) }}
                                             @if (($row['requested'] ?? 0) > $row['refund'])
-                                                · Requested Rs. {{ number_format($row['requested'], 0) }}
+                                                · Requested ₹{{ number_format($row['requested'], 0) }}
                                             @endif
                                         </div>
                                     </div>
@@ -514,7 +520,7 @@ SCRIPT;
                             @foreach ($returnedProductRows as $itemRow)
                                 <div class="d-flex align-items-center justify-content-between py-6 border-bottom">
                                     <span class="text-sm fw-medium text-truncate me-2">{{ $itemRow['product'] }}</span>
-                                    <span class="text-xs text-secondary-light flex-shrink-0">{{ number_format($itemRow['quantity']) }} unit(s) · Rs. {{ number_format($itemRow['value'], 0) }}</span>
+                                    <span class="text-xs text-secondary-light flex-shrink-0">{{ number_format($itemRow['quantity']) }} unit(s) · ₹{{ number_format($itemRow['value'], 0) }}</span>
                                 </div>
                             @endforeach
                         @endif
@@ -538,8 +544,9 @@ SCRIPT;
                                 <div class="col-md-6">
                                     <div class="nb-zone-card" data-zone="{{ $key }}">
                                         <div class="nb-zone-name">{{ $zone['zone'] }} Zone</div>
-                                        <div class="nb-zone-value">Rs. {{ number_format($zone['total'], 0) }}</div>
-                                        <div class="nb-zone-sub">{{ number_format($zone['percent'], 1) }}% share - {{ number_format($zone['orders']) }} orders</div>                                                                             <div class="mt-8">
+                                        <div class="nb-zone-value">₹{{ number_format($zone['total'], 0) }}</div>
+                                        <div class="nb-zone-sub">{{ number_format($zone['percent'], 1) }}% share - {{ number_format($zone['orders']) }} orders</div>
+                                        <div class="mt-8">
                                             <span class="badge bg-{{ $zoneClasses[$key] ?? 'secondary' }}-focus text-{{ $zoneClasses[$key] ?? 'secondary' }}-main">{{ $zone['state_count'] }} states / UTs</span>
                                         </div>
                                         <div class="nb-zone-sub mt-8">{{ $zone['states'] }}</div>
@@ -551,14 +558,14 @@ SCRIPT;
                         <hr class="my-24">
 
                         <div class="d-flex align-items-center justify-content-between gap-3 flex-wrap mb-12">
-                   <h6 class="mb-0 fw-bold" id="stateTitle">Sales by State - All Zones</h6>
+                            <h6 class="mb-0 fw-bold" id="stateTitle">Sales by State - All Zones</h6>
                             <div class="nb-seg" id="stateMetric">
                                 <button type="button" class="active" data-state-metric="rev">Revenue</button>
                                 <button type="button" data-state-metric="ord">Orders</button>
                                 <button type="button" data-state-metric="aov">AOV</button>
                             </div>
                         </div>
-          <div id="stateBars" style="max-height: 460px; overflow-y: auto;"></div>
+                        <div id="stateBars" style="max-height: 460px; overflow-y: auto;"></div>
                     </div>
                 </div>
             </div>
@@ -584,7 +591,7 @@ SCRIPT;
                             <div class="nb-city-bar">
                                 <span class="text-sm fw-bold">{{ $city['city'] }}</span>
                                 <div class="nb-city-track"><div style="width: {{ max(4, ($city['revenue'] / $maxCity) * 100) }}%"></div></div>
-                                <span class="text-xs fw-bold text-end">Rs. {{ number_format($city['revenue'], 0) }}</span>
+                                <span class="text-xs fw-bold text-end">₹{{ number_format($city['revenue'], 0) }}</span>
                             </div>
                         @empty
                             <div class="text-sm text-secondary-light">No city data found.</div>
