@@ -51,7 +51,7 @@ class RolePermissionSeeder extends Seeder
         $editorRole->syncPermissions(['manage products', 'manage content', 'manage orders']);
 
         $nutritionistRole = Role::firstOrCreate(['name' => 'Nutritionist', 'guard_name' => 'admin']);
-        $nutritionistRole->syncPermissions(['view diet chart', 'manage diet chart']);
+        $nutritionistRole->syncPermissions([$permissions, 'manage diet chart']);
 
         // Assign the seeded Super Admin role by its stable account identity, not by row order.
         $admin = User::where('email', 'admin@nutribuddy.com')
