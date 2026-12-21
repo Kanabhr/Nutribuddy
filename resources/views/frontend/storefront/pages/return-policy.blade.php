@@ -1,5 +1,5 @@
 @extends('layouts.main')
-@section('title', 'Returns & Refunds — NutriBuddy Kids')
+@section('title', 'Returns & Refunds — Nutri Buddy Kids')
 
 @section('content')
     <section class="product-listing-hero">
@@ -9,7 +9,7 @@
                 <span>/</span>
                 <span>Returns &amp; Refunds</span>
             </div>
-            <span class="product-listing-hero-badge">Legal · NutriBuddy Kids</span>
+            <span class="product-listing-hero-badge">Legal · Nutri Buddy Kids</span>
             <h1 class="product-listing-hero-title">Returns &amp; Refunds</h1>
             <p class="product-listing-hero-sub">Please read our refund and return policy carefully to understand
                 eligibility,
@@ -21,7 +21,7 @@
         <div class="return-block">
             <h2>Return & Refund Policy</h2>
             <p><strong>Last Updated: 15 August 2026</strong></p>
-            <p>At NutriBuddy, operated by Trivana Lifescience LLP, we strive to provide high-quality nutritional and wellness Products to our customers.</p>
+            <p>At Nutri Buddy, operated by Trivana Lifescience LLP, we strive to provide high-quality nutritional and wellness Products to our customers.</p>
             <p>This Return & Refund Policy explains when and how you may request a return, replacement, or refund for Products purchased through <a href="http://www.nutribuddy.in">www.nutribuddy.in</a> (“Website”).</p>
             <p>By placing an order through our Website, you agree to the terms of this Return & Refund Policy.</p>
 
@@ -209,7 +209,7 @@
             <p>If you have any questions regarding returns, refunds, replacements, or cancellations, please contact us:</p>
             <p>
                 <strong>Trivana Lifescience LLP</strong><br>
-                42, Wellness Tower, Bengaluru – 560001, Karnataka, India<br>
+                313, Pehel Lakeview, Beside Tragad Underpass, Near Vaishno Devi Circle, Ahmedabad, Gujarat - 382501<br>
                 Email: <a href="mailto:hello@nutribuddy.in">hello@nutribuddy.in</a><br>
                 Phone: +91 9213507981<br>
                 Website: <a href="http://www.nutribuddy.in">www.nutribuddy.in</a>

@@ -1,5 +1,5 @@
 @extends('layouts.main')
-@section('title', 'Terms of Service — NutriBuddy Kids')
+@section('title', 'Terms of Service — Nutri Buddy Kids')
 
 @section('content')
     <section class="product-listing-hero">
@@ -9,21 +9,21 @@
                 <span>/</span>
                 <span>Terms of Service</span>
             </div>
-            <span class="product-listing-hero-badge">Legal · NutriBuddy Kids</span>
+            <span class="product-listing-hero-badge">Legal · Nutri Buddy Kids</span>
             <h1 class="product-listing-hero-title">Terms of Service</h1>
             <p class="product-listing-hero-sub">Please read these terms carefully before using our website or purchasing our products. They
-                govern your relationship with NutriBuddy.</p>
+                govern your relationship with Nutri Buddy.</p>
         </div>
     </section>
 
     <section class="terms-text-wrap">
         <div class="terms-block">
             <h2>Terms of Use</h2>
-            <p>This website <a href="http://www.nutribuddy.in">www.nutribuddy.in</a> (hereinafter referred to as the “Website”) is owned and operated by Trivana Lifescience LLP, having its address at 42, Wellness Tower, Bengaluru – 560001, Karnataka, India</p>
+            <p>This website <a href="http://www.nutribuddy.in">www.nutribuddy.in</a> (hereinafter referred to as the “Website”) is owned and operated by Trivana Lifescience LLP, having its address at 313, Pehel Lakeview, Beside Tragad Underpass, Near Vaishno Devi Circle, Ahmedabad, Gujarat - 382501</p>
             <p>By browsing, accessing, registering on, purchasing from, or otherwise using the Website, you agree to be bound by these Terms of Use (“Terms”). We reserve the right to modify or update these Terms from time to time. If you do not agree with any of these Terms, you must immediately discontinue your access to and use of the Website and its services.</p>
             <p>Your continued use of the Website following any changes to these Terms will constitute your acceptance of the updated Terms.</p>
             <p>Your acceptance of these Terms shall also be deemed to signify your agreement to the Privacy Policy displayed on the Website. We therefore recommend that you read these Terms of Use together with our Privacy Policy before using the Website.</p>
-            <p>For the purposes of these Terms, wherever the context so requires, “You” or “Your” shall mean any person accessing or using the Website, and “We,” “Our,” “Us,” or “NutriBuddy” shall mean Trivana Lifescience LLP.</p>
+            <p>For the purposes of these Terms, wherever the context so requires, “You” or “Your” shall mean any person accessing or using the Website, and “We,” “Our,” “Us,” or “Nutri Buddy” shall mean Trivana Lifescience LLP.</p>
         
             <hr>
         
@@ -33,7 +33,7 @@
                 <li>You must be a natural person.</li>
                 <li>You must be legally competent to enter into a binding agreement under applicable Indian laws.</li>
                 <li>You should be 18 years of age or above to create an account, place an order, or use purchasing facilities on the Website.</li>
-                <li>Where NutriBuddy Products are purchased for children, the purchase and use of the Website must be undertaken by a parent, legal guardian, or responsible adult.</li>
+                <li>Where Nutri Buddy Products are purchased for children, the purchase and use of the Website must be undertaken by a parent, legal guardian, or responsible adult.</li>
             </ul>
             <p>You are responsible for ensuring that the information provided by you is accurate, complete, and up to date.</p>
             <p>By using the Website, you represent and warrant that you satisfy the eligibility requirements stated above.</p>
@@ -171,7 +171,7 @@
             <p>If you have any questions, concerns, complaints, or grievances regarding the Website, these Terms of Use, Products, or Services, please contact us:</p>
             <p>
                 <strong>Trivana Lifescience LLP</strong><br>
-                42, Wellness Tower, Bengaluru – 560001, Karnataka, India<br>
+                313, Pehel Lakeview, Beside Tragad Underpass, Near Vaishno Devi Circle, Ahmedabad, Gujarat - 382501<br>
                 Email: <a href="mailto:hello@nutribuddy.in">hello@nutribuddy.in</a><br>
                 Phone: +91 9213507981<br>
                 Website: <a href="http://www.nutribuddy.in">www.nutribuddy.in</a>

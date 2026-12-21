@@ -236,7 +236,7 @@ class AdminInvoiceSummaryExportTest extends TestCase
             'status' => 'delivered',
         ]);
 
-        Setting::set('side_section_address', '42, Wellness Tower, Bengaluru – 560001, Karnataka, India');
+        Setting::set('side_section_address', '313, Pehel Lakeview, Beside Tragad Underpass, Near Vaishno Devi Circle, Ahmedabad, Gujarat - 382501');
         Setting::set('side_section_contact_number', '85362536523');
         Setting::set('side_section_email', 'hello@nutribuddy.in');
         Setting::set('website_url', 'https://www.nutribuddy.in');
@@ -244,7 +244,7 @@ class AdminInvoiceSummaryExportTest extends TestCase
         $response = $this->actingAs($this->admin, 'admin')->get(route('admin.ecommerce.invoices.show', $order));
 
         $response->assertOk();
-        $response->assertSee('42, Wellness Tower, Bengaluru – 560001, Karnataka, India');
+        $response->assertSee('313, Pehel Lakeview, Beside Tragad Underpass, Near Vaishno Devi Circle, Ahmedabad, Gujarat - 382501');
         $response->assertSee('85362536523');
         $response->assertSee('hello@nutribuddy.in');
         $response->assertSee('www.nutribuddy.in');
