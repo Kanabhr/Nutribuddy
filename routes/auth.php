@@ -9,6 +9,7 @@ Route::prefix('authentication')->group(function () {
     Route::controller(AuthenticationController::class)->group(function () {
         Route::get('/forgotpassword', 'forgotPassword')->name('forgotPassword');
         Route::get('/signin', 'signin')->name('signin');
+        Route::get('/login', fn () => redirect()->route('signin'));
         Route::post('/login', 'login')->middleware('throttle:admin-login')->name('admin.login.post');
         Route::post('/logout', 'logout')->name('admin.logout')->middleware('auth:admin');
         Route::get('/signup', 'signup')->name('signup');
