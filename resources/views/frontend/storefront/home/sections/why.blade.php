@@ -22,7 +22,7 @@
                                 src="{{ asset('img/observation.png') }}" alt=""></div>
                         <h3> Every Batch is Lab Tested</h3>
                         <p> Each batch is independently tested for heavy metals, safety, and ingredient quality. We don’t
-                            hide reports; we believe parents deserve full transparency. India’s first kids ayurveedic and
+                            hide reports; we believe parents deserve full transparency. India’s first kids ayurvedic and
                             nutraceutical wellnes brand - Nutri Buddy .
                         </p>
                     </div>

@@ -2679,7 +2679,7 @@ function BasicView(element, calendar, viewName) {
 	
 	
 	function renderSelection(startDate, endDate, allDay) {
-		renderDayOverlay(startDate, addDays(cloneDate(endDate), 1), true); // rebuild every time???
+		renderDayOverlay(startDate, addDays(cloneDate(endDate), 1), true); // rebuilds every time???
 	}
 	
 	
@@ -3215,7 +3215,7 @@ function AgendaView(element, calendar, viewName) {
 		markFirstLast(dayHead.add(dayHead.find('tr')));
 		markFirstLast(dayBody.add(dayBody.find('tr')));
 
-		// TODO: now that we rebuild the cells every time, we should call dayRender
+		// TODO: now that we rebuilds the cells every time, we should call dayRender
 	}
 
 

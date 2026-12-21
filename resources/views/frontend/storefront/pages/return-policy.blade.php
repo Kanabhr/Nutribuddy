@@ -209,8 +209,7 @@
             <p>If you have any questions regarding returns, refunds, replacements, or cancellations, please contact us:</p>
             <p>
                 <strong>Trivana Lifescience LLP</strong><br>
-                D/503, Orchid Blue, Shantipura,<br>
-                Ahmedabad, Gujarat – 380058<br>
+                42, Wellness Tower, Bengaluru – 560001, Karnataka, India<br>
                 Email: <a href="mailto:hello@nutribuddy.in">hello@nutribuddy.in</a><br>
                 Phone: +91 9213507981<br>
                 Website: <a href="http://www.nutribuddy.in">www.nutribuddy.in</a>

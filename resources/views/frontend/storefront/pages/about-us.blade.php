@@ -618,11 +618,10 @@
                     <div class="gapfix-num gapfix-num--problem">01</div>
                     <div class="gapfix-card-body">
                         <span class="gapfix-mobile-badge gapfix-mobile-badge--problem">The Problem</span>
-                        <p class="gapfix-card-title">"Herbal Blends"
+                        <p class="gapfix-card-title">"Traditional" OR "Scientific" 
                         </p>
-                        <p class="gapfix-card-desc">But What's Actually Inside?
-                            Most kids' supplements hide behind vague terms like "proprietary blend," never revealing exactly
-                            what's in the bottle or how much.
+                        <p class="gapfix-card-desc">Old Herbs With No Science, Or Vitamins With No Roots
+ Most brands pick a side  ancient herbs with unclear dosing, or lab-made vitamins disconnected from nature.
                         </p>
                     </div>
                 </div>
@@ -640,10 +639,9 @@
                     <div class="gapfix-num gapfix-num--fix">01</div>
                     <div class="gapfix-card-body">
                         <span class="gapfix-mobile-badge gapfix-mobile-badge--fix">Our Fix</span>
-                        <p class="gapfix-card-title">Every Herb Named. Every Gram Measured.</p>
+                        <p class="gapfix-card-title">Ancient Meets Modern Science</p>
 
-                        <p class="gapfix-card-desc"> Every ingredient is clearly listed with its exact quantity, giving you
-                            complete transparency and confidence in what your child consumes every day.
+                        <p class="gapfix-card-desc">Time-tested herbs like Tulsi, Mulethi, and Brahmi  combined with scientifically-relevant nutrient levels like Vitamin D3, B12, and Zinc. The best of both worlds, in every single dose.
                         </p>
                     </div>
                 </div>
@@ -680,8 +678,7 @@
                         <span class="gapfix-mobile-badge gapfix-mobile-badge--fix">Our Fix</span>
                         <p class="gapfix-card-title">Real Ayurveda, Flavours Kids Love
                         </p>
-                        <p class="gapfix-card-desc"> Fizzy ginger-lemon tablets, mango and grape gummies the same powerful
-                            herbs, turned into something your child actually looks forward to.
+                        <p class="gapfix-card-desc"> Fizzy ginger-lemon tablets, mango gummies and grape gummies. We turn powerful Ayurvedic herbs into something your child actually looks forward to
                         </p>
                     </div>
                 </div>
@@ -766,7 +763,7 @@
             <div class="gapfix-footer-icon"> <img src="{{ asset('img/taddy.png') }}" alt=""></div>
             <p class="gapfix-footer-text">
                 Because your child deserves more than just nutrition —<br>
-                they deserve <em>the right nutrition.</em>
+                they deserve <em>The Right Nutrition.</em>
             </p>
             <div>
                 <img src="{{ asset('img/sheeld.png') }}" alt="">
@@ -971,15 +968,15 @@
                 <div class="aj-trust-content">
                     <div class="aj-trust-icon">❤</div>
                     <p class="aj-trust-title">Trusted and Loved By</p>
-                    <h2 class="aj-trust-highlight">1Million+</h2>
+                    <h2 class="aj-trust-highlight">10,000+</h2>
                     <div class="aj-trust-subtitle">Parents, Kids & Experts</div>
                     <div class="aj-trust-stats">
                         <div class="aj-trust-stat">
-                            <strong>500K+</strong>
+                            <strong>5K+</strong>
                             <span>Parents</span>
                         </div>
                         <div class="aj-trust-stat">
-                            <strong>4.9★</strong>
+                            <strong>4.8★</strong>
                             <span>Rating</span>
                         </div>
                         <div class="aj-trust-stat">
@@ -998,7 +995,7 @@
     <div class="newsletter about-reveal">
         <span class="sec-eye">Stay in the Loop</span>
         <h2 class="sec-title">Wellness Tips for Your Little Ones</h2>
-        <p class="nl-sub">Join 25,000+ parents getting Ayurvedic parenting tips, exclusive discounts & early product access
+        <p class="nl-sub">Join 5000+ parents getting Ayurvedic parenting tips, exclusive discounts & early product access
             every week.</p>
         <form class="nl-form newsletterSubscribeForm" action="{{ route('newsletter.subscribe') }}" method="POST">
             @csrf
