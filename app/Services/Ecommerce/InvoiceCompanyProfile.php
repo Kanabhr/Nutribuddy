@@ -19,7 +19,7 @@ class InvoiceCompanyProfile
         $companyAddress = (string) (
             Setting::get('side_section_address')
             ?: (Setting::get('company_address')
-            ?: (Setting::get('address') ?: '42, Wellness Tower, Bengaluru – 560001, Karnataka, India'))
+            ?: (Setting::get('address') ?: '313, Pehel Lakeview, Beside Tragad Underpass, Near Vaishno Devi Circle, Ahmedabad, Gujarat - 382501'))
         );
 
         $companyPhone = (string) (

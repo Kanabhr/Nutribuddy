@@ -1,5 +1,5 @@
 @extends('layouts.main')
-@section('title', 'Cookie Policy - NutriBuddy Kids')
+@section('title', 'Cookie Policy - Nutri Buddy Kids')
 
 @section('content')
     <section class="product-listing-hero">
@@ -9,9 +9,9 @@
                 <span>/</span>
                 <span>Cookie Policy</span>
             </div>
-            <span class="product-listing-hero-badge">Legal · NutriBuddy Kids</span>
+            <span class="product-listing-hero-badge">Legal · Nutri Buddy Kids</span>
             <h1 class="product-listing-hero-title">Cookie Policy</h1>
-            <p class="product-listing-hero-sub">Learn how NutriBuddy uses cookies and similar technologies to keep the
+            <p class="product-listing-hero-sub">Learn how Nutri Buddy uses cookies and similar technologies to keep the
                 website useful,
                 secure, and easy to shop.</p>
         </div>
@@ -21,7 +21,7 @@
         <div class="privacy-block">
             <h2>Cookie Policy</h2>
             <p><strong>Last Updated: August 7, 2026</strong></p>
-            <p>This Cookie Policy explains how NutriBuddy (&ldquo;we,&rdquo; &ldquo;us,&rdquo; or &ldquo;our&rdquo;) uses cookies and similar tracking technologies on <a href="https://www.nutribuddy.in">www.nutribuddy.in</a> (the &ldquo;Website&rdquo;). By continuing to browse or use our Website, you agree to our use of cookies as described in this policy.</p>
+            <p>This Cookie Policy explains how Nutri Buddy (&ldquo;we,&rdquo; &ldquo;us,&rdquo; or &ldquo;our&rdquo;) uses cookies and similar tracking technologies on <a href="https://www.nutribuddy.in">www.nutribuddy.in</a> (the &ldquo;Website&rdquo;). By continuing to browse or use our Website, you agree to our use of cookies as described in this policy.</p>
 
             <hr>
 
@@ -48,7 +48,7 @@
                 <li><strong>a) Strictly Necessary Cookies:</strong> These cookies are essential for the Website to function properly &mdash; for example, enabling secure checkout, maintaining your cart, and allowing you to log into your account. The Website cannot function properly without these cookies.</li>
                 <li><strong>b) Performance &amp; Analytics Cookies:</strong> These cookies help us understand how visitors interact with our Website (such as pages visited, time spent, and traffic sources) using tools like Google Analytics. This helps us improve Website performance and content.</li>
                 <li><strong>c) Functional Cookies:</strong> These cookies remember your preferences (such as previously viewed products or saved details) to provide a more personalized experience.</li>
-                <li><strong>d) Targeting &amp; Advertising Cookies:</strong> These cookies are used by us and our advertising partners (such as Meta/Facebook and Google Ads) to show you relevant NutriBuddy ads on other websites and social media platforms, based on your browsing behavior on our Website.</li>
+                <li><strong>d) Targeting &amp; Advertising Cookies:</strong> These cookies are used by us and our advertising partners (such as Meta/Facebook and Google Ads) to show you relevant Nutri Buddy ads on other websites and social media platforms, based on your browsing behavior on our Website.</li>
             </ul>
 
             <hr>

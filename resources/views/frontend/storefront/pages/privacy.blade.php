@@ -1,5 +1,5 @@
 @extends('layouts.main')
-@section('title', 'Privacy Policy — NutriBuddy Kids')
+@section('title', 'Privacy Policy — Nutri Buddy Kids')
 
 @section('content')
     <section class="product-listing-hero">
@@ -9,7 +9,7 @@
                 <span>/</span>
                 <span>Privacy Policy</span>
             </div>
-            <span class="product-listing-hero-badge">Legal · NutriBuddy Kids</span>
+            <span class="product-listing-hero-badge">Legal · Nutri Buddy Kids</span>
             <h1 class="product-listing-hero-title">Privacy Policy</h1>
             <p class="product-listing-hero-sub">Please read this policy carefully to understand how we collect, use, and protect your
                 personal information.</p>
@@ -19,9 +19,9 @@
         <div class="privacy-block">
             <h2>Privacy Policy</h2>
             <p><strong>Last Updated: August 7, 2026</strong></p>
-            <p>Welcome to NutriBuddy (&ldquo;NutriBuddy,&rdquo; &ldquo;we,&rdquo; &ldquo;us,&rdquo; or &ldquo;our&rdquo;). This Privacy Policy explains how we collect, use, share, and protect your personal information when you visit or make a purchase from <a href="https://www.nutribuddy.in">www.nutribuddy.in</a> (the &ldquo;Website&rdquo;), including through our mobile-friendly platform.</p>
+            <p>Welcome to Nutri Buddy (&ldquo;Nutri Buddy,&rdquo; &ldquo;we,&rdquo; &ldquo;us,&rdquo; or &ldquo;our&rdquo;). This Privacy Policy explains how we collect, use, share, and protect your personal information when you visit or make a purchase from <a href="https://www.nutribuddy.in">www.nutribuddy.in</a> (the &ldquo;Website&rdquo;), including through our mobile-friendly platform.</p>
             <p>By using our Website, creating an account, or placing an order, you agree to the collection and use of your information as described in this Privacy Policy. If you do not agree with our practices, please do not use our Website.</p>
-            <p>NutriBuddy products are formulated for children, but our Website itself is intended to be used by parents, guardians, and adult customers on behalf of their children. We do not knowingly collect personal information directly from children through the Website.</p>
+            <p>Nutri Buddy products are formulated for children, but our Website itself is intended to be used by parents, guardians, and adult customers on behalf of their children. We do not knowingly collect personal information directly from children through the Website.</p>
 
             <hr>
 
@@ -113,7 +113,7 @@
             <hr>
 
             <h3>8. Children&rsquo;s Privacy</h3>
-            <p>NutriBuddy products are designed for children, but our Website and online transactions are meant to be used by adults (parents/guardians) only. We do not knowingly collect personal information directly from children under 18 through the Website. If we become aware that a child has provided us with personal information without parental consent, we will take steps to delete such information.</p>
+            <p>Nutri Buddy products are designed for children, but our Website and online transactions are meant to be used by adults (parents/guardians) only. We do not knowingly collect personal information directly from children under 18 through the Website. If we become aware that a child has provided us with personal information without parental consent, we will take steps to delete such information.</p>
 
             <hr>
 
@@ -133,7 +133,7 @@
                 
                 <li><strong>Email:</strong> <a href="mailto:hello@nutribuddy.in">hello@nutribuddy.in</a></li>
                 <li><strong>Phone:</strong> <a href="tel:+919213507981">+91 9213507981</a></li>
-                <li><strong>Address:</strong> Trivana Lifescience LLP, 42, Wellness Tower, Bengaluru – 560001, Karnataka, India</li>
+                <li><strong>Address:</strong> Trivana Lifescience LLP, 313, Pehel Lakeview, Beside Tragad Underpass, Near Vaishno Devi Circle, Ahmedabad, Gujarat - 382501</li>
             </ul>
 
             <hr>
