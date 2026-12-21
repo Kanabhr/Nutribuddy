@@ -26,7 +26,7 @@ return [
         ],
         [
             'question' => 'Is there a subscription option?',
-            'answer' => '<p>Yes! Subscribe & Save gives you 20% off every order, free delivery, priority restocking during shortages, and exclusive member discounts. Cancel or pause anytime — no penalties whatsoever.</p>',
+            'answer' => '<p>Yes! Subscribe & Save, It gives you free delivery, priority restocking during shortages, and exclusive member discounts. Cancel or pause anytime — no penalties whatsoever.</p>',
         ],
         [
             'question' => "Why does Nutri Buddy use Ayurvedic herbs?",

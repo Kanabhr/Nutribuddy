@@ -163,8 +163,8 @@ return [
     ],
 
     'banner' => [
-        'podcast' => 'Podcast',
-        'diet_chart' => 'Diet Chart',
+        'podcast' => 'Explore Our Podcast',
+        'diet_chart' => 'Get YourDiet Chart',
     ],
 
     'ingredients' => [
@@ -236,7 +236,8 @@ return [
     'newsletter' => [
         'eyebrow' => 'Stay in the Loop',
         'title' => 'Wellness Tips for Your Little Ones',
-        'subtitle' => 'Join parents getting Ayurvedic parenting tips, updates & early product access.',
+        'subtitle' => 'Join 5000+ parents getting Ayurvedic parenting tips, exclusive discounts & early product access
+            every week.',
         'placeholder' => 'Enter your email address',
         'cta' => 'Subscribe',
     ],
