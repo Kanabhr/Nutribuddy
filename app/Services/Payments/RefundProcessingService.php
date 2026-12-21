@@ -105,6 +105,13 @@ class RefundProcessingService
                 ]);
             }
 
+            $returnedItemsCap = OrderReturnService::returnedItemsCapForReturn($lockedReturn);
+            if ($refundAmount > ($returnedItemsCap + 0.01) && ! OrderReturnService::hasApprovedRefundOverride($lockedReturn)) {
+                throw ValidationException::withMessages([
+                    'refund_amount' => ['Refund amount (INR '.number_format($refundAmount, 2).') exceeds returned items value (INR '.number_format($returnedItemsCap, 2).') without second-admin override approval.'],
+                ]);
+            }
+
             $receivedAmount = OrderReturnService::receivedAmountForOrder($order);
             $otherRefunds = (float) Payment::query()
                 ->where('order_id', $order->id)

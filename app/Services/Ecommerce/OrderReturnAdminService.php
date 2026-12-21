@@ -13,11 +13,12 @@ use App\Services\Loyalty\CoinLedgerService;
 use App\Services\Payments\RefundProcessingService;
 use App\Support\OrderFlow;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 
 /** Applies return review decisions, timeline tracking, restocking, benefit reversal, and async refunds. */
 class OrderReturnAdminService
 {
-    /** @param array{status: string, refund_amount: int|float|string, restock_to_batch?: bool|null, admin_note?: string|null} $data */
+    /** @param array{status: string, refund_amount: int|float|string, refund_override_reason?: string|null, restock_to_batch?: bool|null, admin_note?: string|null} $data */
     public function updateStatus(OrderReturn $orderReturn, array $data, int $adminId): OrderReturn
     {
         return DB::transaction(function () use ($orderReturn, $data, $adminId): OrderReturn {
@@ -26,12 +27,82 @@ class OrderReturnAdminService
             $previousNote = $lockedReturn->admin_note;
 
             $restockRequested = (bool) ($data['restock_to_batch'] ?? false);
-            unset($data['restock_to_batch']);
-
-            $lockedReturn->update($data);
+            $overrideReason = isset($data['refund_override_reason']) ? trim((string) $data['refund_override_reason']) : null;
+            unset($data['restock_to_batch'], $data['refund_override_reason']);
 
             $adminUser = User::query()->find($adminId);
             $actorName = $adminUser?->name ?: "Admin #{$adminId}";
+
+            $order = $lockedReturn->order()->with('payments')->lockForUpdate()->first();
+            $requestedAmount = round((float) ($data['refund_amount'] ?? $lockedReturn->refund_amount), 2);
+            $returnedItemsCap = OrderReturnService::returnedItemsCapForReturn($lockedReturn);
+            $remainingOrderCap = $order
+                ? round(max(0.0, OrderReturnService::receivedAmountForOrder($order) - OrderReturnService::allocatedRefundAmountForOrder($order, $lockedReturn->id)), 2)
+                : $returnedItemsCap;
+
+            if ($requestedAmount > ($remainingOrderCap + 0.01)) {
+                throw ValidationException::withMessages([
+                    'refund_amount' => ['Refund amount (INR '.number_format($requestedAmount, 2).') exceeds remaining refundable order total (INR '.number_format($remainingOrderCap, 2).').'],
+                ]);
+            }
+
+            $overrideRequestedThisSave = false;
+            if ($requestedAmount > ($returnedItemsCap + 0.01)) {
+                $alreadyApprovedForAmount = OrderReturnService::hasApprovedRefundOverride($lockedReturn)
+                    && abs((float) $lockedReturn->refund_override_amount - $requestedAmount) <= 0.01;
+
+                if (! $alreadyApprovedForAmount) {
+                    if ($overrideReason === null || $overrideReason === '') {
+                        throw ValidationException::withMessages([
+                            'refund_override_reason' => ['A reason is required to request a refund above the returned items value (INR '.number_format($returnedItemsCap, 2).').'],
+                        ]);
+                    }
+
+                    $targetStatus = (string) ($data['status'] ?? $lockedReturn->status);
+                    if (in_array($targetStatus, ['refund_processed', 'completed'], true)) {
+                        throw ValidationException::withMessages([
+                            'status' => ['Refunds above the returned items value (INR '.number_format($returnedItemsCap, 2).') require approval from a second admin before marking Refund Processed or Completed.'],
+                        ]);
+                    }
+
+                    // Keep active refund_amount capped until a second admin approves the override.
+                    $data['refund_amount'] = min((float) $lockedReturn->refund_amount, $returnedItemsCap);
+                    $data['refund_override_amount'] = $requestedAmount;
+                    $data['refund_override_reason'] = $overrideReason;
+                    $data['refund_override_requested_by'] = $adminId;
+                    $data['refund_override_requested_at'] = now();
+                    $data['refund_override_approved_by'] = null;
+                    $data['refund_override_approved_at'] = null;
+                    $overrideRequestedThisSave = true;
+                }
+            } else {
+                $data['refund_override_amount'] = null;
+                $data['refund_override_reason'] = null;
+                $data['refund_override_requested_by'] = null;
+                $data['refund_override_requested_at'] = null;
+                $data['refund_override_approved_by'] = null;
+                $data['refund_override_approved_at'] = null;
+            }
+
+            $lockedReturn->update($data);
+
+            if ($overrideRequestedThisSave) {
+                OrderReturnHistory::create([
+                    'order_return_id' => $lockedReturn->id,
+                    'from_status' => $previousStatus,
+                    'to_status' => $lockedReturn->status,
+                    'event_type' => 'refund_override_requested',
+                    'actor_type' => 'admin',
+                    'actor_id' => $adminId,
+                    'actor_name' => $actorName,
+                    'remark' => 'Requested refund override to INR '.number_format($requestedAmount, 2).' (cap INR '.number_format($returnedItemsCap, 2).'): '.$overrideReason,
+                    'metadata' => [
+                        'requested_amount' => $requestedAmount,
+                        'returned_items_cap' => $returnedItemsCap,
+                    ],
+                ]);
+            }
+
             $newStatus = (string) $lockedReturn->status;
             $remark = isset($data['admin_note']) && trim((string) $data['admin_note']) !== ''
                 ? trim((string) $data['admin_note'])
@@ -56,7 +127,6 @@ class OrderReturnAdminService
                 ]);
             }
 
-            $order = $lockedReturn->order()->with('payments')->lockForUpdate()->first();
             if (! $order) {
                 return $lockedReturn;
             }
@@ -173,6 +243,62 @@ class OrderReturnAdminService
                     }
                 }
             }
+
+            return $lockedReturn->fresh();
+        });
+    }
+
+    public function approveRefundOverride(OrderReturn $orderReturn, int $adminId): OrderReturn
+    {
+        return DB::transaction(function () use ($orderReturn, $adminId): OrderReturn {
+            $lockedReturn = OrderReturn::query()->whereKey($orderReturn->id)->lockForUpdate()->firstOrFail();
+
+            if ($lockedReturn->refund_override_amount === null || $lockedReturn->refund_override_requested_by === null || ! filled($lockedReturn->refund_override_reason)) {
+                throw ValidationException::withMessages([
+                    'refund_override' => ['There is no pending refund override request on this return.'],
+                ]);
+            }
+
+            if ((int) $lockedReturn->refund_override_requested_by === $adminId) {
+                throw ValidationException::withMessages([
+                    'refund_override' => ['A different admin user must approve a refund override.'],
+                ]);
+            }
+
+            $order = $lockedReturn->order()->with('payments')->lockForUpdate()->first();
+            $overrideAmount = round((float) $lockedReturn->refund_override_amount, 2);
+            if ($order) {
+                $remainingOrderCap = round(max(0.0, OrderReturnService::receivedAmountForOrder($order) - OrderReturnService::allocatedRefundAmountForOrder($order, $lockedReturn->id)), 2);
+                if ($overrideAmount > ($remainingOrderCap + 0.01)) {
+                    throw ValidationException::withMessages([
+                        'refund_override' => ['Requested override (INR '.number_format($overrideAmount, 2).') exceeds remaining refundable order total (INR '.number_format($remainingOrderCap, 2).').'],
+                    ]);
+                }
+            }
+
+            $lockedReturn->forceFill([
+                'refund_amount' => $overrideAmount,
+                'refund_override_approved_by' => $adminId,
+                'refund_override_approved_at' => now(),
+            ])->save();
+
+            $adminUser = User::query()->find($adminId);
+            $actorName = $adminUser?->name ?: "Admin #{$adminId}";
+
+            OrderReturnHistory::create([
+                'order_return_id' => $lockedReturn->id,
+                'from_status' => $lockedReturn->status,
+                'to_status' => $lockedReturn->status,
+                'event_type' => 'refund_override_approved',
+                'actor_type' => 'admin',
+                'actor_id' => $adminId,
+                'actor_name' => $actorName,
+                'remark' => 'Second-admin approved refund override of INR '.number_format($overrideAmount, 2).'.',
+                'metadata' => [
+                    'approved_amount' => $overrideAmount,
+                    'requested_by' => (int) $lockedReturn->refund_override_requested_by,
+                ],
+            ]);
 
             return $lockedReturn->fresh();
         });

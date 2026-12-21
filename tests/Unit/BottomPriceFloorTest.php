@@ -89,6 +89,9 @@ class BottomPriceFloorTest extends TestCase
 
     public function test_variant_bottom_price_overrides_product_bottom_price_and_prevents_over_burning_coins(): void
     {
+        Setting::set('free_shipping_threshold', 0);
+        Setting::set('flat_shipping_fee', 40);
+
         $user = User::factory()->create();
         $category = Category::factory()->create();
 

@@ -45,6 +45,8 @@ class CodFeeOnlineSwitchCheckoutTest extends TestCase
         Setting::set('online_switch_discount_amount', 20);
         Setting::set('loyalty_earn_percent', 0.5);
         Setting::set('loyalty_conversion_rate', 10);
+        Setting::set('free_shipping_threshold', 0);
+        Setting::set('flat_shipping_fee', 100);
 
         $this->user = User::factory()->create();
         $category = Category::factory()->create();

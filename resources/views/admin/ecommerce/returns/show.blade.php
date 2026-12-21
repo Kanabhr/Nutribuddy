@@ -442,6 +442,45 @@
                         <h6 class="card-title mb-0 fw-bold">Moderation &amp; Refund</h6>
                     </div>
                     <div class="card-body p-20">
+                        @php
+                            $returnedItemsCap = \App\Services\Ecommerce\OrderReturnService::returnedItemsCapForReturn($orderReturn);
+                            $orderReceivedAmount = $orderReturn->order ? \App\Services\Ecommerce\OrderReturnService::receivedAmountForOrder($orderReturn->order) : $returnedItemsCap;
+                            $otherAllocated = $orderReturn->order ? \App\Services\Ecommerce\OrderReturnService::allocatedRefundAmountForOrder($orderReturn->order, $orderReturn->id) : 0.0;
+                            $remainingOrderCap = round(max(0.0, $orderReceivedAmount - $otherAllocated), 2);
+                            $hasApprovedOverride = \App\Services\Ecommerce\OrderReturnService::hasApprovedRefundOverride($orderReturn);
+                            $defaultRefundValue = $hasApprovedOverride
+                                ? (float) $orderReturn->refund_amount
+                                : round(min((float) $orderReturn->refund_amount, $returnedItemsCap), 2);
+                            $pendingOverride = $orderReturn->refund_override_amount !== null && $orderReturn->refund_override_approved_by === null;
+                        @endphp
+
+                        @if ($pendingOverride)
+                            <div class="alert alert-warning radius-8 mb-3">
+                                <div class="fw-semibold mb-1">Pending Second-Admin Refund Override</div>
+                                <div class="text-sm mb-2">
+                                    Requested: <strong>INR {{ number_format((float) $orderReturn->refund_override_amount, 2) }}</strong>
+                                    (Cap: INR {{ number_format($returnedItemsCap, 2) }})<br>
+                                    Requested by: <strong>{{ $orderReturn->refundOverrideRequestedBy?->name ?? 'Admin #' . $orderReturn->refund_override_requested_by }}</strong><br>
+                                    Reason: {{ $orderReturn->refund_override_reason }}
+                                </div>
+                                @if ((int) auth('admin')->id() !== (int) $orderReturn->refund_override_requested_by)
+                                    <form action="{{ route('admin.ecommerce.order-returns.approve-override', $orderReturn) }}" method="POST">
+                                        @csrf
+                                        <button type="submit" class="btn btn-sm btn-warning fw-semibold w-100">
+                                            Approve Override (INR {{ number_format((float) $orderReturn->refund_override_amount, 2) }})
+                                        </button>
+                                    </form>
+                                @else
+                                    <small class="text-danger d-block fw-semibold">A different admin must approve this override before refund processing.</small>
+                                @endif
+                            </div>
+                        @elseif ($hasApprovedOverride)
+                            <div class="alert alert-success radius-8 mb-3 text-sm">
+                                <strong>Override Approved:</strong> INR {{ number_format((float) $orderReturn->refund_override_amount, 2) }}
+                                approved by {{ $orderReturn->refundOverrideApprovedBy?->name ?? 'Admin #' . $orderReturn->refund_override_approved_by }}.
+                            </div>
+                        @endif
+
                         <form action="{{ route('admin.ecommerce.order-returns.update', $orderReturn) }}" method="POST">
                             @csrf
                             @method('PUT')
@@ -458,16 +497,29 @@
 
                             <div class="mb-3">
                                 <label class="form-label text-sm fw-semibold">Refund Amount (INR)</label>
-                                <input type="number" step="0.01" min="0" name="refund_amount" class="form-control"
-                                    value="{{ $orderReturn->refund_amount }}" required>
+                                <input type="number" step="0.01" min="0" max="{{ $remainingOrderCap }}" name="refund_amount"
+                                    id="returnRefundAmountInput"
+                                    data-cap="{{ number_format($returnedItemsCap, 2, '.', '') }}"
+                                    class="form-control"
+                                    value="{{ old('refund_amount', number_format($defaultRefundValue, 2, '.', '')) }}" required>
                                 <small class="text-secondary-light d-block mt-1">
-                                    Full amount received (incl. GST &amp; charges): <strong>INR {{ number_format(\App\Services\Ecommerce\OrderReturnService::receivedAmountForOrder($orderReturn->order), 2) }}</strong>
+                                    Returned items value (default cap): <strong class="text-dark">INR {{ number_format($returnedItemsCap, 2) }}</strong>
+                                    @if ($remainingOrderCap > $returnedItemsCap + 0.01)
+                                        <br>Remaining order refundable max: <strong>INR {{ number_format($remainingOrderCap, 2) }}</strong> (requires reason + second-admin approval above cap)
+                                    @endif
                                 </small>
                                 @if (in_array(strtolower((string) $orderReturn->order?->payment_method), ['cashfree', 'razorpay'], true))
                                     <small class="text-primary-600 d-block mt-1">
                                         Marking <strong>Refund Processed</strong> dispatches {{ ucfirst($orderReturn->order->payment_method) }} Refund API asynchronously and auto-completes when settled.
                                     </small>
                                 @endif
+                            </div>
+
+                            <div class="mb-3 {{ old('refund_amount', $defaultRefundValue) > ($returnedItemsCap + 0.01) ? '' : 'd-none' }}" id="refundOverrideReasonWrap">
+                                <label class="form-label text-sm fw-semibold text-warning-main">Override Reason <span class="text-danger">*</span></label>
+                                <textarea name="refund_override_reason" id="refundOverrideReasonInput" class="form-control" rows="2"
+                                    placeholder="Explain why refund exceeds returned items value...">{{ old('refund_override_reason', $orderReturn->refund_override_reason) }}</textarea>
+                                <small class="text-muted d-block mt-1">Saving an amount above INR {{ number_format($returnedItemsCap, 2) }} submits a request for second-admin approval.</small>
                             </div>
 
                             <div class="mb-3 p-12 rounded-8 border bg-light">
@@ -508,6 +560,30 @@
                         @endif
                     </div>
                 </div>
+
+                @push('scripts')
+                <script>
+                    document.addEventListener('DOMContentLoaded', function () {
+                        const amountInput = document.getElementById('returnRefundAmountInput');
+                        const reasonWrap = document.getElementById('refundOverrideReasonWrap');
+                        const reasonInput = document.getElementById('refundOverrideReasonInput');
+                        if (!amountInput || !reasonWrap) return;
+
+                        const cap = parseFloat(amountInput.dataset.cap || '0');
+                        const toggleReason = () => {
+                            const val = parseFloat(amountInput.value || '0');
+                            const needsOverride = Number.isFinite(val) && val > (cap + 0.01);
+                            reasonWrap.classList.toggle('d-none', !needsOverride);
+                            if (reasonInput) {
+                                reasonInput.required = needsOverride;
+                            }
+                        };
+
+                        amountInput.addEventListener('input', toggleReason);
+                        toggleReason();
+                    });
+                </script>
+                @endpush
 
                 {{-- COD Refund Payout Destination --}}
                 @if (strtolower((string) $orderReturn->order?->payment_method) === 'cod')

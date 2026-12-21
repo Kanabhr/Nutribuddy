@@ -265,7 +265,8 @@
                                             data-bs-target="#editReturnStatusModal"
                                             data-return-number="#{{ $return->return_number }}"
                                             data-status="{{ $return->status }}"
-                                            data-amount="{{ $return->refund_amount }}"
+                                            data-amount="{{ number_format(\App\Services\Ecommerce\OrderReturnService::hasApprovedRefundOverride($return) ? (float) $return->refund_amount : min((float) $return->refund_amount, \App\Services\Ecommerce\OrderReturnService::returnedItemsCapForReturn($return)), 2, '.', '') }}"
+                                            data-cap="{{ number_format(\App\Services\Ecommerce\OrderReturnService::returnedItemsCapForReturn($return), 2, '.', '') }}"
                                             data-action="{{ route('admin.ecommerce.order-returns.update', $return) }}">
                                             <iconify-icon icon="lucide:edit"></iconify-icon> Status
                                         </button>
@@ -323,6 +324,13 @@
                         <div class="mb-3">
                             <label class="form-label fw-semibold">Refund Amount (INR)</label>
                             <input type="number" step="0.01" min="0" name="refund_amount" id="edit_refund_amount" class="form-control" required>
+                            <small class="text-secondary-light d-block mt-1">
+                                Returned items value (default cap): <strong id="edit_refund_cap_label">INR 0.00</strong>
+                            </small>
+                        </div>
+                        <div class="mb-3 d-none" id="edit_override_reason_wrap">
+                            <label class="form-label fw-semibold text-warning-main">Override Reason <span class="text-danger">*</span></label>
+                            <textarea name="refund_override_reason" id="edit_override_reason" rows="2" class="form-control" placeholder="Required when refund exceeds returned items value (requires second-admin approval)..."></textarea>
                         </div>
                         <div class="mb-3">
                             <label class="form-label fw-semibold">Remark / Internal Note</label>
@@ -353,7 +361,22 @@
                         : 'Update Return Status';
 
                     editModal.querySelector('#edit_return_status').value = button.getAttribute('data-status');
-                    editModal.querySelector('#edit_refund_amount').value = button.getAttribute('data-amount');
+                    const cap = parseFloat(button.getAttribute('data-cap') || '0');
+                    const amountEl = editModal.querySelector('#edit_refund_amount');
+                    amountEl.value = button.getAttribute('data-amount');
+                    amountEl.dataset.cap = String(cap);
+                    const capLabel = editModal.querySelector('#edit_refund_cap_label');
+                    if (capLabel) capLabel.textContent = `INR ${cap.toFixed(2)}`;
+                    const reasonWrap = editModal.querySelector('#edit_override_reason_wrap');
+                    const reasonInput = editModal.querySelector('#edit_override_reason');
+                    const syncOverride = () => {
+                        const val = parseFloat(amountEl.value || '0');
+                        const needsOverride = Number.isFinite(val) && val > (cap + 0.01);
+                        if (reasonWrap) reasonWrap.classList.toggle('d-none', !needsOverride);
+                        if (reasonInput) reasonInput.required = needsOverride;
+                    };
+                    amountEl.oninput = syncOverride;
+                    syncOverride();
                 });
             }
         });

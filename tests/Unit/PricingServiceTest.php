@@ -20,6 +20,10 @@ class PricingServiceTest extends TestCase
 
     public function test_it_calculates_totals_with_percentage_coupon_and_tax(): void
     {
+        Setting::set('free_shipping_threshold', 500);
+        Setting::set('flat_shipping_fee', 20);
+        Setting::set('free_shipping_threshold_basis', 'subtotal');
+
         $user = User::factory()->create();
         $category = Category::factory()->create();
         $taxRate = TaxRate::factory()->create(['rate' => 18, 'code' => 'GST18']);

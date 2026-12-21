@@ -186,9 +186,10 @@
                                 <div class="input-group">
                                     <span class="input-group-text bg-light border-end-0">₹</span>
                                     <input type="number" step="0.01" min="0" name="shipping_price"
-                                        value="{{ old('shipping_price', $product->shipping_price ?? 0) }}" class="form-control border-start-0"
-                                        placeholder="0.00">
+                                        value="0" class="form-control border-start-0 bg-light"
+                                        placeholder="0.00" readonly>
                                 </div>
+                                <small class="text-muted">Combos use store-wide order shipping (₹0 per pack).</small>
                             </div>
 
                             <div class="col-md-3">

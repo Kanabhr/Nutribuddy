@@ -18,6 +18,12 @@ class OrderReturn extends Model
         'media_paths',
         'status',
         'refund_amount',
+        'refund_override_amount',
+        'refund_override_reason',
+        'refund_override_requested_by',
+        'refund_override_requested_at',
+        'refund_override_approved_by',
+        'refund_override_approved_at',
         'refund_payout_snapshot',
         'gateway_refund_status',
         'gateway_refund_id',
@@ -40,6 +46,9 @@ class OrderReturn extends Model
     {
         return [
             'refund_amount' => 'decimal:2',
+            'refund_override_amount' => 'decimal:2',
+            'refund_override_requested_at' => 'datetime',
+            'refund_override_approved_at' => 'datetime',
             'refund_payout_snapshot' => 'encrypted:array',
             'refund_initiated_at' => 'datetime',
             'refund_completed_at' => 'datetime',
@@ -52,6 +61,16 @@ class OrderReturn extends Model
     public function order(): BelongsTo
     {
         return $this->belongsTo(Order::class);
+    }
+
+    public function refundOverrideRequestedBy(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'refund_override_requested_by');
+    }
+
+    public function refundOverrideApprovedBy(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'refund_override_approved_by');
     }
 
     public function items(): HasMany

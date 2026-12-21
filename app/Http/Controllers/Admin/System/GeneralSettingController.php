@@ -98,6 +98,9 @@ class GeneralSettingController extends Controller
             'cod_fee' => Setting::get('cod_fee', 0),
             'cod_fee_threshold' => Setting::get('cod_fee_threshold', 0),
             'cod_limit' => Setting::get('cod_limit', 5000),
+            'free_shipping_threshold' => Setting::get('free_shipping_threshold', 500),
+            'flat_shipping_fee' => Setting::get('flat_shipping_fee', 0),
+            'free_shipping_threshold_basis' => Setting::get('free_shipping_threshold_basis', 'subtotal'),
             'online_switch_discount_enabled' => Setting::get('online_switch_discount_enabled', '0'),
             'online_switch_discount_type' => Setting::get('online_switch_discount_type', 'flat'),
             'online_switch_discount_amount' => Setting::get('online_switch_discount_amount', 20),
@@ -148,6 +151,15 @@ class GeneralSettingController extends Controller
         }
         if ($request->filled('cod_fee')) {
             Setting::set('cod_fee', $request->input('cod_fee'), 'payment');
+        }
+        if ($request->filled('free_shipping_threshold')) {
+            Setting::set('free_shipping_threshold', $request->input('free_shipping_threshold'), 'payment');
+        }
+        if ($request->filled('flat_shipping_fee')) {
+            Setting::set('flat_shipping_fee', $request->input('flat_shipping_fee'), 'payment');
+        }
+        if ($request->filled('free_shipping_threshold_basis')) {
+            Setting::set('free_shipping_threshold_basis', $request->input('free_shipping_threshold_basis'), 'payment');
         }
         if ($request->filled('online_switch_discount_type')) {
             Setting::set('online_switch_discount_type', $request->input('online_switch_discount_type'), 'payment');

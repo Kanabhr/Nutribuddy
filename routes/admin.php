@@ -300,6 +300,7 @@ Route::prefix('admin/ecommerce')->name('admin.ecommerce.')->middleware('auth:adm
         Route::put('orders/{order}/batches', [OrderBatchAllocationController::class, 'update'])->name('orders.batches.allocate');
         Route::put('orders/{order}/awb', [OrderAwbController::class, 'update'])->name('orders.awb.update');
         Route::post('order-returns/{orderReturn}/sync-refund', [OrderReturnController::class, 'syncRefund'])->name('order-returns.sync-refund');
+        Route::post('order-returns/{orderReturn}/approve-override', [OrderReturnController::class, 'approveOverride'])->name('order-returns.approve-override');
         Route::resource('order-returns', OrderReturnController::class)->except(['index', 'show']);
         Route::resource('invoices', InvoiceController::class)->except(['index', 'show']); // typically invoices aren't edited but preserving existing routes
     });

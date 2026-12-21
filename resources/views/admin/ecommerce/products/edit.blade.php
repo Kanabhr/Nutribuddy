@@ -116,6 +116,9 @@
                                     <span class="input-group-text bg-light border-end-0">₹</span>
                                     <input type="number" step="0.01" min="0" name="shipping_price" value="{{ old('shipping_price', $product->shipping_price ?? 0) }}" class="form-control border-start-0" placeholder="0.00">
                                 </div>
+                                <small class="text-warning-main fw-semibold d-none mt-1" id="shippingHighWarning">
+                                    Warning: Shipping is 50% or more of selling price.
+                                </small>
                             </div>
 
                             <div class="col-md-3">
@@ -804,4 +807,22 @@
         .radius-12 { border-radius: 12px; }
         .radius-circle { border-radius: 50%; }
     </style>
+    <script>
+        document.addEventListener('DOMContentLoaded', function () {
+            const priceInput = document.querySelector('input[name="base_price"]');
+            const shipInput = document.querySelector('input[name="shipping_price"]');
+            const warnEl = document.getElementById('shippingHighWarning');
+            if (!priceInput || !shipInput || !warnEl) return;
+
+            const syncWarning = () => {
+                const price = parseFloat(priceInput.value || '0');
+                const ship = parseFloat(shipInput.value || '0');
+                const show = Number.isFinite(price) && price > 0 && Number.isFinite(ship) && ship >= (price * 0.5);
+                warnEl.classList.toggle('d-none', !show);
+            };
+            priceInput.addEventListener('input', syncWarning);
+            shipInput.addEventListener('input', syncWarning);
+            syncWarning();
+        });
+    </script>
 @endsection

@@ -64,6 +64,64 @@ class OrderReturnService
     }
 
     /**
+     * Maximum default refund allowed for a return based strictly on the returned line items'
+     * proportional share of the paid order total (including their share of discount and GST).
+     */
+    public static function returnedItemsCapForReturn(OrderReturn $orderReturn): float
+    {
+        $orderReturn->loadMissing(['order.items', 'items.orderItem']);
+        $order = $orderReturn->order;
+        if (! $order) {
+            return round(max(0.0, (float) $orderReturn->refund_amount), 2);
+        }
+
+        $receivedAmount = self::receivedAmountForOrder($order);
+        $alreadyAllocated = self::allocatedRefundAmountForOrder($order, $orderReturn->id);
+        $remainingRefundable = round(max(0.0, $receivedAmount - $alreadyAllocated), 2);
+
+        if ($orderReturn->items->isEmpty() || $order->items->isEmpty()) {
+            return $remainingRefundable;
+        }
+
+        $itemGrossWeight = static function (OrderItem $item): float {
+            $gross = max(0.0, (float) $item->line_total + (float) $item->tax_amount);
+            if ($gross <= 0) {
+                $gross = max(0.0, (float) $item->unit_price * max(1, (int) $item->quantity));
+            }
+
+            return $gross;
+        };
+
+        $totalOrderWeight = (float) $order->items->sum($itemGrossWeight);
+        $returnedWeight = 0.0;
+        foreach ($orderReturn->items as $returnItem) {
+            $orderItem = $returnItem->orderItem;
+            if (! $orderItem) {
+                continue;
+            }
+            $returnedWeight += $itemGrossWeight($orderItem) * ($returnItem->quantity / max(1, (int) $orderItem->quantity));
+        }
+
+        if ($totalOrderWeight > 0 && $receivedAmount > 0) {
+            $proportional = round($receivedAmount * ($returnedWeight / $totalOrderWeight), 2);
+
+            return round(min($remainingRefundable, $proportional), 2);
+        }
+
+        $fallbackTotal = round((float) $orderReturn->items->sum('line_total'), 2);
+
+        return $fallbackTotal > 0 ? round(min($remainingRefundable, $fallbackTotal), 2) : $remainingRefundable;
+    }
+
+    public static function hasApprovedRefundOverride(OrderReturn $orderReturn): bool
+    {
+        return $orderReturn->refund_override_approved_by !== null
+            && $orderReturn->refund_override_requested_by !== null
+            && (int) $orderReturn->refund_override_approved_by !== (int) $orderReturn->refund_override_requested_by
+            && filled($orderReturn->refund_override_reason);
+    }
+
+    /**
      * @param  array{reason: string, comments?: string|null, items: array<int, array{order_item_id: int, quantity: int}>}  $validated
      * @param  array<int, UploadedFile>  $attachments
      * @return array{success: bool, message?: string, errors?: array<int, string>, return?: OrderReturn}

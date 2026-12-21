@@ -58,6 +58,11 @@ class ComboProductController extends Controller
             $validated = $request->validated();
             $validated['is_combo'] = 1;
 
+            $request->merge(['is_combo' => 1, 'shipping_price' => 0]);
+            $validated = $request->validated();
+            $validated['is_combo'] = 1;
+            $validated['shipping_price'] = 0;
+
             $products->store($request, $validated);
 
             return redirect()->route('admin.ecommerce.combos.index')->with('success', 'Combo pack created successfully.');
@@ -87,9 +92,10 @@ class ComboProductController extends Controller
     public function update(UpdateProductRequest $request, Product $product, ProductManagementService $products): RedirectResponse
     {
         try {
-            $request->merge(['is_combo' => 1]);
+            $request->merge(['is_combo' => 1, 'shipping_price' => 0]);
             $validated = $request->validated();
             $validated['is_combo'] = 1;
+            $validated['shipping_price'] = 0;
 
             $products->update($request, $product, $validated);
 

@@ -81,6 +81,8 @@ class OrderReturnController extends Controller
             'refundLogs.initiatedBy:id,name',
             'refundPayments.initiatedBy:id,name',
             'refundInitiatedBy:id,name',
+            'refundOverrideRequestedBy:id,name',
+            'refundOverrideApprovedBy:id,name',
             'order.items.returnItems.returnRequest',
             'order.items.product.images',
             'order.items.productVariant',
@@ -106,9 +108,18 @@ class OrderReturnController extends Controller
 
         $message = $orderReturn->status === 'refund_processed' && in_array(strtolower((string) $orderReturn->order?->payment_method), ['cashfree', 'razorpay'], true)
             ? 'Return marked Refund Processed and '.ucfirst((string) $orderReturn->order->payment_method).' refund queued asynchronously.'
-            : 'Order return status updated successfully.';
+            : ($orderReturn->refund_override_amount !== null && $orderReturn->refund_override_approved_by === null
+                ? 'Return saved. Refund override of INR '.number_format((float) $orderReturn->refund_override_amount, 2).' is awaiting second-admin approval.'
+                : 'Order return status updated successfully.');
 
         return redirect()->route('admin.ecommerce.order-returns.index')->with('success', $message);
+    }
+
+    public function approveOverride(Request $request, OrderReturn $orderReturn, OrderReturnAdminService $returns)
+    {
+        $updated = $returns->approveRefundOverride($orderReturn, (int) $request->user('admin')->id);
+
+        return back()->with('success', 'Refund override of INR '.number_format((float) $updated->refund_amount, 2).' approved. You may now process the refund.');
     }
 
     /**

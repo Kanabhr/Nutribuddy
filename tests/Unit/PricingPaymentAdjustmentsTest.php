@@ -79,7 +79,10 @@ class PricingPaymentAdjustmentsTest extends TestCase
 
     public function test_coins_earned_exclude_gst_and_shipping(): void
     {
+        Setting::set('free_shipping_threshold', 0);
+        Setting::set('flat_shipping_fee', 50);
         $withShipping = app(PricingService::class)->calculate($this->cartItems(500, 2, 50));
+        Setting::set('flat_shipping_fee', 0);
         $noShipping = app(PricingService::class)->calculate($this->cartItems(500, 2, 0));
 
         $this->assertGreaterThan($noShipping['grand_total'], $withShipping['grand_total']);

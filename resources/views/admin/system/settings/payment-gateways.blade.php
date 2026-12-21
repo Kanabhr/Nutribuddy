@@ -125,6 +125,35 @@
                             </div>
                         </div>
                         <div class="mb-20 p-16 rounded-3" style="background-color: #f8fafc; border: 1px solid #e2e8f0;">
+                            <div class="fw-bold mb-2" style="color: #063c36; font-size: 0.98rem;">Store-Wide Order Shipping Rules</div>
+                            <div class="row g-3">
+                                <div class="col-md-4">
+                                    <label for="free_shipping_threshold" class="form-label mb-1 fw-bold" style="color: #063c36; font-size: 0.9rem;">Free Shipping Threshold (₹)</label>
+                                    <input type="number" step="0.01" min="0" class="form-control" name="free_shipping_threshold" id="free_shipping_threshold" value="{{ old('free_shipping_threshold', $settings['free_shipping_threshold'] ?? 500) }}">
+                                    <p class="mb-0 mt-1 text-muted" style="font-size: 0.8rem;">Orders &ge; this amount ship free. 0 = no free shipping threshold.</p>
+                                    @error('free_shipping_threshold')<span class="text-danger small">{{ $message }}</span>@enderror
+                                </div>
+                                <div class="col-md-4">
+                                    <label for="flat_shipping_fee" class="form-label mb-1 fw-bold" style="color: #063c36; font-size: 0.9rem;">Flat Shipping Fee (₹ per order)</label>
+                                    <input type="number" step="0.01" min="0" class="form-control" name="flat_shipping_fee" id="flat_shipping_fee" value="{{ old('flat_shipping_fee', $settings['flat_shipping_fee'] ?? 0) }}">
+                                    <p class="mb-0 mt-1 text-muted" style="font-size: 0.8rem;">Charged once per order (never per unit) when below threshold.</p>
+                                    @error('flat_shipping_fee')<span class="text-danger small">{{ $message }}</span>@enderror
+                                </div>
+                                <div class="col-md-4">
+                                    <label for="free_shipping_threshold_basis" class="form-label mb-1 fw-bold" style="color: #063c36; font-size: 0.9rem;">Threshold Checked Against</label>
+                                    @php
+                                        $shippingBasis = old('free_shipping_threshold_basis', $settings['free_shipping_threshold_basis'] ?? 'subtotal');
+                                    @endphp
+                                    <select name="free_shipping_threshold_basis" id="free_shipping_threshold_basis" class="form-select">
+                                        <option value="subtotal" {{ $shippingBasis === 'subtotal' ? 'selected' : '' }}>Pre-discount Subtotal</option>
+                                        <option value="payable" {{ $shippingBasis === 'payable' ? 'selected' : '' }}>Post-discount Net Payable</option>
+                                    </select>
+                                    <p class="mb-0 mt-1 text-muted" style="font-size: 0.8rem;">Choose whether discounts count toward free shipping.</p>
+                                    @error('free_shipping_threshold_basis')<span class="text-danger small">{{ $message }}</span>@enderror
+                                </div>
+                            </div>
+                        </div>
+                        <div class="mb-20 p-16 rounded-3" style="background-color: #f8fafc; border: 1px solid #e2e8f0;">
                             <div class="d-flex justify-content-between align-items-center">
                                 <div>
                                     <label for="online_switch_discount_enabled" class="form-label mb-1 fw-bold" style="color: #063c36; font-size: 0.95rem; cursor: pointer;">Online Payment Discount After Choosing COD</label>
