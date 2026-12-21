@@ -19,7 +19,7 @@
     <section class="terms-text-wrap">
         <div class="terms-block">
             <h2>Terms of Use</h2>
-            <p>This website <a href="http://www.nutribuddy.in">www.nutribuddy.in</a> (hereinafter referred to as the “Website”) is owned and operated by Trivana Lifescience LLP, having its address at D/503, Orchid Blue, Shantipura, Ahmedabad, Gujarat – 380058.</p>
+            <p>This website <a href="http://www.nutribuddy.in">www.nutribuddy.in</a> (hereinafter referred to as the “Website”) is owned and operated by Trivana Lifescience LLP, having its address at 42, Wellness Tower, Bengaluru – 560001, Karnataka, India</p>
             <p>By browsing, accessing, registering on, purchasing from, or otherwise using the Website, you agree to be bound by these Terms of Use (“Terms”). We reserve the right to modify or update these Terms from time to time. If you do not agree with any of these Terms, you must immediately discontinue your access to and use of the Website and its services.</p>
             <p>Your continued use of the Website following any changes to these Terms will constitute your acceptance of the updated Terms.</p>
             <p>Your acceptance of these Terms shall also be deemed to signify your agreement to the Privacy Policy displayed on the Website. We therefore recommend that you read these Terms of Use together with our Privacy Policy before using the Website.</p>
@@ -171,8 +171,7 @@
             <p>If you have any questions, concerns, complaints, or grievances regarding the Website, these Terms of Use, Products, or Services, please contact us:</p>
             <p>
                 <strong>Trivana Lifescience LLP</strong><br>
-                D/503, Orchid Blue, Shantipura,<br>
-                Ahmedabad, Gujarat – 380058<br>
+                42, Wellness Tower, Bengaluru – 560001, Karnataka, India<br>
                 Email: <a href="mailto:hello@nutribuddy.in">hello@nutribuddy.in</a><br>
                 Phone: +91 9213507981<br>
                 Website: <a href="http://www.nutribuddy.in">www.nutribuddy.in</a>

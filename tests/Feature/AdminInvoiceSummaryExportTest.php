@@ -238,7 +238,7 @@ class AdminInvoiceSummaryExportTest extends TestCase
 
         Setting::set('side_section_address', '42, Wellness Tower, Bengaluru – 560001, Karnataka, India');
         Setting::set('side_section_contact_number', '85362536523');
-        Setting::set('side_section_email', 'nutribuddy@gmail.com');
+        Setting::set('side_section_email', 'hello@nutribuddy.in');
         Setting::set('website_url', 'https://www.nutribuddy.in');
 
         $response = $this->actingAs($this->admin, 'admin')->get(route('admin.ecommerce.invoices.show', $order));
@@ -246,7 +246,7 @@ class AdminInvoiceSummaryExportTest extends TestCase
         $response->assertOk();
         $response->assertSee('42, Wellness Tower, Bengaluru – 560001, Karnataka, India');
         $response->assertSee('85362536523');
-        $response->assertSee('nutribuddy@gmail.com');
+        $response->assertSee('hello@nutribuddy.in');
         $response->assertSee('www.nutribuddy.in');
         $response->assertDontSee('123 Health St');
         $response->assertDontSee('admin@nutribuddy.com');

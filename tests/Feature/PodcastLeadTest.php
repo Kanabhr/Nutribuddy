@@ -124,6 +124,11 @@ class PodcastLeadTest extends TestCase
         $index->assertSee('Dr. Kabir Sen');
         $index->assertSee('Expert Question');
         $index->assertSee('Guest Application');
+        $index->assertSee('bg-warning-100 text-warning-600', false);
+        $index->assertDontSee('bg-pink-100', false);
+        $index->assertDontSee('placeholder="Internal note"', false);
+        $index->assertDontSee('name="admin_note"', false);
+        $index->assertSee('>Delete<', false);
 
         $onlyGuests = $this->actingAs($admin, 'admin')->get(route('admin.ecommerce.podcast-leads.index', ['type' => 'guest']));
         $onlyGuests->assertOk();

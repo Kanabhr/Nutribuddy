@@ -16,7 +16,7 @@
                     everyday. </div>
             </div>
             <div class="tc"><span class="tc-icon"><img src="{{ asset('img/cycle.png') }}" alt=""></span>
-                <div class="tc-n" data-count="98"> 96%</div>
+                <div class="tc-n" data-count="72"> 72%</div>
                 <div class="tc-l"> Repeat Purchase</div>
                 <div class="tc-d"> Parents come back because kids love the taste, and families trust the quality. </div>
             </div>

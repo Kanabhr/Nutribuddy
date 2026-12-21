@@ -19,7 +19,7 @@
             <div class="titem"><span class="tic">🏆</span> FSSAI Certified</div>
             <div class="titem"><span class="tic">🚫</span> No Artificial Colors</div>
             <div class="titem"><span class="tic">🔬</span> Third-Party Lab Tested</div>
-            <div class="titem"><span class="tic">🌱</span> Vegan Options Available</div>
+            <div class="titem"><span class="tic">🌱</span> Vegan Friendly </div>
             <div class="titem"><span class="tic">🇮🇳</span> Proudly Made in India</div>
             <div class="titem"><span class="tic">👨‍⚕️</span> Pediatrician Approved</div>
             <div class="titem"><span class="tic">💊</span> Zero Harmful Additives</div>
@@ -27,7 +27,7 @@
             <div class="titem"><span class="tic">🏆</span> FSSAI Certified</div>
             <div class="titem"><span class="tic">🚫</span> No Artificial Colors</div>
             <div class="titem"><span class="tic">🔬</span> Third-Party Lab Tested</div>
-            <div class="titem"><span class="tic">🌱</span> Vegan Options Available</div>
+            <div class="titem"><span class="tic">🌱</span> Vegan Friendly   </div>
             <div class="titem"><span class="tic">🇮🇳</span> Proudly Made in India</div>
             <div class="titem"><span class="tic">👨‍⚕️</span> Pediatrician Approved</div>
             <div class="titem"><span class="tic">💊</span> Zero Harmful Additives</div>
@@ -64,12 +64,11 @@
                                                                                                                                                                   ══════════════════════════════════════════ -->
     <div class="quiz-cta reveal" id="quiz">
         <div>
-            <span class="quiz-label"> Personalized Nutrition</span>
-            <h2 class="quiz-h">Not Sure Which Gummy<br>Is Right for Your Child?</h2>
-            <p class="quiz-p">Take our 2-minute wellness quiz and get a FREE personalized diet chart crafted by certified
-                Ayurvedic nutritionists. No signup needed.</p>
+            <span class="quiz-label"> CHILD HEALTH ASSESSMENT</span>
+            <h2 class="quiz-h">Get Your Free In-Depth<br> Child Health Assessment</h2>
+            <p class="quiz-p">Understand your child across 5 key areas: Growth & Physical Development, Immunity & Resilience, Brain & Cognitive Development, Gut & Digestive Health, and Bones, Muscles & Strength.</p>
         </div>
-        <a href="{{ route('user.assessment.index') }}" class="quiz-btn" style="text-decoration: none; display: inline-block; text-align: center;">Start Free Quiz →</a>
+        <a href="{{ route('user.assessment.index') }}" class="quiz-btn" style="text-decoration: none; display: inline-block; text-align: center;">Check My Child's Health →</a>
     </div>
 
 
@@ -241,7 +240,7 @@
     <div class="newsletter reveal">
         <span class="sec-eye">Stay in the Loop</span>
         <h2 class="sec-title">Wellness Tips for Your Little Ones</h2>
-        <p class="nl-sub">Join 25,000+ parents getting Ayurvedic parenting tips, exclusive discounts & early product
+        <p class="nl-sub">Join 5000+ parents getting Ayurvedic parenting tips, exclusive discounts & early product
             access
             every week.</p>
         <form class="nl-form newsletterSubscribeForm" action="{{ route('newsletter.subscribe') }}" method="POST">

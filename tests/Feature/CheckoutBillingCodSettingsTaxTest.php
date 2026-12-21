@@ -534,7 +534,7 @@ class CheckoutBillingCodSettingsTaxTest extends TestCase
         Setting::set('cod_otp_enabled', '0');
         Setting::set('cod_fee', 500);
         Setting::set('store_state', 'Gujarat');
-        Setting::set('company_email', 'nutribuddy@gmail.com');
+        Setting::set('company_email', 'hello@nutribuddy.in');
         Setting::set('company_phone', '9213507981');
         Setting::set('company_website', 'www.nutribuddy.in');
         Setting::set('company_gst_number', '24AAACN0000A1Z5');
@@ -599,7 +599,7 @@ class CheckoutBillingCodSettingsTaxTest extends TestCase
             ->assertDontSee('Taxable Value (After Discounts)')
             ->assertDontSee('FREE')
             ->assertDontSee('&amp;nbsp;', false)
-            ->assertSee('nutribuddy@gmail.com · 9213507981 · www.nutribuddy.in')
+            ->assertSee('hello@nutribuddy.in · 9213507981 · www.nutribuddy.in')
             ->assertDontSee('>5%<', false);
 
         $this->actingAs($this->admin, 'admin')
@@ -611,7 +611,7 @@ class CheckoutBillingCodSettingsTaxTest extends TestCase
             ->assertDontSee('Taxable Value (After Discounts)')
             ->assertDontSee('FREE')
             ->assertDontSee('&amp;nbsp;', false)
-            ->assertSee('nutribuddy@gmail.com · 9213507981 · www.nutribuddy.in')
+            ->assertSee('hello@nutribuddy.in · 9213507981 · www.nutribuddy.in')
             ->assertDontSee('<span class="inv-gst-rate">', false);
 
         $pdfHtml = view('pdf.invoices.order', ['order' => $order->fresh(['items.product', 'user'])])->render();
@@ -619,7 +619,7 @@ class CheckoutBillingCodSettingsTaxTest extends TestCase
         $this->assertStringNotContainsString('Taxable Value (After Discounts)', $pdfHtml);
         $this->assertStringNotContainsString('FREE', $pdfHtml);
         $this->assertStringNotContainsString('&amp;nbsp;', $pdfHtml);
-        $this->assertStringContainsString('nutribuddy@gmail.com | 9213507981 | www.nutribuddy.in', $pdfHtml);
+        $this->assertStringContainsString('hello@nutribuddy.in | 9213507981 | www.nutribuddy.in', $pdfHtml);
         $this->assertStringNotContainsString('5%<br>', $pdfHtml);
     }
 }

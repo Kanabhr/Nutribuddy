@@ -130,11 +130,10 @@
             <h3>11. Grievance Officer</h3>
             <p>In accordance with the Information Technology Act, 2000, and rules made thereunder, and the Digital Personal Data Protection Act, 2023, the details of the Grievance Officer are provided below:</p>
             <ul>
-                <li><strong>Name:</strong> [Insert Grievance Officer Name]</li>
-                <li><strong>Designation:</strong> [Insert Designation]</li>
+                
                 <li><strong>Email:</strong> <a href="mailto:hello@nutribuddy.in">hello@nutribuddy.in</a></li>
                 <li><strong>Phone:</strong> <a href="tel:+919213507981">+91 9213507981</a></li>
-                <li><strong>Address:</strong> Trivana Lifescience LLP, D/503, Orchid Blue, Shantipura, Ahmedabad, Gujarat &ndash; 380058</li>
+                <li><strong>Address:</strong> Trivana Lifescience LLP, 42, Wellness Tower, Bengaluru – 560001, Karnataka, India</li>
             </ul>
 
             <hr>

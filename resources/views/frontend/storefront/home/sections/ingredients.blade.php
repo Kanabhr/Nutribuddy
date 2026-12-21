@@ -160,7 +160,7 @@
                 <h3 class="ing-name">Brahmi</h3>
                 <p class="ing-sci">Bacopa monnieri, Standardised Bacosides </p>
                 <p class="ing-story">Growing along riverbanks across India, Brahmi was the herb ancient scholars used
-                    before studying sacred texts. Its active Bacosides literally rebuild neural pathways — making your
+                    before studying sacred texts. Its active Bacosides literally rebuilds neural pathways — making your
                     child's brain sharper, one gummy at a time.
                 </p>
                 <div class="ing-powers">
@@ -257,9 +257,7 @@
                     Ayurvedic Botanical</div>
                 <h3 class="ing-name">Shankhapushpi</h3>
                 <p class="ing-sci">Traditional Ayurvedic herb · botanical ingredient</p>
-                <p class="ing-story">Shankhapushpi is a traditional Ayurvedic herb with a long history of use in
-                    herbal wellness preparations. It is often paired with botanicals such as Brahmi, and is included
-                    in our formula as one of its selected plant ingredients.
+                <p class="ing-story">Shankhapushpi is a traditional Ayurvedic herb, valued for generations as a brain-wellness botanical. In Ayurveda, it is traditionally used to support memory, focus and a calm, balanced mind, which is why it has long been trusted for growing minds and busy learners.
                 </p>
                 <div class="ing-powers">
                     <div class="ptag">Traditional Ayurvedic Herb</div>

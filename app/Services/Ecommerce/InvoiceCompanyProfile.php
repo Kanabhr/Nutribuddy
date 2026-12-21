@@ -31,7 +31,7 @@ class InvoiceCompanyProfile
         $companyEmail = (string) (
             Setting::get('side_section_email')
             ?: (Setting::get('company_email')
-            ?: (Setting::get('contact_email') ?: 'nutribuddy@gmail.com'))
+            ?: (Setting::get('contact_email') ?: 'hello@nutribuddy.in'))
         );
 
         $rawWebsite = (string) Setting::get('website_url', '');

@@ -35,7 +35,7 @@
         <div class="col-sm-6 col-xl-3">
             <div class="card border-0 radius-12 h-100">
                 <div class="card-body p-20">
-                    <span class="text-secondary small fw-semibold d-block mb-1">New / Unreviewed</span>
+                    <span class="text-secondary small fw-semibold d-block mb-1">New </span>
                     <h4 class="mb-0 fw-bold text-warning-main">{{ $counts['new'] }}</h4>
                 </div>
             </div>
@@ -43,7 +43,8 @@
     </div>
 
     <div class="card basic-data-table border-0 radius-12 mb-24">
-        <div class="card-header bg-base border-bottom d-flex flex-wrap align-items-center justify-content-between gap-3 py-16 px-24">
+        <div
+            class="card-header bg-base border-bottom d-flex flex-wrap align-items-center justify-content-between gap-3 py-16 px-24">
             <div class="d-flex flex-wrap align-items-center gap-2">
                 <h5 class="card-title mb-0 me-2">Podcast Leads Inbox</h5>
                 <a href="{{ route('admin.ecommerce.podcast-leads.index') }}"
@@ -81,23 +82,23 @@
                                 $statusBadge = match ($lead->status) {
                                     'new' => 'bg-info-100 text-info-600',
                                     'reviewed' => 'bg-warning-100 text-warning-600',
-                                    'scheduled' => 'bg-purple-100 text-purple-600',
+                                    'scheduled' => 'bg-primary-100 text-primary-600',
                                     'closed' => 'bg-success-100 text-success-600',
                                     default => 'bg-secondary-100 text-secondary-600',
                                 };
                                 $typeBadge = $lead->isGuest()
                                     ? 'bg-primary-100 text-primary-600'
-                                    : 'bg-pink-100 text-pink-600';
+                                    : 'bg-warning-100 text-warning-600';
                             @endphp
                             <tr>
                                 <td>
-                                    <span class="badge {{ $typeBadge }} px-10 py-6">{{ $lead->typeLabel() }}</span>
+                                    <span class="badge {{ $typeBadge }} px-10 py-6 text-nowrap">{{ $lead->typeLabel() }}</span>
                                 </td>
                                 <td>
                                     <div class="fw-semibold text-dark">{{ $lead->name ?: 'Anonymous Parent' }}</div>
                                     @if ($lead->isGuest() && $lead->expertise)
                                         <small class="text-secondary d-block">{{ $lead->expertise }}</small>
-                                    @elseif (! $lead->isGuest() && $lead->child_age)
+                                    @elseif (!$lead->isGuest() && $lead->child_age)
                                         <small class="text-secondary d-block">Child Age: {{ $lead->child_age }}</small>
                                     @endif
                                 </td>
@@ -116,7 +117,8 @@
                                 <td style="max-width: 340px;">
                                     <div class="text-dark small" style="white-space: pre-wrap;">{{ $lead->message }}</div>
                                     @if ($lead->admin_note)
-                                        <small class="text-secondary d-block mt-1"><strong>Note:</strong> {{ $lead->admin_note }}</small>
+                                        <small class="text-secondary d-block mt-1"><strong>Note:</strong>
+                                            {{ $lead->admin_note }}</small>
                                     @endif
                                 </td>
                                 <td>
@@ -127,25 +129,12 @@
                                 </td>
                                 <td class="text-end">
                                     @can('manage administration')
-                                        <div class="d-flex flex-wrap align-items-center justify-content-end gap-2">
-                                            <form method="POST" action="{{ route('admin.ecommerce.podcast-leads.update', $lead) }}" class="d-inline-flex flex-wrap align-items-center justify-content-end gap-2">
-                                                @csrf
-                                                @method('PUT')
-                                                <select name="status" class="form-select form-select-sm" style="width: 120px;">
-                                                    @foreach ($statuses as $statusKey => $statusText)
-                                                        <option value="{{ $statusKey }}" @selected($lead->status === $statusKey)>{{ $statusText }}</option>
-                                                    @endforeach
-                                                </select>
-                                                <input type="text" name="admin_note" class="form-control form-control-sm" style="width: 160px;"
-                                                    value="{{ $lead->admin_note }}" placeholder="Internal note">
-                                                <button type="submit" class="btn btn-sm btn-outline-success-600">Save</button>
-                                            </form>
-                                            <form method="POST" action="{{ route('admin.ecommerce.podcast-leads.destroy', $lead) }}" class="d-inline">
-                                                @csrf
-                                                @method('DELETE')
-                                                <button type="submit" class="btn btn-sm btn-outline-danger-600">Delete</button>
-                                            </form>
-                                        </div>
+                                        <form method="POST" action="{{ route('admin.ecommerce.podcast-leads.destroy', $lead) }}"
+                                            class="d-inline" onsubmit="return confirm('Delete this podcast lead?');">
+                                            @csrf
+                                            @method('DELETE')
+                                            <button type="submit" class="btn btn-sm btn-outline-danger-600">Delete</button>
+                                        </form>
                                     @else
                                         <span class="text-secondary small">View only</span>
                                     @endcan
@@ -153,7 +142,8 @@
                             </tr>
                         @empty
                             <tr>
-                                <td colspan="7" class="text-center text-secondary py-32">No podcast questions or guest applications submitted yet.</td>
+                                <td colspan="7" class="text-center text-secondary py-32">No podcast questions or guest
+                                    applications submitted yet.</td>
                             </tr>
                         @endforelse
                     </tbody>

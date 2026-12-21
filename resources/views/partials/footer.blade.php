@@ -113,7 +113,7 @@
 
         <div class="fw-subscribe">
             <h4>Stay Updated</h4>
-            <p>Join 25,000+ parents getting Ayurvedic parenting tips, exclusive offers &amp; early access every week.
+            <p>Join 5000+ parentsgetting Ayurvedic parenting tips, exclusive offers &amp; early access every week.
             </p>
             <form class="subscribe-wrap newsletterSubscribeForm" id="footerNewsletterForm"
                 action="{{ route('newsletter.subscribe') }}" method="POST">
