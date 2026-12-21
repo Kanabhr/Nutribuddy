@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests\Frontend;
 
+use App\Rules\RecaptchaV3;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
@@ -24,6 +25,7 @@ class StoreContactLeadRequest extends FormRequest
                 'Wholesale / Partnership', 'Other',
             ])],
             'message' => ['required', 'string', 'min:10', 'max:5000'],
+            'recaptcha_token' => RecaptchaV3::ruleFor('contact_submit'),
         ];
     }
 

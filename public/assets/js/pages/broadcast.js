@@ -104,6 +104,12 @@
             }
 
             try {
+                const recaptchaAction = form.getAttribute('data-recaptcha-action');
+                if (recaptchaAction && window.nbRecaptcha?.enabled) {
+                    const recaptchaToken = await window.nbRecaptcha.getToken(recaptchaAction);
+                    window.nbRecaptcha.attachTokenInput(form, recaptchaToken);
+                }
+
                 let response = await sendFormPost(action, form);
 
                 if (response.status === 419) {

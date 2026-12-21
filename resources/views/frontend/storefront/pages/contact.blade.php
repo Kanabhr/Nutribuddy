@@ -74,8 +74,9 @@
                 </div>
             @endif
 
-            <form action="{{ route('contact.store') }}" method="POST">
+            <form action="{{ route('contact.store') }}" method="POST" data-recaptcha-action="contact_submit">
                 @csrf
+                @error('recaptcha_token')<div class="contact-alert-error" style="margin-bottom:14px;">{{ $message }}</div>@enderror
 
                 <div class="contact-form-row">
                     <div class="contact-form-group">

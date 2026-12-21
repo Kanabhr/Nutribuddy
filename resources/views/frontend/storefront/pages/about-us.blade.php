@@ -997,7 +997,7 @@
         <h2 class="sec-title">Wellness Tips for Your Little Ones</h2>
         <p class="nl-sub">Join 5000+ parents getting Ayurvedic parenting tips, exclusive discounts & early product access
             every week.</p>
-        <form class="nl-form newsletterSubscribeForm" action="{{ route('newsletter.subscribe') }}" method="POST">
+        <form class="nl-form newsletterSubscribeForm" action="{{ route('newsletter.subscribe') }}" method="POST" data-recaptcha-action="newsletter_subscribe" data-recaptcha-ajax="1">
             @csrf
             <input type="hidden" name="source" value="newsletter_block">
             <input class="nl-input" type="email" name="email" maxlength="50" placeholder="Enter your email address"

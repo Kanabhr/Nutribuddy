@@ -1667,7 +1667,7 @@ html body .pdp-hero .pdp-gallery .thumb img {
         <span class="sec-eye">{{ __('product.newsletter.eyebrow') }}</span>
         <h2 class="sec-title">{{ __('product.newsletter.title') }}</h2>
         <p class="nl-sub">{{ __('product.newsletter.subtitle') }}</p>
-        <form class="nl-form newsletterSubscribeForm" action="{{ route('newsletter.subscribe') }}" method="POST">
+        <form class="nl-form newsletterSubscribeForm" action="{{ route('newsletter.subscribe') }}" method="POST" data-recaptcha-action="newsletter_subscribe" data-recaptcha-ajax="1">
             @csrf
             <input type="hidden" name="source" value="newsletter_block">
             <input class="nl-input" type="email" name="email" maxlength="50" placeholder="{{ __('product.newsletter.placeholder') }}"

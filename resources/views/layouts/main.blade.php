@@ -655,6 +655,7 @@
             }
         });
     </script>
+    @include('partials.recaptcha-v3')
     @include('partials.custom-body-code')
 </body>
 

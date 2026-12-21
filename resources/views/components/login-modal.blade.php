@@ -444,7 +444,12 @@
         if (btnText) btnText.textContent = 'Sending...';
 
         try {
-            const response = await postLoginJson("{{ route('frontend.sendOtp') }}", { phone });
+            const payload = { phone };
+            if (window.nbRecaptcha?.enabled) {
+                payload.recaptcha_token = await window.nbRecaptcha.getToken('login_send_otp');
+            }
+
+            const response = await postLoginJson("{{ route('frontend.sendOtp') }}", payload);
 
             const data = await response.json().catch(() => ({}));
 

@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests\Frontend;
 
+use App\Rules\RecaptchaV3;
 use Illuminate\Foundation\Http\FormRequest;
 
 class StorePodcastGuestRequest extends FormRequest
@@ -19,6 +20,7 @@ class StorePodcastGuestRequest extends FormRequest
             'email' => ['required', 'email', 'max:150'],
             'phone' => ['required', 'string', 'max:20'],
             'topic' => ['required', 'string', 'max:1000'],
+            'recaptcha_token' => RecaptchaV3::ruleFor('podcast_guest'),
         ];
     }
 }

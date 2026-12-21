@@ -22,7 +22,7 @@
                     <h4 class="mb-12">Sign In to your Account</h4>
                     <p class="mb-32 text-secondary-light text-lg">Welcome back! please enter your detail</p>
                 </div>
-                <form action="{{ route('admin.login.post') }}" method="POST">
+                <form action="{{ route('admin.login.post') }}" method="POST" data-recaptcha-action="admin_login">
                     @csrf
                     @if($errors->any())
                         <div class="alert alert-danger radius-12 mb-16 px-16 py-8">
@@ -133,6 +133,7 @@
     @endpush
 
     <x-script />
+    @include('partials.recaptcha-v3')
 
 </body>
 

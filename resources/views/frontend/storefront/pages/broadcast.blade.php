@@ -320,7 +320,7 @@
                     </div>
                 </div>
 
-                <form class="nb-ask-form" method="POST" action="{{ route('broadcast.question.store') }}" data-nb-podcast-question-form>
+                <form class="nb-ask-form" method="POST" action="{{ route('broadcast.question.store') }}" data-nb-podcast-question-form data-recaptcha-action="podcast_question" data-recaptcha-ajax="1">
                     @csrf
                     <div class="nb-ask-field">
                         <span class="nb-ask-field-icon" aria-hidden="true">
@@ -787,7 +787,7 @@
             </div>
 
             <div class="nb-guest-form-card">
-                <form class="nb-guest-form" method="POST" action="{{ route('broadcast.guest.store') }}" data-nb-guest-form>
+                <form class="nb-guest-form" method="POST" action="{{ route('broadcast.guest.store') }}" data-nb-guest-form data-recaptcha-action="podcast_guest" data-recaptcha-ajax="1">
                     @csrf
                     <div class="nb-guest-form-grid">
                         <input type="text" name="guest_name" class="nb-guest-input" required

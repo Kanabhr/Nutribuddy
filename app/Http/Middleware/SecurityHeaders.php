@@ -25,12 +25,12 @@ class SecurityHeaders
         if (! $response->headers->has('Content-Security-Policy')) {
             $response->headers->set('Content-Security-Policy', implode('; ', [
                 "default-src 'self'",
-                "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://cdnjs.cloudflare.com https://code.jquery.com https://cdn.jsdelivr.net https://cdn.ckeditor.com https://sdk.cashfree.com https://*.razorpay.com",
+                "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://cdnjs.cloudflare.com https://code.jquery.com https://cdn.jsdelivr.net https://cdn.ckeditor.com https://sdk.cashfree.com https://*.razorpay.com https://www.google.com/recaptcha/ https://www.gstatic.com/recaptcha/",
                 "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://cdnjs.cloudflare.com https://cdn.jsdelivr.net",
                 "img-src 'self' data: blob: https:",
                 "font-src 'self' data: https://fonts.gstatic.com",
-                "connect-src 'self' https://sandbox.cashfree.com https://api.cashfree.com https://*.cashfree.com https://*.razorpay.com https://cdn.ckeditor.com https://cdn.jsdelivr.net https://api.iconify.design https://api.simplesvg.com https://api.unisvg.com",
-                "frame-src 'self' https://www.youtube.com https://www.youtube-nocookie.com https://sandbox.cashfree.com https://api.cashfree.com https://*.cashfree.com https://*.razorpay.com",
+                "connect-src 'self' https://sandbox.cashfree.com https://api.cashfree.com https://*.cashfree.com https://*.razorpay.com https://cdn.ckeditor.com https://cdn.jsdelivr.net https://api.iconify.design https://api.simplesvg.com https://api.unisvg.com https://www.google.com/recaptcha/",
+                "frame-src 'self' https://www.youtube.com https://www.youtube-nocookie.com https://sandbox.cashfree.com https://api.cashfree.com https://*.cashfree.com https://*.razorpay.com https://www.google.com/recaptcha/ https://recaptcha.google.com/recaptcha/",
                 "object-src 'none'",
                 "base-uri 'self'",
                 "form-action 'self' https://sandbox.cashfree.com https://api.cashfree.com https://*.cashfree.com https://*.razorpay.com",

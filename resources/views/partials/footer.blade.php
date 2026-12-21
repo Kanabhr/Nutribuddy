@@ -116,7 +116,8 @@
             <p>Join 5000+ parentsgetting Ayurvedic parenting tips, exclusive offers &amp; early access every week.
             </p>
             <form class="subscribe-wrap newsletterSubscribeForm" id="footerNewsletterForm"
-                action="{{ route('newsletter.subscribe') }}" method="POST">
+                action="{{ route('newsletter.subscribe') }}" method="POST"
+                data-recaptcha-action="newsletter_subscribe" data-recaptcha-ajax="1">
                 @csrf
                 <input type="hidden" name="source" value="footer">
                 <input type="email" name="email" maxlength="50" placeholder="Enter your email" class="subs-input"
@@ -181,6 +182,12 @@
                 message.textContent = 'Subscribing...';
 
                 try {
+                    if (window.nbRecaptcha?.enabled) {
+                        const recaptchaAction = form.getAttribute('data-recaptcha-action') || 'newsletter_subscribe';
+                        const recaptchaToken = await window.nbRecaptcha.getToken(recaptchaAction);
+                        formData.set('recaptcha_token', recaptchaToken);
+                    }
+
                     const response = await fetch(form.action, {
                         method: 'POST',
                         headers: {
