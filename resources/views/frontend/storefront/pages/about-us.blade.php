@@ -266,7 +266,7 @@
                                 </div>
                             </div>
                             <p class="nbs-step-body">
-                                At just 2 years old, he was <span class="nbs-hl-pk">constantly falling sick.</span><br />
+                                At just 2 years old, he was <span class="nbs-hl-pk">constantly falling sick.</span>
                                 Cold, cough, weakness, it became a cycle.
                             </p>
                         </div>
@@ -280,7 +280,7 @@
                             </div>
                             <p class="nbs-step-body">
                                 Doctor visits became routine.
-                                Medicines gave <br /> relief, but <span class="nbs-hl-pk">never a real solution.</span>
+                                Medicines gave relief, but <span class="nbs-hl-pk">never a real solution.</span>
                             </p>
                         </div>
 
@@ -292,10 +292,10 @@
                                 </div>
                             </div>
                             <p class="nbs-step-body">
-                                One day, someone suggested something simple,<br />
+                                One day, someone suggested something simple,
                                 <span class="nbs-hl-pu">honey</span> and a few <span class="nbs-hl-pu">Ayurvedic
                                     herbs.</span>
-                                His cough<br /> improved. But something still felt missing.
+                                His cough improved. But something still felt missing.
                             </p>
                         </div>
 
@@ -308,7 +308,7 @@
                             </div>
                             <p class="nbs-step-body">
                                 That's when we realised
-                                the real issue wasn't <br />illness, <span class="nbs-hl-mn">it was nutrition.</span>
+                                the real issue wasn't illness, <span class="nbs-hl-mn">it was nutrition.</span>
                             </p>
                         </div>
 
@@ -320,7 +320,7 @@
                                 </div>
                             </div>
                             <p class="nbs-step-body">
-                                And if one child was facing this, thousands were too.<br />
+                                And if one child was facing this, thousands were too.
                                 That moment became the beginning of <span class="nbs-hl-pk">Nutri Buddy.</span>
                             </p>
                         </div>

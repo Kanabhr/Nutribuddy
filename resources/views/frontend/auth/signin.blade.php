@@ -63,7 +63,10 @@
                         </div>
                         <span
                             class="toggle-password ri-eye-line cursor-pointer position-absolute end-0 top-50 translate-middle-y me-16 text-secondary-light"
-                            data-toggle="#your-password"></span>
+                            data-toggle="#your-password"
+                            role="button"
+                            tabindex="0"
+                            aria-label="Show password"></span>
                     </div>
                     <div class="">
                         <div class="d-flex justify-content-between gap-2">
@@ -72,7 +75,6 @@
                                     name="remember" id="remeber">
                                 <label class="form-check-label" for="remeber">Remember me </label>
                             </div>
-                            <a href="javascript:void(0)" class="text-primary-600 fw-medium">Forgot Password?</a>
                         </div>
                     </div>
 
@@ -106,25 +108,29 @@
         </div>
     </section>
 
-    @php
-        $script = '<script>
-                                            // ================== Password Show Hide Js Start ==========
-                                            function initializePasswordToggle(toggleSelector) {
-                                                $(toggleSelector).on("click", function() {
-                                                    $(this).toggleClass("ri-eye-off-line");
-                                                    var input = $($(this).attr("data-toggle"));
-                                                    if (input.attr("type") === "password") {
-                                                        input.attr("type", "text");
-                                                    } else {
-                                                        input.attr("type", "password");
-                                                    }
-                                                });
-                                            }
-                                            // Call the function
-                                            initializePasswordToggle(".toggle-password");
-                                            // ========================= Password Show Hide Js End ===========================
-                                        </script>';
-    @endphp
+    @push('scripts')
+        <script>
+            document.querySelectorAll('.toggle-password').forEach(function (toggle) {
+                function toggleVisibility() {
+                    var input = document.querySelector(toggle.getAttribute('data-toggle'));
+                    if (!input) return;
+                    var isPassword = input.getAttribute('type') === 'password';
+                    input.setAttribute('type', isPassword ? 'text' : 'password');
+                    toggle.classList.toggle('ri-eye-line', !isPassword);
+                    toggle.classList.toggle('ri-eye-off-line', isPassword);
+                    toggle.setAttribute('aria-label', isPassword ? 'Hide password' : 'Show password');
+                }
+
+                toggle.addEventListener('click', toggleVisibility);
+                toggle.addEventListener('keydown', function (event) {
+                    if (event.key === 'Enter' || event.key === ' ') {
+                        event.preventDefault();
+                        toggleVisibility();
+                    }
+                });
+            });
+        </script>
+    @endpush
 
     <x-script />
 

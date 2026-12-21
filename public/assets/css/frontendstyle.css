@@ -19352,14 +19352,14 @@ textarea.contact-form-control {
     flex-shrink: 0;
     border: 2px solid var(--pkl);
     overflow: hidden;
-    padding: 5px
+    padding: 0
 }
 
 .ci-img img {
     width: 100% !important;
     height: 100%;
     display: block;
-    object-fit: contain;
+    object-fit: cover;
     object-position: center
 }
 

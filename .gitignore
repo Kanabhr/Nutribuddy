@@ -22,4 +22,8 @@ _nutribuddy.zip
 *.zip
 /scratch
 /storage/framework/PsySH/
+/storage/framework/cache/data/*
+/storage/framework/sessions/*
+/storage/framework/views/*
+/storage/logs/*
 .agents/skills/cashfree-skills/

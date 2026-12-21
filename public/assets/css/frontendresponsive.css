@@ -1944,7 +1944,6 @@
     #mainNav .logo-new {
         align-items: center;
         display: flex;
-        flex: 1 1 auto;
         min-width: 0;
         order: 2;
     }
