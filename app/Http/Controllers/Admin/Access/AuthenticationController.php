@@ -21,7 +21,7 @@ class AuthenticationController extends Controller
 
     public function login(AdminLoginRequest $request)
     {
-        $credentials = $request->validated();
+        $credentials = $request->safe()->only(['email', 'password']);
 
         if (Auth::guard('admin')->attempt($credentials, $request->boolean('remember'))) {
             $admin = Auth::guard('admin')->user();

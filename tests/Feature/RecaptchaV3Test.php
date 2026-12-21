@@ -189,7 +189,11 @@ class RecaptchaV3Test extends TestCase
             'email' => $admin->email,
             'password' => 'AdminPass123!',
             'recaptcha_token' => 'tok-admin',
-        ])->assertSessionDoesntHaveErrors('recaptcha_token');
+        ])
+            ->assertRedirect(route('admin.index'))
+            ->assertSessionDoesntHaveErrors();
+
+        $this->assertAuthenticatedAs($admin, 'admin');
     }
 
     public function test_views_and_csp_include_recaptcha_v3_when_enabled(): void
