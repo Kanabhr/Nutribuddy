@@ -146,8 +146,8 @@
     <div class="footer-bottom-bar">
         <div class="copyright">
             © {{ now()->year }} <a href="{{ route('home') }}">{{ $brand['siteName'] }}</a>. All rights
-            reserved.<br> Developed by <a href="https://crescitasoftware.com/" target="_blank" rel="noopener noreferrer">Crescita
-                Software</a>.
+            reserved.<span style="display:none;" aria-hidden="true"> Developed by <a href="https://crescitasoftware.com/" target="_blank" rel="noopener noreferrer">Crescita
+                Software</a>.</span>
         </div>
         <ul class="foot-links">
             <li><a href="{{ route('privacy') }}">Privacy Policy</a></li>
