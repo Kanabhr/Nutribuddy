@@ -272,9 +272,9 @@ class CheckoutBillingCodSettingsTaxTest extends TestCase
         $tax5 = TaxRate::factory()->create(['rate' => 5, 'code' => 'GST5']);
         Setting::set('default_tax_rate_id', (string) $tax5->id);
 
-        // Item 1: Exclusive 18% (500 + 90 = 590 gross)
+        // Both catalog amounts are GST-inclusive selling prices.
         [, $exclusiveProd] = $this->createProductWithStock(['base_price' => 500, 'tax_rate_id' => $tax18->id]);
-        // Item 2: Unmapped product -> uses Storewide Default 5% GST Inclusive (420 inclusive = 400 taxable + 20 tax)
+        // The default-tax product remains GST-inclusive as before.
         [, $inclusiveProd] = $this->createProductWithStock(['base_price' => 420, 'tax_rate_id' => null]);
 
         $coupon = Coupon::create([
@@ -295,13 +295,13 @@ class CheckoutBillingCodSettingsTaxTest extends TestCase
             'shipping_state' => 'Gujarat',
         ])['pricing'];
 
-        // Pre-discount payable = 590 + 420 = 1010. Minus coupon 50 = 960. COD adds 40 = 1000.
-        $this->assertEquals(1000.0, (float) $codSummary['grand_total']);
+        // Pre-discount payable = 500 + 420 = 920. Minus coupon 50 = 870. COD adds 40 = 910.
+        $this->assertEquals(910.0, (float) $codSummary['grand_total']);
         $this->assertTrue($codSummary['online_switch_offer']['enabled']);
         $this->assertEquals(60.0, (float) $codSummary['online_switch_offer']['estimated_discount']);
         $this->assertEquals(40.0, (float) $codSummary['online_switch_offer']['cod_fee_saved']);
         $this->assertEquals(100.0, (float) $codSummary['online_switch_offer']['total_savings']);
-        $this->assertEquals(900.0, (float) $codSummary['online_switch_offer']['prepaid_total']);
+        $this->assertEquals(810.0, (float) $codSummary['online_switch_offer']['prepaid_total']);
 
         // Visiting checkout resets any prior switch state; selecting cashfree directly without
         // accepting the switch popup must NOT apply online_switch_discount.
@@ -312,9 +312,9 @@ class CheckoutBillingCodSettingsTaxTest extends TestCase
             'shipping_state' => 'Gujarat',
         ])['pricing'];
         $this->assertEquals(0.0, (float) $directOnline['online_switch_discount']);
-        $this->assertEquals(960.0, (float) $directOnline['grand_total']);
+        $this->assertEquals(870.0, (float) $directOnline['grand_total']);
 
-        // Now select COD again and explicitly accept the switch popup -> 960 - 60 = 900 total payable!
+        // Now select COD again and explicitly accept the switch popup -> 870 - 60 = 810 total payable.
         app(CheckoutSummaryService::class)->forUser($customer, [
             'coupon_code' => 'FLAT50',
             'payment_method' => 'cod',
@@ -327,11 +327,11 @@ class CheckoutBillingCodSettingsTaxTest extends TestCase
             'shipping_state' => 'Gujarat',
         ])['pricing'];
 
-        $this->assertEquals(900.0, (float) $onlineSummary['grand_total']);
+        $this->assertEquals(810.0, (float) $onlineSummary['grand_total']);
         $this->assertEquals(60.0, (float) $onlineSummary['online_switch_discount']);
-        // Post-discount net_taxable_total + gst_total MUST equal 900.00!
+        // Post-discount net_taxable_total + gst_total MUST equal the payable amount.
         $this->assertEqualsWithDelta(
-            900.0,
+            810.0,
             (float) $onlineSummary['net_taxable_total'] + (float) $onlineSummary['gst_total'],
             0.02
         );
@@ -369,8 +369,8 @@ class CheckoutBillingCodSettingsTaxTest extends TestCase
             'gateway_payment_id' => 'cf-test-pay',
         ]);
         $order = $finalized['order'];
-        $this->assertEquals(900.0, (float) $order->grand_total);
-        $this->assertEqualsWithDelta(900.0, (float) $order->subtotal + (float) $order->gst_total, 0.02);
+        $this->assertEquals(810.0, (float) $order->grand_total);
+        $this->assertEqualsWithDelta(810.0, (float) $order->subtotal + (float) $order->gst_total, 0.02);
 
         $sheet = new InvoicesRegisterSheet(collect([$order->fresh(['items.product', 'items.productVariant'])]));
         $rows = $sheet->array();
@@ -378,7 +378,7 @@ class CheckoutBillingCodSettingsTaxTest extends TestCase
         $row1Tax = (float) $rows[1][11] + (float) $rows[1][12];
         $row2Taxable = (float) $rows[2][9];
         $row2Tax = (float) $rows[2][11] + (float) $rows[2][12];
-        $this->assertEqualsWithDelta(900.0, $row1Taxable + $row1Tax + $row2Taxable + $row2Tax, 0.02);
+        $this->assertEqualsWithDelta(810.0, $row1Taxable + $row1Tax + $row2Taxable + $row2Tax, 0.02);
     }
 
     public function test_site_settings_custom_scripts_and_styles_render_only_on_storefront(): void
@@ -599,7 +599,9 @@ class CheckoutBillingCodSettingsTaxTest extends TestCase
             ->assertDontSee('Taxable Value (After Discounts)')
             ->assertDontSee('FREE')
             ->assertDontSee('&amp;nbsp;', false)
-            ->assertSee('hello@nutribuddy.in · 9213507981 · www.nutribuddy.in')
+            ->assertSee('hello@nutribuddy.in')
+            ->assertSee('9213507981')
+            ->assertSee('www.nutribuddy.in')
             ->assertDontSee('>5%<', false);
 
         $this->actingAs($this->admin, 'admin')
@@ -611,7 +613,9 @@ class CheckoutBillingCodSettingsTaxTest extends TestCase
             ->assertDontSee('Taxable Value (After Discounts)')
             ->assertDontSee('FREE')
             ->assertDontSee('&amp;nbsp;', false)
-            ->assertSee('hello@nutribuddy.in · 9213507981 · www.nutribuddy.in')
+            ->assertSee('hello@nutribuddy.in')
+            ->assertSee('9213507981')
+            ->assertSee('www.nutribuddy.in')
             ->assertDontSee('<span class="inv-gst-rate">', false);
 
         $pdfHtml = view('pdf.invoices.order', ['order' => $order->fresh(['items.product', 'user'])])->render();

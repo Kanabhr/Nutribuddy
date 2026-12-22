@@ -730,6 +730,7 @@
                         @php
                             $invoiceCodFee = (float) data_get($order->pricing_snapshot, 'cod_fee', 0);
                             $invoiceCodFeeTax = (float) data_get($order->pricing_snapshot, 'cod_fee_tax', 0);
+                            $invoiceRoundOff = (float) data_get($order->pricing_snapshot, 'round_off', 0);
                         @endphp
                         @if((float) $order->shipping_total > 0.01 || $invoiceCodFee <= 0.01)
                             <tr>
@@ -753,6 +754,12 @@
                             <tr>
                                 <td class="label-col">Online Payment Discount</td>
                                 <td class="val-col">- ₹{{ number_format((float) data_get($order->pricing_snapshot, 'online_switch_discount', 0), 2) }}</td>
+                            </tr>
+                        @endif
+                        @if(abs($invoiceRoundOff) >= 0.005)
+                            <tr>
+                                <td class="label-col">Round-off</td>
+                                <td class="val-col">{{ $invoiceRoundOff > 0 ? '+' : '-' }} ₹{{ number_format(abs($invoiceRoundOff), 2) }}</td>
                             </tr>
                         @endif
                         <tr class="grand-row">

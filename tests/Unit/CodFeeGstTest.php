@@ -59,7 +59,8 @@ class CodFeeGstTest extends TestCase
 
         $aboveThreshold = $this->adjust('cod', 1000.01);
         $this->assertSame(0.0, $aboveThreshold['cod_fee']);
-        $this->assertEquals(1000.01, $aboveThreshold['grand_total']);
+        $this->assertEquals(1000.0, $aboveThreshold['grand_total']);
+        $this->assertEquals(-0.01, $aboveThreshold['round_off']);
     }
 
     public function test_cod_limit_is_checked_before_fee_is_applied(): void

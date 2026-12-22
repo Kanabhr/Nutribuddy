@@ -57,10 +57,10 @@ class PricingService
     }
 
     /**
-     * Resolves product tax rate and whether catalog price already includes GST.
+     * Resolves product tax rate and catalog tax treatment.
      *
-     * Products without a selected TaxRate fall back to Storewide Default GST Rate
-     * in GST-Inclusive mode so prices stay unchanged while invoices extract GST cleanly.
+     * Storefront one-time catalog prices pass catalogPriceIsInclusive=true. Callers
+     * outside that path retain the existing explicit amountIncludesTax behavior.
      *
      * @return array{
      *   tax_rate: ?TaxRate,
@@ -70,7 +70,7 @@ class PricingService
      *   is_price_inclusive: bool
      * }
      */
-    public static function resolveProductTaxProfile(Product $product): array
+    public static function resolveProductTaxProfile(Product $product, bool $catalogPriceIsInclusive = false): array
     {
         $product->loadMissing('taxRate');
         $taxRate = $product->taxRate;
@@ -81,7 +81,7 @@ class PricingService
                 'tax_percent' => max(0.0, (float) $taxRate->rate),
                 'tax_code' => $taxRate->code,
                 'show_in_checkout' => (bool) ($taxRate->show_in_checkout ?? true),
-                'is_price_inclusive' => false,
+                'is_price_inclusive' => $catalogPriceIsInclusive,
             ];
         }
 
@@ -134,16 +134,18 @@ class PricingService
             }
             $variant = $cartItem->productVariant;
             $quantity = (int) $cartItem->quantity;
-            $unitPrice = (float) ($variant?->price ?? $product->base_price);
+            $unitPrice = round((float) ($variant?->price ?? $product->base_price), 0);
             $lineCatalogTotal = $unitPrice * $quantity;
 
-            $taxProfile = self::resolveProductTaxProfile($product);
+            // Storefront product and variant prices are customer-facing GST-inclusive prices.
+            // Subscription plan pricing keeps its existing explicit amountIncludesTax contract.
+            $taxProfile = self::resolveProductTaxProfile($product, catalogPriceIsInclusive: true);
             $taxPercent = $taxProfile['tax_percent'];
             $showGstInCheckout = $taxProfile['show_in_checkout'];
             $isPriceInclusive = $taxProfile['is_price_inclusive'];
 
             if ($isPriceInclusive) {
-                // Price already includes GST (e.g. unmapped product using Storewide Default GST Rate).
+                // Catalog price is the whole-rupee GST-inclusive selling price.
                 $linePayableInclGst = $lineCatalogTotal;
                 $lineTax = $taxPercent > 0
                     ? ($lineCatalogTotal - ($lineCatalogTotal / (1 + ($taxPercent / 100))))
@@ -342,6 +344,10 @@ class PricingService
 
         $grandTotal = ($roundedPreDiscountGross + $roundedShippingTotal) - $roundedDiscountTotal - $roundedCoinDiscount;
         $grandTotal = max(0, $grandTotal);
+        $unroundedGrandTotal = max(
+            0,
+            $preDiscountGrossTotal + $roundedShippingTotal - $roundedDiscountTotal - $roundedCoinDiscount
+        );
 
         $pricing = [
             'line_items' => $lineItems,
@@ -376,6 +382,7 @@ class PricingService
             'igst_total' => $isInterstate ? round($preDiscountTaxTotal, 2) : 0.0,
             'shipping_total' => $roundedShippingTotal,
             'grand_total' => $grandTotal,
+            'round_off' => round($grandTotal - $unroundedGrandTotal, 2),
         ];
 
         return $this->recomputePostDiscountTaxes($pricing);
@@ -507,6 +514,7 @@ class PricingService
         $pricing['sgst_total'] = round($sgstSum, 2);
         $pricing['igst_total'] = round($igstSum, 2);
         $pricing['included_gst_total'] = round($includedGstSum, 2);
+        $pricing['display_tax_total'] = round($netTaxSum, 2);
         $pricing['gst_display_mode'] = ($hasInclusive && $hasExclusiveShown)
             ? 'mixed'
             : ($hasInclusive ? 'inclusive' : 'exclusive');
@@ -534,6 +542,7 @@ class PricingService
         $codFeeTax = 0.0;
         $switchDiscount = 0.0;
         $grandTotal = (float) ($pricing['grand_total'] ?? 0);
+        $baseUnroundedGrandTotal = max(0.0, $grandTotal - (float) ($pricing['round_off'] ?? 0));
 
         // R8: COD is allowed up to and including the limit (order total before the COD fee). 0 = no limit.
         $codLimit = self::codLimitAmount();
@@ -579,7 +588,9 @@ class PricingService
         $pricing['online_switch_discount'] = round($switchDiscount, 2);
         $pricing['online_switch_discount_type'] = self::onlineSwitchDiscountType();
         $pricing['bottom_price_cap_applied'] = (bool) ($pricing['bottom_price_cap_applied'] ?? false);
-        $pricing['grand_total'] = max(0.0, round($grandTotal, 2));
+        $unroundedGrandTotal = max(0.0, $baseUnroundedGrandTotal + $codFee - $switchDiscount);
+        $pricing['grand_total'] = round($unroundedGrandTotal, 0);
+        $pricing['round_off'] = round($pricing['grand_total'] - $unroundedGrandTotal, 2);
 
         // Recompute post-discount GST when online-switch discount reduced the payable amount.
         if ($switchDiscount > 0 && ! empty($pricing['line_items'])) {

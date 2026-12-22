@@ -3292,6 +3292,15 @@ window.addEventListener("DOMContentLoaded", () => {
             document.getElementById('onlineSwitchVal').textContent = `− ₹${switchDiscount.toLocaleString('en-IN')}`;
         }
 
+        const roundOff = Number(pricing.round_off || 0);
+        const roundOffRow = document.getElementById('roundOffRow');
+        const roundOffValue = document.getElementById('roundOffVal');
+        if (roundOffRow) roundOffRow.style.display = Math.abs(roundOff) >= 0.005 ? 'flex' : 'none';
+        if (roundOffValue) {
+            const sign = roundOff > 0 ? '+' : '−';
+            roundOffValue.textContent = `${sign} ₹${Math.abs(roundOff).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+        }
+
         const bottomPriceCapNote = document.getElementById('bottomPriceCapNote');
         if (bottomPriceCapNote) {
             bottomPriceCapNote.style.display = pricing.bottom_price_cap_applied ? 'block' : 'none';
@@ -3335,9 +3344,12 @@ window.addEventListener("DOMContentLoaded", () => {
                 if (gst > 0) {
                     gstRow.style.display = 'flex';
                     if (gstLabelEl) {
-                        gstLabelEl.textContent = `GST (${taxType})`;
+                        gstLabelEl.textContent = `GST included (${taxType})`;
                     }
-                    gstEl.textContent = `+ ₹${gst.toLocaleString('en-IN', { maximumFractionDigits: 2 })}`;
+                    const gstAmount = gst.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+                    gstEl.textContent = Number(pricing.included_gst_total || 0) > 0
+                        ? `₹${gstAmount}`
+                        : `+ ₹${gstAmount}`;
                 } else {
                     gstRow.style.display = 'none';
                 }

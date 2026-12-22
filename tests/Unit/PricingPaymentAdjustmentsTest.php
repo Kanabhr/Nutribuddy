@@ -73,8 +73,8 @@ class PricingPaymentAdjustmentsTest extends TestCase
     {
         $result = app(PricingService::class)->calculate($this->cartItems());
 
-        $this->assertSame(1000.0, $result['subtotal']);
-        $this->assertSame(50, $result['total_coins_earned']); // 0.5% x 1000 x 10, not 999
+        $this->assertSame(847.46, $result['subtotal']);
+        $this->assertSame(42, $result['total_coins_earned']); // Earned on taxable product value, excluding included GST.
     }
 
     public function test_coins_earned_exclude_gst_and_shipping(): void
@@ -86,8 +86,8 @@ class PricingPaymentAdjustmentsTest extends TestCase
         $noShipping = app(PricingService::class)->calculate($this->cartItems(500, 2, 0));
 
         $this->assertGreaterThan($noShipping['grand_total'], $withShipping['grand_total']);
-        $this->assertSame(50, $withShipping['total_coins_earned']);
-        $this->assertSame(50, $noShipping['total_coins_earned']);
+        $this->assertSame(42, $withShipping['total_coins_earned']);
+        $this->assertSame(42, $noShipping['total_coins_earned']);
     }
 
     public function test_coins_earned_are_the_same_before_and_after_coupon_and_coin_discounts(): void
@@ -105,7 +105,7 @@ class PricingPaymentAdjustmentsTest extends TestCase
         $this->assertGreaterThan(0.0, $discounted['discount_total']);
         $this->assertGreaterThan(0, $discounted['coins_redeemed']);
         $this->assertSame($plain['total_coins_earned'], $discounted['total_coins_earned']);
-        $this->assertSame(50, $discounted['total_coins_earned']);
+        $this->assertSame(42, $discounted['total_coins_earned']);
     }
 
     // ---------------------------------------------------------------- R9
@@ -251,5 +251,19 @@ class PricingPaymentAdjustmentsTest extends TestCase
         $this->assertSame('percentage', $switched['online_switch_discount_type']);
         $this->assertSame($expectedDiscount, $switched['online_switch_discount']);
         $this->assertSame(round($base['grand_total'] - $expectedDiscount, 2), $switched['grand_total']);
+    }
+
+    public function test_percentage_prepaid_discount_rounds_payable_to_whole_rupees_and_exposes_adjustment(): void
+    {
+        Setting::set('online_switch_discount_enabled', '1');
+        Setting::set('online_switch_discount_type', 'percentage');
+        Setting::set('online_switch_discount_amount', 10);
+
+        $service = app(PricingService::class);
+        $base = $service->calculate($this->cartItems(673, 1, 0));
+        $result = $service->applyPaymentMethodAdjustments($base, 'cashfree', true);
+
+        $this->assertSame(606.0, $result['grand_total']);
+        $this->assertSame(0.3, $result['round_off']);
     }
 }

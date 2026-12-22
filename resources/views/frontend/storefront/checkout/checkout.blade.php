@@ -553,6 +553,10 @@
                         <span class="pb-label">Online Payment Discount</span>
                         <span class="pb-val green" id="onlineSwitchVal">− ₹0</span>
                     </div>
+                    <div class="pb-row" id="roundOffRow" style="display:none">
+                        <span class="pb-label">Round-off</span>
+                        <span class="pb-val" id="roundOffVal">₹0.00</span>
+                    </div>
                     <div class="text-xs" id="bottomPriceCapNote" style="display:none; color:#9a3412; background:#fff7ed; border:1px solid #fed7aa; border-radius:8px; padding:6px 10px; margin:6px 0 8px; font-weight:700;">
                         Maximum discount limit applied to honor minimum product selling price.
                     </div>

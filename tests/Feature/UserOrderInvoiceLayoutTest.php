@@ -50,6 +50,23 @@ class UserOrderInvoiceLayoutTest extends TestCase
             ->assertSee('CIN: U74999GJ2020PTC123456');
     }
 
+    public function test_invoice_shows_saved_round_off_adjustment(): void
+    {
+        $user = User::factory()->create();
+        $order = Order::factory()->for($user)->create([
+            'status' => 'processing',
+            'grand_total' => 606,
+            'pricing_snapshot' => ['round_off' => 0.3],
+        ]);
+
+        $response = $this->actingAs($user)->get(route('user.orders.invoice-page', $order));
+
+        $response->assertOk()
+            ->assertSee('Round-off')
+            ->assertSee('+')
+            ->assertSee('0.30');
+    }
+
     public function test_print_invoice_renders_printable_html_instead_of_downloading_pdf(): void
     {
         $owner = User::factory()->create();

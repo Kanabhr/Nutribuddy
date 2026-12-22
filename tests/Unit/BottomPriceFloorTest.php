@@ -54,7 +54,7 @@ class BottomPriceFloorTest extends TestCase
         $category = Category::factory()->create();
         $taxRate = TaxRate::factory()->create(['rate' => 18, 'code' => 'GST18']);
 
-        // 1 unit x 500 base + 18% GST (90) = 590 payable before discounts; shipping = 0; bottom_price = 450 (max discount = 140)
+        // Rs 500 is the GST-inclusive payable amount; bottom_price = Rs 450 (max discount = Rs 50).
         $product = Product::factory()->create([
             'category_id' => $category->id,
             'tax_rate_id' => $taxRate->id,
@@ -76,13 +76,13 @@ class BottomPriceFloorTest extends TestCase
 
         $pricingService = app(PricingService::class);
 
-        // 1000 coins = Rs 100 coin discount -> remaining discount room is 40 before hitting Rs 450 bottom price.
+        // Coin redemption and coupon discounts are capped at the Rs 50 room above the bottom price.
         $pricing = $pricingService->calculate(collect([$cartItem]), $coupon, 1000, 'Gujarat');
         $pricing = $pricingService->applyPaymentMethodAdjustments($pricing, 'cashfree', true);
 
         $this->assertTrue($pricing['bottom_price_cap_applied']);
-        $this->assertEquals(100.0, (float) $pricing['coin_discount']);
-        $this->assertEquals(40.0, (float) $pricing['discount_total']);
+        $this->assertEquals(50.0, (float) $pricing['coin_discount']);
+        $this->assertEquals(0.0, (float) $pricing['discount_total']);
         $this->assertEquals(0.0, (float) $pricing['online_switch_discount']);
         $this->assertEquals(450.0, (float) $pricing['grand_total']);
     }

@@ -411,6 +411,7 @@ class OrderPlacementService
                     'pre_discount_tax_total' => (float) ($pricing['pre_discount_tax_total'] ?? 0),
                     'included_gst_total' => (float) ($pricing['included_gst_total'] ?? 0),
                     'gst_display_mode' => (string) ($pricing['gst_display_mode'] ?? 'exclusive'),
+                    'round_off' => (float) ($pricing['round_off'] ?? 0),
                     'cod_fee' => 0.0,
                     'cod_fee_tax' => 0.0,
                     'online_switch_discount' => (float) ($pricing['online_switch_discount'] ?? 0),
@@ -624,6 +625,7 @@ class OrderPlacementService
                 'pre_discount_tax_total' => (float) ($pricing['pre_discount_tax_total'] ?? 0),
                 'included_gst_total' => (float) ($pricing['included_gst_total'] ?? 0),
                 'gst_display_mode' => (string) ($pricing['gst_display_mode'] ?? 'exclusive'),
+                'round_off' => (float) ($pricing['round_off'] ?? 0),
                 // R9/R10: stored in the snapshot (no orders columns). Read with data_get(..., 0) for old orders.
                 'cod_fee' => (float) ($pricing['cod_fee'] ?? 0),
                 'cod_fee_tax' => (float) ($pricing['cod_fee_tax'] ?? 0),
