@@ -29,6 +29,7 @@
         codOtpEnabled: @json(\App\Models\Setting::get('cod_otp_enabled', '1') === '1'),
         paymentFailedBanner: @json(request()->boolean('payment_failed') ? (session('error') ?: 'Your online payment was not completed. Your cart items are safe — please try again.') : (request()->boolean('payment_conflict') ? (session('error') ?: 'An item sold out during payment.') : '')),
         paymentConflict: @json(request()->boolean('payment_conflict')),
+        prepaidSwitchAccepted: @json($retryPrepaidOfferAccepted ?? false),
     };
 </script>
 <style>

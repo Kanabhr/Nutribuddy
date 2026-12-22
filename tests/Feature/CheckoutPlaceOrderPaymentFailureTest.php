@@ -8,6 +8,7 @@ use App\Models\CustomerAddress;
 use App\Models\Inventory;
 use App\Models\Order;
 use App\Models\Product;
+use App\Models\Setting;
 use App\Models\TaxRate;
 use App\Models\User;
 use App\Services\Payments\CashfreePaymentService;
@@ -160,6 +161,73 @@ class CheckoutPlaceOrderPaymentFailureTest extends TestCase
 
         $this->assertDatabaseCount('orders', 1);
         $this->assertSame(0, $this->user->cart->items()->count());
+    }
+
+    public function test_failed_cashfree_retry_preserves_the_accepted_cod_switch_discount(): void
+    {
+        $this->withoutMiddleware(ValidateCsrfToken::class);
+        $this->actingAs($this->user);
+        Setting::set('online_switch_discount_enabled', '1');
+        Setting::set('online_switch_discount_type', 'flat');
+        Setting::set('online_switch_discount_amount', '30');
+        Setting::set('cod_limit', '0');
+
+        $this->postJson(route('user.cart.store'), [
+            'product_id' => $this->product->id,
+            'quantity' => 1,
+        ])->assertOk();
+
+        $this->get(route('checkout.index'))->assertOk();
+        $this->postJson(route('user.checkout.summary'), ['payment_method' => 'cod'])->assertOk();
+        $switchedSummary = $this->postJson(route('user.checkout.summary'), [
+            'payment_method' => 'cashfree',
+            'switched_from_cod' => true,
+            'address_id' => $this->address->id,
+        ])->assertOk()->json();
+        $expectedAmount = (float) $switchedSummary['pricing']['grand_total'];
+        $expectedDiscount = (float) $switchedSummary['pricing']['online_switch_discount'];
+        $this->assertGreaterThan(0, $expectedDiscount);
+
+        Http::fake([
+            'https://sandbox.cashfree.com/pg/orders' => Http::response([
+                'order_id' => 'NB-FAILED-RETRY-1',
+                'cf_order_id' => 101,
+                'payment_session_id' => 'session_failed_retry',
+                'order_status' => 'ACTIVE',
+            ], 200),
+        ]);
+        $firstResponse = $this->postJson(route('user.checkout.place-order'), [
+            'address_id' => $this->address->id,
+            'payment_method' => 'cashfree',
+            'checkout_token' => $switchedSummary['checkout_token'],
+        ])->assertOk();
+        $failedIntent = CheckoutIntent::where('uuid', $firstResponse->json('intent_uuid'))->firstOrFail();
+        $this->assertEquals($expectedAmount, (float) $failedIntent->amount);
+        $this->assertEquals($expectedDiscount, (float) $failedIntent->payload_snapshot['pricing']['online_switch_discount']);
+
+        $failedIntent->forceFill(['status' => 'failed'])->save();
+        $this->get(route('checkout.index', ['payment_failed' => 1, 'intent' => $failedIntent->uuid]))
+            ->assertOk()
+            ->assertSee('prepaidSwitchAccepted: true', false);
+
+        Http::fake([
+            'https://sandbox.cashfree.com/pg/orders' => Http::response([
+                'order_id' => 'NB-FAILED-RETRY-2',
+                'cf_order_id' => 102,
+                'payment_session_id' => 'session_retry_discount',
+                'order_status' => 'ACTIVE',
+            ], 200),
+        ]);
+        $retryResponse = $this->postJson(route('user.checkout.place-order'), [
+            'address_id' => $this->address->id,
+            'payment_method' => 'cashfree',
+            'checkout_token' => (string) \Illuminate\Support\Str::uuid(),
+        ])->assertOk();
+        $retryIntent = CheckoutIntent::where('uuid', $retryResponse->json('intent_uuid'))->firstOrFail();
+
+        $this->assertEquals($expectedAmount, (float) $retryIntent->amount);
+        $this->assertEquals($expectedDiscount, (float) $retryIntent->payload_snapshot['pricing']['online_switch_discount']);
+        $this->assertSame(1, $this->user->cart->items()->count());
     }
 
     public function test_place_order_handles_cashfree_401_gracefully_without_500(): void

@@ -29,12 +29,31 @@ class CheckoutController extends Controller
 {
     public function index(StateCityService $stateCityService): \Illuminate\View\View|\Illuminate\Http\RedirectResponse
     {
-        // Reset any previous checkout COD-switch state on fresh page load so Online Payment Discount
-        // never displays upfront unless the user actively switches from COD during this checkout.
+        $retryIntent = null;
+        if (request()->boolean('payment_failed') && request()->filled('intent') && auth()->check()) {
+            $retryIntent = CheckoutIntent::query()
+                ->where('user_id', auth()->id())
+                ->where('uuid', request()->query('intent'))
+                ->where('status', 'failed')
+                ->first();
+        }
+
+        // A verified failed online intent may restore the COD-to-prepaid choice that
+        // was accepted before payment. A normal checkout visit starts a new choice.
         session()->forget([
             CheckoutSummaryService::COD_SELECTED_SESSION_KEY,
             CheckoutSummaryService::PREPAID_SWITCH_CONFIRMED_SESSION_KEY,
         ]);
+        $retrySnapshot = $retryIntent?->payload_snapshot ?? [];
+        $retryPricing = is_array($retrySnapshot['pricing'] ?? null) ? $retrySnapshot['pricing'] : [];
+        $retryPrepaidOfferAccepted = (bool) ($retrySnapshot['cod_selected_first'] ?? false)
+            && (float) ($retryPricing['online_switch_discount'] ?? 0) > 0;
+        if ($retryPrepaidOfferAccepted) {
+            session()->put([
+                CheckoutSummaryService::COD_SELECTED_SESSION_KEY => true,
+                CheckoutSummaryService::PREPAID_SWITCH_CONFIRMED_SESSION_KEY => true,
+            ]);
+        }
 
         $states = $stateCityService->checkoutStates();
         $savedAddresses = collect();
@@ -52,7 +71,7 @@ class CheckoutController extends Controller
                 ->get();
         }
 
-        return view('frontend.storefront.checkout.checkout', compact('savedAddresses', 'states'));
+        return view('frontend.storefront.checkout.checkout', compact('savedAddresses', 'states', 'retryPrepaidOfferAccepted'));
     }
 
     public function getCities(string $stateCode, StateCityService $stateCityService): JsonResponse
