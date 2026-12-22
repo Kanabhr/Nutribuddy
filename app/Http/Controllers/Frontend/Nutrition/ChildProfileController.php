@@ -7,8 +7,10 @@ use App\Http\Requests\Frontend\CreateChildProfileRequest;
 use App\Models\DietSubscription;
 use App\Models\Nutrition\Child;
 use App\Models\Nutrition\DietPlan;
+use App\Services\Nutrition\ChildDataPortabilityService;
 use App\Services\Nutrition\ChildProfileService;
 use App\Services\Nutrition\DietChartDisplayService;
+use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
@@ -144,6 +146,21 @@ class ChildProfileController extends Controller
                 'message' => 'Unable to create the profile. Please try again.',
             ], 500);
         }
+    }
+
+    public function exportData(Request $request, Child $child, ChildDataPortabilityService $portability)
+    {
+        abort_unless($child->user_id === $request->user()->id, 403);
+
+        $file = 'NutriBuddy-'.(Str::slug((string) $child->name) ?: 'child-'.$child->id).'-Health-Data.pdf';
+        $pdf = Pdf::loadView('pdf.child-health-data', $portability->buildParentReport($child))
+            ->setPaper('a4')
+            ->download($file);
+
+        $portability->logParentReport($child, $request->user());
+        $pdf->headers->set('Cache-Control', 'no-store, private');
+
+        return $pdf;
     }
 
     public function update(Request $request, Child $child)

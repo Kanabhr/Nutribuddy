@@ -2,6 +2,7 @@
     $brand = \App\Support\StorefrontSettings::resolve();
     $headerHasActiveDietSubscription = auth()->check()
         && \App\Support\PlanAccess::slugForUser(auth()->user()) !== null;
+    $headerSearchQuery = request()->routeIs('product') && is_string(request()->query('q')) ? request()->query('q') : '';
 @endphp
 
 <nav id="mainNav">
@@ -39,6 +40,18 @@
     </ul>
 
     <div class="nav-actions">
+        <form class="nav-search" method="GET" action="{{ route('product') }}" role="search">
+            <input type="search" name="q" value="{{ $headerSearchQuery }}"
+                placeholder="Search products" aria-label="Search products" maxlength="100" autocomplete="off">
+            <button type="submit" aria-label="Search">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"
+                    stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <circle cx="11" cy="11" r="7"></circle>
+                    <path d="m20 20-3.5-3.5"></path>
+                </svg>
+            </button>
+        </form>
+
         <button id="cartIconBtn" title="View Cart">
             <img src="{{ asset('img/shopping-cart.png') }}" alt="Cart"
                 onerror="this.style.display='none';this.parentElement.insertAdjacentHTML('afterbegin','<span style=\'font-size:1.15rem\'>🛒</span>')">
@@ -85,6 +98,61 @@
 </nav>
 
 <style>
+    /* Header product search */
+    .nav-search {
+        align-items: center;
+        background: #fff;
+        border: 2px solid var(--pkl);
+        border-radius: 999px;
+        display: flex;
+        flex-shrink: 1;
+        margin: 0;
+        min-width: 0;
+        overflow: hidden;
+    }
+
+    .nav-search:focus-within {
+        border-color: var(--pk);
+    }
+
+    .nav-search input {
+        background: transparent;
+        border: 0;
+        font-family: 'DM Sans', sans-serif;
+        font-size: .88rem;
+        min-width: 0;
+        outline: none;
+        padding: 8px 4px 8px 14px;
+        width: clamp(90px, 12vw, 180px);
+    }
+
+    .nav-search button {
+        align-items: center;
+        background: transparent;
+        border: 0;
+        color: var(--pk);
+        cursor: pointer;
+        display: flex;
+        padding: 0 12px 0 6px;
+    }
+
+    .nav-search-mobile {
+        margin: 12px 6%;
+    }
+
+    .nav-search-mobile input {
+        flex: 1 1 auto;
+        font-size: 16px;
+        width: auto;
+    }
+
+    /* Small screens have no room in the bar; the search sits in the menu instead. */
+    @media (max-width: 900px) {
+        .nav-actions .nav-search {
+            display: none;
+        }
+    }
+
     /* Profile Dropdown Styles */
     .profile-dropdown {
         position: relative;
@@ -268,6 +336,11 @@
 </style>
 
 <div class="mobile-menu" id="mobileMenu" aria-hidden="true">
+    <form class="nav-search nav-search-mobile" method="GET" action="{{ route('product') }}" role="search">
+        <input type="search" name="q" value="{{ $headerSearchQuery }}" placeholder="Search products"
+            aria-label="Search products" maxlength="100" autocomplete="off">
+        <button type="submit">Search</button>
+    </form>
     <ul>
         @if(isset($isUserPanel) && $isUserPanel)
             {{-- ORDERS & PRODUCTS SECTION --}}

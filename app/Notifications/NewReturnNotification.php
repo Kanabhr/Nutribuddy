@@ -44,7 +44,7 @@ class NewReturnNotification extends Notification implements ShouldQueue
             'title' => 'New Return Request',
             'message' => 'A return has been requested for Order #' . $this->return->order->order_number . '.',
             'return_id' => $this->return->id,
-            'action_url' => route('admin.ecommerce.order-returns.show', $this->return->id),
+            'action_url' => route('admin.ecommerce.order-returns.show', $this->return->id, false),
         ];
     }
 }

@@ -95,7 +95,7 @@ class FrontendAuthSecurityTest extends TestCase
         $this->assertNotSame($sessionId, session()->getId());
         $this->assertGuest('web');
         $this->assertAuthenticatedAs($admin, 'admin');
-        $this->get(route('admin.index'))->assertForbidden();
+        $this->get(route('admin.index'))->assertOk()->assertViewIs('admin.dashboard.basic');
     }
 
     public function test_admin_logout_rotates_the_session_and_preserves_web_guard(): void

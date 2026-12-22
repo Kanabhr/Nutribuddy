@@ -43,7 +43,7 @@ class NewContactLeadNotification extends Notification implements ShouldQueue
             'title' => 'New Contact Lead',
             'message' => $this->lead->name . ' has submitted a new contact inquiry.',
             'lead_id' => $this->lead->id,
-            'action_url' => route('admin.ecommerce.contact-leads.index'),
+            'action_url' => route('admin.ecommerce.contact-leads.index', [], false),
         ];
     }
 }
