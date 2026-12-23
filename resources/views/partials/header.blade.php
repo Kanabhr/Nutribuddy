@@ -2,7 +2,7 @@
     $brand = \App\Support\StorefrontSettings::resolve();
     $headerHasActiveDietSubscription = auth()->check()
         && \App\Support\PlanAccess::slugForUser(auth()->user()) !== null;
-    $headerSearchQuery = request()->routeIs('product') && is_string(request()->query('q')) ? request()->query('q') : '';
+    $headerSearchQuery = request()->routeIs('product', 'search') && is_string(request()->query('q')) ? request()->query('q') : '';
 @endphp
 
 <nav id="mainNav">
@@ -40,17 +40,14 @@
     </ul>
 
     <div class="nav-actions">
-        <form class="nav-search" method="GET" action="{{ route('product') }}" role="search">
-            <input type="search" name="q" value="{{ $headerSearchQuery }}"
-                placeholder="Search products" aria-label="Search products" maxlength="100" autocomplete="off">
-            <button type="submit" aria-label="Search">
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"
-                    stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                    <circle cx="11" cy="11" r="7"></circle>
-                    <path d="m20 20-3.5-3.5"></path>
-                </svg>
-            </button>
-        </form>
+        <button type="button" class="nav-search-btn" id="navSearchBtn" title="Search" aria-label="Search"
+            aria-expanded="false" aria-controls="navSearchPanel">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"
+                stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <circle cx="11" cy="11" r="7"></circle>
+                <path d="m20 20-3.5-3.5"></path>
+            </svg>
+        </button>
 
         <button id="cartIconBtn" title="View Cart">
             <img src="{{ asset('img/shopping-cart.png') }}" alt="Cart"
@@ -95,19 +92,92 @@
 
    
     </div>
+
+    <div class="nav-search-panel" id="navSearchPanel" hidden>
+        <form class="nav-search" method="GET" action="{{ route('search') }}" role="search">
+            <input type="search" name="q" id="navSearchInput" value="{{ $headerSearchQuery }}" required
+                placeholder="Search products, blogs, ingredients and more" aria-label="Search the website"
+                maxlength="100" autocomplete="off">
+            <button type="submit">Search</button>
+        </form>
+    </div>
 </nav>
 
+<script>
+    (function () {
+        const btn = document.getElementById('navSearchBtn');
+        const panel = document.getElementById('navSearchPanel');
+        const input = document.getElementById('navSearchInput');
+        if (!btn || !panel || !input) return;
+
+        function toggle(open) {
+            panel.hidden = !open;
+            btn.setAttribute('aria-expanded', String(open));
+            if (open) {
+                input.focus();
+                input.select();
+            }
+        }
+
+        btn.addEventListener('click', () => toggle(panel.hidden));
+        document.addEventListener('click', (event) => {
+            if (!panel.hidden && !panel.contains(event.target) && !btn.contains(event.target)) toggle(false);
+        });
+        document.addEventListener('keydown', (event) => {
+            if (event.key === 'Escape' && !panel.hidden) {
+                toggle(false);
+                btn.focus();
+            }
+        });
+    })();
+</script>
+
 <style>
-    /* Header product search */
+    /* Header site search: an icon that opens a search bar under the header */
+    .nav-search-btn {
+        align-items: center;
+        background: var(--cr);
+        border: 2.5px solid var(--pkl);
+        border-radius: 50%;
+        color: var(--dk);
+        cursor: pointer;
+        display: flex;
+        flex-shrink: 0;
+        height: 44px;
+        justify-content: center;
+        padding: 0;
+        transition: all .2s;
+        width: 44px;
+    }
+
+    .nav-search-btn:hover,
+    .nav-search-btn[aria-expanded="true"] {
+        background: var(--pkl);
+        border-color: var(--pk);
+    }
+
+    .nav-search-panel {
+        background: #fff;
+        box-shadow: 0 12px 24px rgba(0, 0, 0, .1);
+        left: 0;
+        padding: 16px 5%;
+        position: absolute;
+        right: 0;
+        top: 100%;
+    }
+
+    .nav-search-panel[hidden] {
+        display: none;
+    }
+
     .nav-search {
         align-items: center;
         background: #fff;
         border: 2px solid var(--pkl);
         border-radius: 999px;
         display: flex;
-        flex-shrink: 1;
-        margin: 0;
-        min-width: 0;
+        margin: 0 auto;
+        max-width: 720px;
         overflow: hidden;
     }
 
@@ -118,39 +188,35 @@
     .nav-search input {
         background: transparent;
         border: 0;
+        flex: 1 1 auto;
         font-family: 'DM Sans', sans-serif;
-        font-size: .88rem;
+        font-size: 16px;
         min-width: 0;
         outline: none;
-        padding: 8px 4px 8px 14px;
-        width: clamp(90px, 12vw, 180px);
+        padding: 11px 8px 11px 20px;
     }
 
     .nav-search button {
-        align-items: center;
-        background: transparent;
+        align-self: stretch;
+        background: var(--pk);
         border: 0;
-        color: var(--pk);
+        color: #fff;
         cursor: pointer;
-        display: flex;
-        padding: 0 12px 0 6px;
+        font-weight: 700;
+        padding: 0 22px;
     }
 
-    .nav-search-mobile {
-        margin: 12px 6%;
+    @media (max-width: 1024px) {
+        .nav-search-btn { height: 40px; width: 40px; }
     }
 
-    .nav-search-mobile input {
-        flex: 1 1 auto;
-        font-size: 16px;
-        width: auto;
+    @media (max-width: 640px) {
+        .nav-search-btn { height: 38px; width: 38px; }
+        .nav-search-panel { padding: 12px; }
     }
 
-    /* Small screens have no room in the bar; the search sits in the menu instead. */
-    @media (max-width: 900px) {
-        .nav-actions .nav-search {
-            display: none;
-        }
+    @media (max-width: 400px) {
+        .nav-search-btn { height: 34px; width: 34px; }
     }
 
     /* Profile Dropdown Styles */
@@ -336,11 +402,6 @@
 </style>
 
 <div class="mobile-menu" id="mobileMenu" aria-hidden="true">
-    <form class="nav-search nav-search-mobile" method="GET" action="{{ route('product') }}" role="search">
-        <input type="search" name="q" value="{{ $headerSearchQuery }}" placeholder="Search products"
-            aria-label="Search products" maxlength="100" autocomplete="off">
-        <button type="submit">Search</button>
-    </form>
     <ul>
         @if(isset($isUserPanel) && $isUserPanel)
             {{-- ORDERS & PRODUCTS SECTION --}}

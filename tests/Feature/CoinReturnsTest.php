@@ -51,6 +51,7 @@ class CoinReturnsTest extends TestCase
             'order_id' => $this->order->id, 'product_name' => 'Test product', 'sku' => 'TEST-SKU', 'quantity' => 4, 'unit_price' => 100, 'line_total' => 400,
         ]);
         event(new OrderPaid($this->order));
+        $this->user->forceFill(['refund_payout_method' => 'upi', 'refund_upi_id' => 'parent@okaxis'])->save();
 
         OrderStatusHistory::create(['order_id' => $this->order->id, 'from_status' => 'shipped', 'to_status' => 'delivered']);
         OrderStatusHistory::query()->where('order_id', $this->order->id)->update(['created_at' => $this->deliveredAt]);
@@ -75,7 +76,7 @@ class CoinReturnsTest extends TestCase
     private function complete(OrderReturn $return): void
     {
         app(OrderReturnAdminService::class)->updateStatus($return, [
-            'status' => 'completed', 'refund_amount' => $return->refund_amount, 'admin_note' => null,
+            'status' => 'completed', 'refund_amount' => $return->refund_amount, 'admin_note' => null, 'refund_arn' => 'UTR412345678901',
         ], 1);
     }
 

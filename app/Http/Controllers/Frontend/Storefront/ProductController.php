@@ -139,13 +139,6 @@ class ProductController extends Controller
             ]);
     }
 
-    public function search(Request $request)
-    {
-        $q = $request->query('q');
-
-        return redirect()->route('product', is_string($q) && trim($q) !== '' ? ['q' => trim($q)] : []);
-    }
-
     public function show($slug, ProductDetailViewService $pdpViewService)
     {
         $product = $pdpViewService->loadActiveProductBySlug((string) $slug);
