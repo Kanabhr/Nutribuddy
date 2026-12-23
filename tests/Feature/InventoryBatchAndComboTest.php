@@ -915,8 +915,10 @@ class InventoryBatchAndComboTest extends TestCase
         // Storefront PDP & combo card must be purchasable (not blocked by dummy self-inventory = 0).
         $this->get(route('product.show', $combo->slug))
             ->assertOk()
-            ->assertSee('"simpleAvailable":true', false)
-            ->assertSee('"simpleStock":5', false);
+            ->assertSee('"initialAvailable":true', false)
+            ->assertSee('"maxCartQty":5', false)
+            ->assertDontSee('id="pdpAddToCartBtn" disabled', false)
+            ->assertDontSee('id="pdpBuyNowBtn" disabled', false);
 
         // Customer can add up to 5 combos, and adding 6th is rejected cleanly.
         $this->actingAs($customer)
@@ -932,5 +934,206 @@ class InventoryBatchAndComboTest extends TestCase
                 'quantity' => 1,
             ])
             ->assertStatus(422);
+
+        InventoryBatch::query()
+            ->whereIn('batch_no', ['CMB-A-01', 'CMB-B-01'])
+            ->get()
+            ->each(fn (InventoryBatch $batch) => $batchService->toggleBatchStatus($batch, false));
+
+        $this->get(route('product.show', $combo->slug))
+            ->assertOk()
+            ->assertSee('"initialAvailable":false', false)
+            ->assertSee('id="pdpAddToCartBtn" disabled', false)
+            ->assertSee('id="pdpBuyNowBtn" disabled', false);
+
+        $this->actingAs($customer)
+            ->postJson(route('user.cart.store'), ['product_id' => $combo->id, 'quantity' => 1])
+            ->assertStatus(422);
+    }
+
+    public function test_combo_without_component_rows_is_unavailable_on_product_page_and_cart(): void
+    {
+        $this->withoutMiddleware(ValidateCsrfToken::class);
+        $customer = User::factory()->create(['role' => 'customer']);
+        $category = Category::factory()->create(['is_active' => true]);
+        $combo = Product::factory()->create([
+            'category_id' => $category->id,
+            'name' => 'Exam Ready',
+            'slug' => 'exam-ready',
+            'is_active' => true,
+            'is_combo' => true,
+            'is_variant_enabled' => false,
+        ]);
+
+        $this->get(route('product.show', $combo->slug))
+            ->assertOk()
+            ->assertSee('"initialAvailable":false', false)
+            ->assertSee('id="pdpAddToCartBtn" disabled', false)
+            ->assertSee('id="pdpBuyNowBtn" disabled', false)
+            ->assertSee('data-pdp-sticky-action="cart" disabled', false)
+            ->assertSee('data-pdp-sticky-action="buy" disabled', false);
+
+        $this->actingAs($customer)
+            ->postJson(route('user.cart.store'), [
+                'product_id' => $combo->id,
+                'quantity' => 1,
+            ])
+            ->assertStatus(422)
+            ->assertJsonPath('message', "Combo '{$combo->name}' is currently out of stock.");
+    }
+
+    public function test_combo_page_and_cart_respect_component_quantity_boundary_and_inactive_component(): void
+    {
+        $this->withoutMiddleware(ValidateCsrfToken::class);
+        $customer = User::factory()->create(['role' => 'customer']);
+        [, $childVariant, $childInventory] = $this->createProductWithVariant('Exam Ready Component', 1);
+        $category = Category::factory()->create(['is_active' => true]);
+        $combo = Product::factory()->create([
+            'category_id' => $category->id,
+            'name' => 'Exam Ready Quantity Boundary',
+            'is_active' => true,
+            'is_combo' => true,
+            'is_variant_enabled' => false,
+        ]);
+        ProductComboItem::create([
+            'combo_product_id' => $combo->id,
+            'child_variant_id' => $childVariant->id,
+            'quantity' => 2,
+        ]);
+
+        $this->get(route('product.show', $combo->slug))
+            ->assertOk()
+            ->assertSee('"initialAvailable":false', false)
+            ->assertSee('"maxCartQty":0', false)
+            ->assertSee('id="pdpAddToCartBtn" disabled', false)
+            ->assertSee('id="pdpBuyNowBtn" disabled', false);
+
+        $this->actingAs($customer)
+            ->postJson(route('user.cart.store'), ['product_id' => $combo->id, 'quantity' => 1])
+            ->assertStatus(422);
+
+        $childInventory->update(['stock_qty' => 2, 'is_in_stock' => true]);
+        $this->get(route('product.show', $combo->slug))
+            ->assertOk()
+            ->assertSee('"initialAvailable":true', false)
+            ->assertSee('"maxCartQty":1', false)
+            ->assertDontSee('id="pdpAddToCartBtn" disabled', false)
+            ->assertDontSee('id="pdpBuyNowBtn" disabled', false);
+
+        $this->postJson(route('user.cart.store'), ['product_id' => $combo->id, 'quantity' => 1])->assertOk();
+        $this->postJson(route('user.cart.store'), ['product_id' => $combo->id, 'quantity' => 1])->assertStatus(422);
+
+        $childVariant->update(['is_active' => false]);
+        $this->get(route('product.show', $combo->slug))
+            ->assertOk()
+            ->assertSee('"initialAvailable":false', false)
+            ->assertSee('id="pdpAddToCartBtn" disabled', false)
+            ->assertSee('id="pdpBuyNowBtn" disabled', false);
+        $this->postJson(route('user.cart.store'), ['product_id' => $combo->id, 'quantity' => 1])->assertStatus(422);
+
+        $childVariant->update(['is_active' => true]);
+        $childVariant->product()->update(['is_active' => false]);
+        $this->get(route('product.show', $combo->slug))
+            ->assertOk()
+            ->assertSee('"initialAvailable":false', false)
+            ->assertSee('id="pdpAddToCartBtn" disabled', false)
+            ->assertSee('id="pdpBuyNowBtn" disabled', false);
+        $this->postJson(route('user.cart.store'), ['product_id' => $combo->id, 'quantity' => 1])->assertStatus(422);
+    }
+
+    public function test_combo_variant_cannot_enable_purchase_when_components_are_out_of_stock(): void
+    {
+        $this->withoutMiddleware(ValidateCsrfToken::class);
+        [$childProduct, $childVariant] = $this->createProductWithVariant('Exam Ready Variant Component', 0);
+        $category = Category::factory()->create(['is_active' => true]);
+        $combo = Product::factory()->create([
+            'category_id' => $category->id,
+            'name' => 'Exam Ready Variant Combo',
+            'is_active' => true,
+            'is_combo' => true,
+            'is_variant_enabled' => true,
+            'variant_types' => ['Pack' => ['One Pack']],
+        ]);
+        $comboVariant = ProductVariant::create([
+            'product_id' => $combo->id,
+            'name' => 'One Pack',
+            'sku' => 'EXAM-READY-VARIANT-COMBO-ONE',
+            'attributes' => ['Pack' => 'One Pack'],
+            'price' => 999,
+            'is_default' => true,
+            'is_active' => true,
+        ]);
+        ProductComboItem::create([
+            'combo_product_id' => $combo->id,
+            'child_variant_id' => $childVariant->id,
+            'quantity' => 1,
+        ]);
+
+        $this->get(route('product.show', $combo->slug))
+            ->assertOk()
+            ->assertSee('"initialAvailable":false', false)
+            ->assertSee('"available":false', false)
+            ->assertSee('id="pdpAddToCartBtn" disabled', false)
+            ->assertSee('id="pdpBuyNowBtn" disabled', false);
+
+        $this->actingAs(User::factory()->create(['role' => 'customer']))
+            ->postJson(route('user.cart.store'), [
+                'product_id' => $combo->id,
+                'product_variant_id' => $comboVariant->id,
+                'quantity' => 1,
+            ])
+            ->assertStatus(422);
+
+        $childVariant->inventory()->update(['stock_qty' => 1, 'is_in_stock' => true]);
+        $this->get(route('product.show', $combo->slug))
+            ->assertOk()
+            ->assertSee('"initialAvailable":true', false)
+            ->assertSee('"available":true', false)
+            ->assertDontSee('id="pdpAddToCartBtn" disabled', false)
+            ->assertDontSee('id="pdpBuyNowBtn" disabled', false);
+
+        $this->assertTrue($childProduct->fresh()->is_active);
+    }
+
+    public function test_untracked_combo_components_keep_existing_unlimited_stock_behavior(): void
+    {
+        $this->withoutMiddleware(ValidateCsrfToken::class);
+        $customer = User::factory()->create(['role' => 'customer']);
+        $category = Category::factory()->create(['is_active' => true]);
+        $childProduct = Product::factory()->create([
+            'category_id' => $category->id,
+            'name' => 'Untracked Combo Component',
+            'is_active' => true,
+        ]);
+        $childVariant = ProductVariant::create([
+            'product_id' => $childProduct->id,
+            'name' => 'One Unit',
+            'sku' => 'UNTRACKED-COMPONENT-ONE',
+            'price' => 499,
+            'is_default' => true,
+            'is_active' => true,
+        ]);
+        $combo = Product::factory()->create([
+            'category_id' => $category->id,
+            'name' => 'Untracked Components Combo',
+            'is_active' => true,
+            'is_combo' => true,
+            'is_variant_enabled' => false,
+        ]);
+        ProductComboItem::create([
+            'combo_product_id' => $combo->id,
+            'child_variant_id' => $childVariant->id,
+            'quantity' => 2,
+        ]);
+
+        $this->get(route('product.show', $combo->slug))
+            ->assertOk()
+            ->assertSee('"initialAvailable":true', false)
+            ->assertDontSee('id="pdpAddToCartBtn" disabled', false)
+            ->assertDontSee('id="pdpBuyNowBtn" disabled', false);
+
+        $this->actingAs($customer)
+            ->postJson(route('user.cart.store'), ['product_id' => $combo->id, 'quantity' => 1])
+            ->assertOk();
     }
 }
