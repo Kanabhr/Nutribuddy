@@ -24,7 +24,10 @@ class OrderWorkflowService
         $updated = DB::transaction(function () use ($order, $data, $adminId, &$orderBecamePaid): bool {
             $order = Order::query()->whereKey($order->id)->lockForUpdate()->firstOrFail();
             $data['fulfillment_status'] = $data['fulfillment_status'] ?? $order->fulfillment_status;
-            $data['payment_status'] = $data['payment_status'] ?? $order->payment_status;
+            // Refund states come from settled refunds; the order form must not set them back to paid.
+            $data['payment_status'] = in_array($order->payment_status, ['refunded', 'partially_refunded'], true)
+                ? $order->payment_status
+                : ($data['payment_status'] ?? $order->payment_status);
 
             if (! OrderFlow::canAdminMoveTo($order->status, $data['status'])) {
                 return false;

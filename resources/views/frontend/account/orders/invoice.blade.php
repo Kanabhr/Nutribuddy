@@ -19,7 +19,7 @@
 
     $customerState = $order->shipping_state ?: ($order->billing_state ?: 'Karnataka');
     $isIntraState = \App\Services\PricingService::isSameState($customerState, $sellerState);
-    $resolvedInvoiceNo = \App\Services\Ecommerce\InvoiceNumberService::formatForDisplay($invoiceNumber ?? $order->invoice_number, (string) $order->order_number);
+    $resolvedInvoiceNo = $order->display_invoice_number;
 
     $isPostDiscountTaxed = (bool) data_get($order->pricing_snapshot, 'post_discount_tax_engine', false);
     $taxSummary = [];
@@ -114,16 +114,16 @@
                         </div>
 
                         <div class="inv-title-block">
-                            <div class="inv-word">TAX INVOICE</div>
+                            <div class="inv-word">{{ $order->invoice_heading }}</div>
                             <div class="inv-num">{{ $resolvedInvoiceNo }}</div>
                             <div class="inv-date">
-                                Issued: {{ optional($order->placed_at)->format('d M Y') ?? $order->created_at->format('d M Y') }}
+                                {{ $order->invoice_number ? 'Issued' : 'Ordered' }}: {{ $order->invoice_date?->format('d M Y') }}
                             </div>
                             <div style="font-size: 0.8rem; color: var(--muted); margin-bottom: 6px;">
                                 Place of Supply: <strong>{{ $customerState }} ({{ $isIntraState ? 'Intra-State' : 'Inter-State' }})</strong>
                             </div>
-                            <span class="inv-status-pill" style="background: {{ $order->payment_status === 'paid' ? '#d1fae5' : '#fef3c7' }}; color: {{ $order->payment_status === 'paid' ? '#065f46' : '#92400e' }}">
-                                {{ strtoupper($order->payment_status) }}
+                            <span class="inv-status-pill" style="background: {{ $order->invoice_status_label === 'PAID' ? '#d1fae5' : '#fef3c7' }}; color: {{ $order->invoice_status_label === 'PAID' ? '#065f46' : '#92400e' }}">
+                                {{ $order->invoice_status_label }}
                             </span>
                         </div>
                     </div>
@@ -169,7 +169,7 @@
                                     <p>AutoPay: <strong>Cycle #{{ $order->subscription_cycle ?: '?' }}{{ $order->productSubscription?->max_cycles ? ' of '.$order->productSubscription->max_cycles : '' }}</strong></p>
                                 @endif
                                 <p>Supply Type: <strong>{{ $isIntraState ? 'CGST + SGST (Intra-State)' : 'IGST (Inter-State)' }}</strong></p>
-                                <p>Status: <strong style="color: {{ $order->payment_status === 'paid' ? '#10b981' : '#f59e0b' }}">{{ strtoupper($order->payment_status) }}</strong></p>
+                                <p>Status: <strong style="color: {{ $order->invoice_status_label === 'PAID' ? '#10b981' : '#f59e0b' }}">{{ $order->invoice_status_label }}</strong></p>
                             </td>
                         </tr>
                     </table>
@@ -438,7 +438,7 @@
                                 {{ implode(' · ', $footerLegals) }}
                             </div>
                         @endif
-                        <div style="margin-top: 10px; font-size: 0.7rem;">This is a computer-generated tax invoice and does not require a physical signature.</div>
+                        <div style="margin-top: 10px; font-size: 0.7rem;">This is a computer-generated {{ strtolower($order->invoice_heading) }} and does not require a physical signature.</div>
                     </div>
                 </div>
             </div>

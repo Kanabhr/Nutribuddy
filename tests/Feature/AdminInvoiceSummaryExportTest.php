@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Exports\Invoices\CreditNotesSheet;
 use App\Exports\Invoices\InvoicesRegisterSheet;
 use App\Exports\Invoices\InvoicesSummaryExport;
 use App\Exports\Invoices\InvoicesSummarySheet;
@@ -55,18 +56,24 @@ class AdminInvoiceSummaryExportTest extends TestCase
     {
         $oldOrder = Order::factory()->create([
             'order_number' => 'NB-OLD-111',
+            'invoice_number' => 'INV-OLD',
+            'invoice_issued_at' => now()->subDays(20),
             'placed_at' => now()->subDays(20),
             'status' => 'delivered',
         ]);
 
         $inRangeOrder = Order::factory()->create([
             'order_number' => 'NB-INRANGE-222',
+            'invoice_number' => 'INV-MID',
+            'invoice_issued_at' => now()->subDays(5),
             'placed_at' => now()->subDays(5),
             'status' => 'delivered',
         ]);
 
         $futureOrder = Order::factory()->create([
             'order_number' => 'NB-FUTURE-333',
+            'invoice_number' => 'INV-NEW',
+            'invoice_issued_at' => now()->addDays(5),
             'placed_at' => now()->addDays(5),
             'status' => 'processing',
         ]);
@@ -105,6 +112,7 @@ class AdminInvoiceSummaryExportTest extends TestCase
 
         $order = Order::factory()->create([
             'order_number' => 'NB2026TEST01',
+            'status' => 'delivered',
             'invoice_number' => 'INV-2026-001',
             'placed_at' => now(),
             'grand_total' => 1180.00,
@@ -185,6 +193,7 @@ class AdminInvoiceSummaryExportTest extends TestCase
     {
         $order = Order::factory()->create([
             'order_number' => 'NB2026INTRA',
+            'status' => 'delivered',
             'invoice_number' => 'INV-2026-002',
             'placed_at' => now(),
             'grand_total' => 590.00,
@@ -223,9 +232,10 @@ class AdminInvoiceSummaryExportTest extends TestCase
         $export = new InvoicesSummaryExport(collect());
         $sheets = $export->sheets();
 
-        $this->assertCount(2, $sheets);
+        $this->assertCount(3, $sheets);
         $this->assertInstanceOf(InvoicesSummarySheet::class, $sheets[0]);
         $this->assertInstanceOf(InvoicesRegisterSheet::class, $sheets[1]);
+        $this->assertInstanceOf(CreditNotesSheet::class, $sheets[2]);
     }
 
     public function test_admin_invoice_show_displays_company_details_and_real_logo(): void

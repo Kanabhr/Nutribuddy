@@ -6,6 +6,7 @@ use App\Jobs\CancelShiprocketOrder;
 use App\Jobs\PushOrderToShiprocket;
 use App\Jobs\SendOrderNotification;
 use App\Models\Order;
+use App\Services\Ecommerce\InvoiceNumberService;
 use App\Services\InventoryBatchService;
 use App\Services\StockService;
 use App\Support\NotificationEvents;
@@ -24,6 +25,8 @@ class OrderObserver
      */
     public function created(Order $order): void
     {
+        app(InvoiceNumberService::class)->assignIfDue($order);
+
         $isCod = in_array(strtolower((string) $order->payment_method), ['cod', 'cash_on_delivery'], true);
 
         // Push COD orders to Shiprocket immediately upon creation
@@ -42,6 +45,8 @@ class OrderObserver
      */
     public function updated(Order $order): void
     {
+        app(InvoiceNumberService::class)->assignIfDue($order);
+
         // Push to Shiprocket when prepaid order is marked paid
         $isPrepaidPaid = $order->wasChanged('payment_status') && $order->payment_status === 'paid';
         $isCodConfirmed = $order->wasChanged('status') && $order->status === 'confirmed' && in_array(strtolower($order->payment_method), ['cod', 'cash_on_delivery']);

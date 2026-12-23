@@ -32,6 +32,7 @@ class UserOrderInvoiceLayoutTest extends TestCase
         $order = Order::factory()->for($user)->create([
             'order_number' => 123456,
             'status' => 'processing',
+            'payment_status' => 'pending',
         ]);
 
         Setting::set('company_name', 'NutriBuddy Demo Company');
@@ -44,7 +45,8 @@ class UserOrderInvoiceLayoutTest extends TestCase
         $response->assertOk()
             ->assertSee('src="' . asset('img/logo.png') . '"', false)
             ->assertSee('NutriBuddy Demo Company')
-            ->assertSee('INV-123456')
+            ->assertSee('PROFORMA INVOICE')
+            ->assertSee('Not issued yet')
             ->assertSee('GSTIN: 24AAAAA0000A1Z5')
             ->assertSee('PAN: AAAAA0000A')
             ->assertSee('CIN: U74999GJ2020PTC123456');
@@ -89,7 +91,7 @@ class UserOrderInvoiceLayoutTest extends TestCase
     public function test_user_invoices_page_paginates_ten_rows_per_page(): void
     {
         $user = User::factory()->create();
-        Order::factory()->count(12)->for($user)->create(['status' => 'processing']);
+        Order::factory()->count(12)->for($user)->create(['status' => 'processing', 'payment_status' => 'paid']);
 
         $this->actingAs($user)
             ->get(route('user.invoices.index'))

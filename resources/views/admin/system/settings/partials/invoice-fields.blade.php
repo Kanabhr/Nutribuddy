@@ -22,10 +22,10 @@
         <span class="icon">
             <iconify-icon icon="lucide:credit-card"></iconify-icon>
         </span>
-        <input type="text" name="pan_number" maxlength="20" value="{{ old('pan_number', $settings['pan_number'] ?? '') }}" class="form-control text-uppercase" placeholder="e.g. AAAAA0000A">
+        <input type="text" name="pan_number" maxlength="10" value="{{ old('pan_number', $settings['pan_number'] ?? '') }}" class="form-control text-uppercase" placeholder="e.g. AAAAA0000A">
     </div>
     @error('pan_number')<span class="text-danger small">{{ $message }}</span>@enderror
-    <p class="text-xs text-secondary-light mt-1">Company PAN for tax invoice.</p>
+    <p class="text-xs text-secondary-light mt-1">Must match the PAN inside the GSTIN (characters 3 to 12). Invoices print the one from the GSTIN.</p>
 </div>
 
 <div class="col-md-4">

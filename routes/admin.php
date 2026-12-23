@@ -283,6 +283,7 @@ Route::prefix('admin/ecommerce')->name('admin.ecommerce.')->middleware('auth:adm
         Route::get('orders', [AdminOrderController::class, 'index'])->name('orders.index');
         Route::get('orders/{order}', [AdminOrderController::class, 'show'])->name('orders.show');
         Route::get('orders/{order}/invoice-download', [UserInvoiceController::class, 'download'])->name('orders.invoice-download');
+        Route::get('credit-notes/{creditNote}/download', [UserInvoiceController::class, 'creditNote'])->name('credit-notes.download');
         Route::resource('order-returns', OrderReturnController::class)->only(['index', 'show']);
         Route::get('refund-logs', [RefundLogController::class, 'index'])->name('refund-logs.index');
         Route::get('invoices/export', [InvoiceController::class, 'export'])->name('invoices.export');

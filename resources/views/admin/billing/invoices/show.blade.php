@@ -1,6 +1,6 @@
 @extends('layouts.admin')
 @php
-    $displayInvoiceNo = \App\Services\Ecommerce\InvoiceNumberService::formatForDisplay($order->invoice_number, (string) $order->order_number);
+    $displayInvoiceNo = $order->display_invoice_number;
     $title = 'Invoice ' . $displayInvoiceNo;
     $subTitle = 'Ecommerce / Invoices / ' . $displayInvoiceNo;
 @endphp
@@ -648,7 +648,7 @@
 
                     $customerState = $order->shipping_state ?: ($order->billing_state ?: 'Karnataka');
                     $isIntraState = \App\Services\PricingService::isSameState($customerState, $sellerState);
-                    $resolvedInvoiceNo = \App\Services\Ecommerce\InvoiceNumberService::formatForDisplay($order->invoice_number, (string) $order->order_number);
+                    $resolvedInvoiceNo = $order->display_invoice_number;
                 @endphp
                 <div class="inv-header">
 
@@ -695,19 +695,26 @@
                     </div>
 
                     <div class="inv-title-block">
-                        <div class="inv-word">TAX INVOICE</div>
+                        <div class="inv-word">{{ $order->invoice_heading }}</div>
                         <div class="inv-num">{{ $resolvedInvoiceNo }}</div>
                         <div class="inv-date">
-                            Issued:
-                            {{ optional($order->placed_at)->format('d M Y') ?? $order->created_at->format('d M Y') }}
+                            {{ $order->invoice_number ? 'Issued' : 'Ordered' }}:
+                            {{ $order->invoice_date?->format('d M Y') }}
                         </div>
                         @php
-                            $stClass = $order->payment_status === 'paid' ? 'inv-status-paid'
+                            $stClass = $order->invoice_status_label === 'PAID' ? 'inv-status-paid'
                                 : ($order->payment_status === 'cod' ? 'inv-status-cod' : 'inv-status-unpaid');
                         @endphp
                         <span class="inv-status-pill {{ $stClass }}">
-                            {{ strtoupper($order->payment_status) }}
+                            {{ $order->invoice_status_label }}
                         </span>
+                        @foreach ($order->creditNotes as $creditNote)
+                            <div class="inv-date">
+                                Credit note:
+                                <a href="{{ route('admin.ecommerce.credit-notes.download', $creditNote) }}">{{ $creditNote->credit_note_number }}</a>
+                                (₹{{ number_format((float) $creditNote->amount, 2) }})
+                            </div>
+                        @endforeach
                     </div>
 
                 </div>{{-- /header --}}
@@ -753,7 +760,7 @@
                             <p>Status:
                                 <span class="inv-status-pill {{ $stClass }}"
                                     style="font-size:10px !important; padding:2px 10px !important;">
-                                    {{ strtoupper($order->payment_status) }}
+                                    {{ $order->invoice_status_label }}
                                 </span>
                             </p>
                             <p class="text-muted-sm">Order #: {{ $order->order_number }}</p>

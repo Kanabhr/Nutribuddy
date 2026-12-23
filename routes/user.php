@@ -171,6 +171,7 @@ Route::middleware('auth')->group(function () {
     Route::get('/user/orders/{order}', [UserOrderController::class, 'show'])->name('user.orders.show');
     Route::get('/user/orders/{order}/invoice', [UserInvoiceController::class, 'show'])->name('user.orders.invoice');
     Route::get('/user/orders/{order}/invoice-download', [UserInvoiceController::class, 'download'])->name('user.orders.invoice-download');
+    Route::get('/user/credit-notes/{creditNote}/download', [UserInvoiceController::class, 'creditNote'])->name('user.credit-notes.download');
     Route::patch('/user/orders/{order}/cancel', [UserOrderController::class, 'cancel'])->name('user.orders.cancel');
     Route::post('/user/orders/{order}/returns', [UserReturnController::class, 'store'])->name('user.orders.returns.store');
     Route::post('/user/product-subscriptions/{subscription}/pause', [UserProductSubscriptionController::class, 'pause'])->name('user.product-subscriptions.pause');

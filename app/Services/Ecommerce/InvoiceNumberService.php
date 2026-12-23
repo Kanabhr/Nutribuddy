@@ -6,6 +6,7 @@ use App\Models\Order;
 use App\Models\Setting;
 use Carbon\Carbon;
 use Carbon\CarbonInterface;
+use Illuminate\Support\Facades\DB;
 
 class InvoiceNumberService
 {
@@ -82,23 +83,102 @@ class InvoiceNumberService
     }
 
     /**
+     * Give an order its invoice number once the sale is real: prepaid when paid, COD when dispatched.
+     * Unpaid, abandoned and cancelled orders never use up a number. Safe to call repeatedly.
+     */
+    public function assignIfDue(Order $order): bool
+    {
+        if (! self::isDue($order)) {
+            return false;
+        }
+
+        return DB::transaction(function () use ($order): bool {
+            $issuedAt = now();
+            $number = $this->generateNextInvoiceNumber($issuedAt);
+
+            // Query update: no model events, and it never replaces a number that is already there.
+            $assigned = Order::query()->whereKey($order->getKey())->whereNull('invoice_number')
+                ->update(['invoice_number' => $number, 'invoice_issued_at' => $issuedAt]) === 1;
+
+            if ($assigned) {
+                $order->forceFill(['invoice_number' => $number, 'invoice_issued_at' => $issuedAt])
+                    ->syncOriginalAttributes(['invoice_number', 'invoice_issued_at']);
+            }
+
+            return $assigned;
+        });
+    }
+
+    public static function isDue(Order $order): bool
+    {
+        if (filled($order->invoice_number) || $order->status === 'cancelled') {
+            return false;
+        }
+
+        $isCod = in_array(strtolower((string) $order->payment_method), ['cod', 'cash_on_delivery'], true);
+
+        return $order->payment_status === 'paid'
+            || ($isCod && in_array($order->status, ['shipped', 'delivered'], true));
+    }
+
+    /**
      * Generate the next sequential invoice number (always <= 15 characters).
      * Uses configured invoice_prefix / invoice_next_number if set, otherwise NB/{FY}/{seq}.
      */
     public function generateNextInvoiceNumber(?CarbonInterface $date = null): string
     {
         $prefix = $this->resolvePrefix($date);
-        $nextSeq = $this->resolveStartSequence($prefix, true);
 
-        do {
-            $candidate = $this->buildCandidate($prefix, $nextSeq);
-            if ($candidate === '') {
-                $candidate = $this->buildCandidate('NB/'.$this->getCompactFinancialYear($date).'/', $nextSeq);
-            }
-            $nextSeq++;
-        } while (Order::query()->where('invoice_number', $candidate)->exists());
+        return DB::transaction(function () use ($prefix, $date): string {
+            $last = self::lockSequence($prefix);
+            $nextSeq = max($last + 1, $this->resolveStartSequence($prefix));
 
-        return $candidate;
+            do {
+                $candidate = $this->buildCandidate($prefix, $nextSeq);
+                if ($candidate === '') {
+                    $candidate = $this->buildCandidate('NB/'.$this->getCompactFinancialYear($date).'/', $nextSeq);
+                }
+                $nextSeq++;
+            } while (Order::query()->where('invoice_number', $candidate)->exists());
+
+            self::saveSequence($prefix, $nextSeq - 1);
+
+            return $candidate;
+        });
+    }
+
+    /** Credit notes have their own series, e.g. CN/26-27/0001. */
+    public function generateNextCreditNoteNumber(?CarbonInterface $date = null): string
+    {
+        $prefix = 'CN/'.substr($this->getFinancialYear($date), 2).'/';
+
+        return DB::transaction(function () use ($prefix): string {
+            $next = self::lockSequence($prefix) + 1;
+            self::saveSequence($prefix, $next);
+
+            return $prefix.str_pad((string) $next, 4, '0', STR_PAD_LEFT);
+        });
+    }
+
+    /** Hold the series until the surrounding transaction ends; a rollback gives the number back. */
+    private static function lockSequence(string $prefix): int
+    {
+        // Upsert, not insertOrIgnore: ignoring a duplicate takes a shared lock in MySQL, and two payments
+        // then upgrading it to an exclusive one deadlock each other.
+        if (DB::table('document_sequences')->where('prefix', $prefix)->doesntExist()) {
+            DB::table('document_sequences')->upsert(
+                [['prefix' => $prefix, 'last_number' => 0, 'created_at' => now(), 'updated_at' => now()]],
+                ['prefix'],
+                ['updated_at']
+            );
+        }
+
+        return (int) DB::table('document_sequences')->where('prefix', $prefix)->lockForUpdate()->value('last_number');
+    }
+
+    private static function saveSequence(string $prefix, int $number): void
+    {
+        DB::table('document_sequences')->where('prefix', $prefix)->update(['last_number' => $number, 'updated_at' => now()]);
     }
 
     private function resolvePrefix(?CarbonInterface $date = null): string
@@ -121,15 +201,11 @@ class InvoiceNumberService
         return substr($fy, 2, 2).substr($fy, 5, 2);
     }
 
-    private function resolveStartSequence(string $prefix, bool $lock = false): int
+    private function resolveStartSequence(string $prefix): int
     {
         $query = Order::query()
             ->where('invoice_number', 'like', "{$prefix}%")
             ->orderByRaw('LENGTH(invoice_number) DESC, invoice_number DESC');
-
-        if ($lock) {
-            $query->lockForUpdate();
-        }
 
         $latest = $query->value('invoice_number');
 
@@ -138,9 +214,10 @@ class InvoiceNumberService
             $nextFromDb = ((int) $matches[1]) + 1;
         }
 
+        $nextFromSequence = ((int) DB::table('document_sequences')->where('prefix', $prefix)->value('last_number')) + 1;
         $configuredNext = (int) Setting::get('invoice_next_number', 0);
 
-        return max($nextFromDb, $configuredNext > 0 ? $configuredNext : 1);
+        return max($nextFromDb, $nextFromSequence, $configuredNext > 0 ? $configuredNext : 1);
     }
 
     private function buildCandidate(string $prefix, int $seq): string

@@ -3,8 +3,8 @@
 namespace App\Http\Controllers\Frontend\Account;
 
 use App\Http\Controllers\Controller;
+use App\Models\CreditNote;
 use App\Models\Order;
-use App\Services\Ecommerce\InvoiceNumberService;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -17,8 +17,8 @@ class UserInvoiceController extends Controller
         $type = $request->string('type')->toString();
 
         $orders = Order::where('user_id', $request->user()->id)
-            ->where('status', '!=', 'cancelled')
-            ->with('productSubscription:id,cf_sub_reference,max_cycles')
+            ->whereNotNull('invoice_number')
+            ->with(['productSubscription:id,cf_sub_reference,max_cycles', 'creditNotes'])
             ->when($type === 'subscription', fn ($q) => $q->whereNotNull('product_subscription_id'))
             ->when($type === 'one_time', fn ($q) => $q->whereNull('product_subscription_id'))
             ->latest()
@@ -35,7 +35,7 @@ class UserInvoiceController extends Controller
 
         return view('frontend.account.orders.invoice', [
             'order' => $order,
-            'invoiceNumber' => InvoiceNumberService::formatForDisplay($order->invoice_number, (string) $order->order_number),
+            'invoiceNumber' => $order->display_invoice_number,
         ]);
     }
 
@@ -43,7 +43,7 @@ class UserInvoiceController extends Controller
     {
         $this->authorizeOrder($request, $order);
         $order->load(['items.product', 'items.productVariant', 'payments']);
-        $invoiceNumber = InvoiceNumberService::formatForDisplay($order->invoice_number, (string) $order->order_number);
+        $invoiceNumber = $order->display_invoice_number;
 
         if ($request->boolean('print')) {
             return response()->view('pdf.invoices.order', [
@@ -52,7 +52,7 @@ class UserInvoiceController extends Controller
             ]);
         }
 
-        $filename = str_replace(['/', '\\'], '-', $invoiceNumber) . '.pdf';
+        $filename = str_replace(['/', '\\'], '-', $order->invoice_number ? $invoiceNumber : 'Proforma-'.$order->order_number).'.pdf';
 
         return Pdf::loadView('pdf.invoices.order', [
             'order' => $order,
@@ -66,7 +66,7 @@ class UserInvoiceController extends Controller
         $order->load(['items', 'payments']);
 
         return response()->json([
-            'invoice_number' => InvoiceNumberService::formatForDisplay($order->invoice_number, (string) $order->order_number),
+            'invoice_number' => $order->display_invoice_number,
             'order' => $order,
             'billing' => [
                 'name' => $order->customer_name,
@@ -99,6 +99,15 @@ class UserInvoiceController extends Controller
                 'grand_total' => $order->grand_total,
             ],
         ]);
+    }
+
+    public function creditNote(Request $request, CreditNote $creditNote)
+    {
+        $this->authorizeOrder($request, $creditNote->order);
+
+        return Pdf::loadView('pdf.invoices.credit-note', ['creditNote' => $creditNote, 'order' => $creditNote->order])
+            ->setPaper('a4')
+            ->download(str_replace('/', '-', $creditNote->credit_note_number).'.pdf');
     }
 
     private function authorizeOrder(Request $request, Order $order): void

@@ -4,9 +4,9 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     @php
-        $resolvedInvoiceNo = \App\Services\Ecommerce\InvoiceNumberService::formatForDisplay($invoiceNumber ?? $order->invoice_number, (string) $order->order_number);
+        $resolvedInvoiceNo = $order->display_invoice_number;
     @endphp
-    <title>Tax Invoice {{ $resolvedInvoiceNo }}</title>
+    <title>{{ ucwords(strtolower($order->invoice_heading)) }} {{ $resolvedInvoiceNo }}</title>
     <style>
         @page { margin: 18px 20px; }
         * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -421,7 +421,7 @@
     $totalTaxable = collect($taxSummary)->sum('taxable_value');
     $totalTax = collect($taxSummary)->sum('tax_amount');
 
-    $stBadgeClass = $order->payment_status === 'paid' ? 'status-paid'
+    $stBadgeClass = $order->invoice_status_label === 'PAID' ? 'status-paid'
         : ($order->payment_status === 'cod' ? 'status-cod' : 'status-unpaid');
 @endphp
 
@@ -477,15 +477,18 @@
                     </div>
                 </td>
                 <td style="width: 42%; vertical-align: top;" class="invoice-title-block">
-                    <div class="inv-heading">TAX INVOICE</div>
-                    <div class="inv-sub">Original For Recipient</div>
+                    <div class="inv-heading"@if (! $order->invoice_number) style="font-size: 17px;"@endif>{{ $order->invoice_heading }}</div>
+                    <div class="inv-sub">{{ $order->invoice_number ? 'Original For Recipient' : 'Not A Tax Invoice' }}</div>
                     <div class="inv-meta-line">Invoice #: <strong>{{ $resolvedInvoiceNo }}</strong></div>
-                    <div class="inv-meta-line">Invoice Date: <strong>{{ optional($order->placed_at)->format('d M Y') ?? $order->created_at->format('d M Y') }}</strong></div>
+                    <div class="inv-meta-line">{{ $order->invoice_number ? 'Invoice Date' : 'Order Date' }}: <strong>{{ $order->invoice_date?->format('d M Y') }}</strong></div>
                     <div class="inv-meta-line">Place of Supply: <strong>{{ $customerState }} ({{ $isIntraState ? 'Intra-State' : 'Inter-State' }})</strong></div>
                     <div class="inv-meta-line">Payment Method: <strong>{{ strtoupper($order->payment_method) }}</strong></div>
                     <span class="status-badge {{ $stBadgeClass }}">
-                        {{ strtoupper($order->payment_status) }}
+                        {{ $order->invoice_status_label }}
                     </span>
+                    @foreach ($order->creditNotes as $creditNote)
+                        <div class="inv-meta-line">Credit Note: <strong>{{ $creditNote->credit_note_number }}</strong> (₹{{ number_format((float) $creditNote->amount, 2) }})</div>
+                    @endforeach
                 </td>
             </tr>
         </table>
@@ -792,7 +795,7 @@
             @if(!empty($footerContacts))
                 <p>{{ implode(' | ', $footerContacts) }}</p>
             @endif
-            <p style="margin-top: 8px;">This is a computer-generated tax invoice and does not require a physical signature.</p>
+            <p style="margin-top: 8px;">This is a computer-generated {{ strtolower($order->invoice_heading) }} and does not require a physical signature.</p>
         </div>
 
     </div>

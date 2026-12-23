@@ -355,7 +355,6 @@ class OrderPlacementService
 
             $order = Order::create([
                 'order_number' => $lockedIntent->gateway_order_ref ?: $this->generateOrderNumber(),
-                'invoice_number' => $this->invoiceNumberService->generateNextInvoiceNumber(),
                 'checkout_token' => $lockedIntent->uuid,
                 'user_id' => $user->id,
                 'coupon_id' => $coupon?->id,
@@ -559,7 +558,6 @@ class OrderPlacementService
 
         return Order::create([
             'order_number' => $this->generateOrderNumber(),
-            'invoice_number' => $this->invoiceNumberService->generateNextInvoiceNumber(),
             'checkout_token' => $checkoutToken,
             'user_id' => $user->id,
             'coupon_id' => $coupon?->id,

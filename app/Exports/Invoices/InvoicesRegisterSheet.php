@@ -4,7 +4,6 @@ namespace App\Exports\Invoices;
 
 use App\Models\Order;
 use App\Services\Ecommerce\InvoiceCompanyProfile;
-use App\Services\Ecommerce\InvoiceNumberService;
 use App\Services\PricingService;
 use Illuminate\Support\Collection;
 use Maatwebsite\Excel\Concerns\FromArray;
@@ -44,8 +43,8 @@ class InvoicesRegisterSheet implements FromArray, ShouldAutoSize, WithStyles, Wi
 
         foreach ($this->orders as $order) {
             /** @var Order $order */
-            $invoiceNumber = InvoiceNumberService::formatForDisplay($order->invoice_number, (string) $order->order_number);
-            $invoiceDate = optional($order->placed_at ?? $order->created_at)->format('Y-m-d');
+            $invoiceNumber = $order->display_invoice_number;
+            $invoiceDate = $order->invoice_date?->format('Y-m-d');
             $invoiceValue = number_format((float) $order->grand_total, 2, '.', '');
             $customerName = $order->customer_name ?: ($order->shipping_name ?: 'N/A');
 
@@ -60,6 +59,15 @@ class InvoicesRegisterSheet implements FromArray, ShouldAutoSize, WithStyles, Wi
             $customerAddress = ! empty($addressParts) ? implode(', ', $addressParts) : 'N/A';
             $customerGst = $order->customer_gstin ?: ($order->user?->gstin ?: 'URP');
             $placeOfSupply = $order->shipping_state ?: ($order->billing_state ?: 'India');
+
+            if ($order->is_void_invoice) {
+                $rows[] = [
+                    $invoiceNumber, $invoiceDate, '0.00', '', 'Cancelled invoice (order #'.$order->order_number.')', '', 0,
+                    '0.00', '0%', '0.00', '0.00', '0.00', '0.00', $customerName, $customerAddress, $customerGst, $placeOfSupply,
+                ];
+
+                continue;
+            }
 
             // Determine Interstate vs Intrastate tax split
             if ((float) $order->igst_total > 0) {

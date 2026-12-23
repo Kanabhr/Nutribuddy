@@ -8,6 +8,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use App\Services\Ecommerce\InvoiceNumberService;
+use Carbon\CarbonInterface;
 
 class Order extends Model
 {
@@ -16,6 +17,7 @@ class Order extends Model
     protected $fillable = [
         'order_number',
         'invoice_number',
+        'invoice_issued_at',
         'checkout_token',
         'user_id',
         'product_subscription_id',
@@ -86,6 +88,7 @@ class Order extends Model
             'shipping_total' => 'decimal:2',
             'grand_total' => 'decimal:2',
             'pricing_snapshot' => 'array',
+            'invoice_issued_at' => 'datetime',
             'placed_at' => 'datetime',
             'cancelled_at' => 'datetime',
             'cod_verified_at' => 'datetime',
@@ -156,9 +159,47 @@ class Order extends Model
         return $this->hasMany(OrderStatusHistory::class)->latest();
     }
 
+    public function creditNotes(): HasMany
+    {
+        return $this->hasMany(CreditNote::class)->orderBy('id');
+    }
+
     public function getDisplayInvoiceNumberAttribute(): string
     {
-        return InvoiceNumberService::formatForDisplay($this->invoice_number, (string) $this->order_number);
+        return filled($this->invoice_number) ? InvoiceNumberService::clamp($this->invoice_number) : 'Not issued yet';
+    }
+
+    /** Until a number is issued the document is only a proforma, not a tax invoice. */
+    public function getInvoiceHeadingAttribute(): string
+    {
+        return filled($this->invoice_number) ? 'TAX INVOICE' : 'PROFORMA INVOICE';
+    }
+
+    /** Orders numbered before issue dates were stored keep showing their order date. */
+    public function getInvoiceDateAttribute(): ?CarbonInterface
+    {
+        return $this->invoice_issued_at ?? $this->placed_at ?? $this->created_at;
+    }
+
+    /** Status printed on invoices: follows refunds, returns and cancellations, not only the payment. */
+    public function getInvoiceStatusLabelAttribute(): string
+    {
+        $payment = strtolower((string) $this->payment_status);
+
+        return match (true) {
+            $payment === 'refunded' => 'REFUNDED',
+            $payment === 'partially_refunded' => 'PARTIALLY REFUNDED',
+            $payment === 'paid' && in_array($this->status, ['returned', 'cancelled'], true) => 'REFUND PENDING',
+            $this->status === 'cancelled' => 'CANCELLED',
+            default => strtoupper(str_replace('_', ' ', $payment)),
+        };
+    }
+
+    /** Numbered but cancelled before any money came in, so no sale took place. */
+    public function getIsVoidInvoiceAttribute(): bool
+    {
+        return $this->status === 'cancelled'
+            && ! in_array(strtolower((string) $this->payment_status), ['paid', 'refunded', 'partially_refunded'], true);
     }
 
     public function getTransactionIdAttribute(): ?string

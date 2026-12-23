@@ -12,6 +12,7 @@ use App\Models\NotificationTemplate;
 use App\Models\Nutrition\QuestionnaireQuestion;
 use App\Models\Order;
 use App\Models\OrderItem;
+use App\Models\Payment;
 use App\Models\Product;
 use App\Models\ProductComboItem;
 use App\Models\ProductSubscriptionPlan;
@@ -22,6 +23,7 @@ use App\Models\TaxRate;
 use App\Models\User;
 use App\Observers\OrderItemObserver;
 use App\Observers\OrderObserver;
+use App\Observers\RefundPaymentObserver;
 use App\Services\Notifications\NotificationConfigService;
 use App\Services\Payments\CashfreePaymentService;
 use App\Support\StorefrontCache;
@@ -72,6 +74,7 @@ class AppServiceProvider extends ServiceProvider
 
         Order::observe(OrderObserver::class);
         OrderItem::observe(OrderItemObserver::class);
+        Payment::observe(RefundPaymentObserver::class);
 
         try {
             app(NotificationConfigService::class)->applyRuntimeOverrides();

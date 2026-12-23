@@ -88,11 +88,9 @@ class ProductSubscriptionFulfillmentService
                 ->calculateSubscriptionCharge($product, $chargedAmount, $address['state'] ?? null, true);
 
             $orderNumber = 'ORD-SUB-' . strtoupper(Str::random(8));
-            $invoiceNumber = $this->invoiceNumberService->generateNextInvoiceNumber();
 
             $order = Order::create([
                 'order_number' => $orderNumber,
-                'invoice_number' => $invoiceNumber,
                 'checkout_token' => 'SUB_' . Str::random(24),
                 'user_id' => $user->id,
                 'product_subscription_id' => $lockedSubscription->id,

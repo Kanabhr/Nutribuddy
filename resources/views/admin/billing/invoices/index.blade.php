@@ -11,7 +11,7 @@
             <form action="{{ route('admin.ecommerce.invoices.index') }}" method="GET" class="d-flex gap-2 flex-wrap justify-content-end align-items-center">
                 <input type="text" name="search" class="form-control form-control-sm w-auto" placeholder="Order #, Name..." value="{{ request('search') }}">
                 <select name="product_id" class="form-select form-select-sm w-auto"><option value="">All products / plans</option>@foreach($products as $product)<option value="{{ $product->id }}" @selected((string) request('product_id') === (string) $product->id)>{{ $product->name }}</option>@endforeach</select>
-                <select name="payment_status" class="form-select form-select-sm w-auto"><option value="">All payments</option>@foreach(['paid', 'pending', 'failed', 'refunded'] as $status)<option value="{{ $status }}" @selected(request('payment_status') === $status)>{{ ucfirst($status) }}</option>@endforeach</select>
+                <select name="payment_status" class="form-select form-select-sm w-auto"><option value="">All payments</option>@foreach(['paid', 'pending', 'failed', 'refunded', 'partially_refunded'] as $status)<option value="{{ $status }}" @selected(request('payment_status') === $status)>{{ ucfirst(str_replace('_', ' ', $status)) }}</option>@endforeach</select>
                 <div class="d-inline-flex align-items-center gap-1">
                     <span class="text-xs text-secondary-light">From:</span>
                     <input type="date" name="from_date" class="form-control form-control-sm w-auto" value="{{ request('from_date', $fromDate ?? '') }}" title="From Date">
@@ -52,7 +52,7 @@
                                 <td>
                                     <a href="{{ route('admin.ecommerce.invoices.show', $order) }}" class="text-primary-600 fw-bold">{{ $order->display_invoice_number }}</a>
                                 </td>
-                                <td>{{ optional($order->placed_at)->format('d M Y') ?? $order->created_at->format('d M Y') }}</td>
+                                <td>{{ $order->invoice_date?->format('d M Y') }}</td>
                                 <td>
                                     <div class="d-flex align-items-center">
                                         <div class="flex-grow-1">
@@ -64,9 +64,14 @@
                                 <td><a href="{{ route('admin.ecommerce.orders.show', $order) }}" class="text-primary-600 fw-bold">#{{ $order->order_number }}</a></td>
                                 <td>₹{{ number_format($order->grand_total, 2) }}</td>
                                 <td>
-                                    <span class="badge {{ $order->payment_status === 'paid' ? 'bg-success-100 text-success-600' : 'bg-warning-100 text-warning-600' }}">
-                                        {{ strtoupper($order->payment_status) }}
+                                    <span class="badge {{ $order->invoice_status_label === 'PAID' ? 'bg-success-100 text-success-600' : 'bg-warning-100 text-warning-600' }}">
+                                        {{ $order->invoice_status_label }}
                                     </span>
+                                    @foreach ($order->creditNotes as $creditNote)
+                                        <div class="text-xs mt-1">
+                                            <a href="{{ route('admin.ecommerce.credit-notes.download', $creditNote) }}" class="text-primary-600" title="Download credit note">{{ $creditNote->credit_note_number }}</a>
+                                        </div>
+                                    @endforeach
                                 </td>
                                 <td>
                                     <div class="d-flex align-items-center gap-2">

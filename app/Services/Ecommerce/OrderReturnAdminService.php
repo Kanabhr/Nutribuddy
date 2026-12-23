@@ -198,6 +198,10 @@ class OrderReturnAdminService
 
                 if ($newStatus === 'refund_processed') {
                     $refundService->initiateForReturn($lockedReturn, $adminId, $remark);
+                    // A COD refund with its UTR on file has already been sent, so the order is refunded now.
+                    if (strtolower((string) $order->payment_method) === 'cod' && filled($lockedReturn->refund_arn)) {
+                        $this->recordManualRefund($lockedReturn, $order, $adminId, $actorName);
+                    }
                 } elseif ($newStatus === 'completed') {
                     $this->handleManualCompletion($lockedReturn, $order, $adminId, $actorName);
                 }
@@ -358,8 +362,6 @@ class OrderReturnAdminService
 
     private function handleManualCompletion(OrderReturn $orderReturn, Order $order, int $adminId, string $actorName): void
     {
-        $provider = strtolower((string) $order->payment_method);
-
         $orderReturn->forceFill([
             'gateway_refund_status' => 'completed',
             'refund_initiated_at' => $orderReturn->refund_initiated_at ?? now(),
@@ -367,6 +369,14 @@ class OrderReturnAdminService
             'refund_initiated_by' => $orderReturn->refund_initiated_by ?? $adminId,
             'refund_failure_reason' => null,
         ])->save();
+
+        $this->recordManualRefund($orderReturn, $order, $adminId, $actorName);
+    }
+
+    /** Record the settled refund payment and move the order to refunded / partially refunded. Safe to repeat. */
+    private function recordManualRefund(OrderReturn $orderReturn, Order $order, int $adminId, string $actorName): void
+    {
+        $provider = strtolower((string) $order->payment_method);
 
         $refundPayment = Payment::query()
             ->where('order_return_id', $orderReturn->id)

@@ -9,14 +9,17 @@ class InvoicesSummaryExport implements WithMultipleSheets
 {
     public function __construct(
         private readonly Collection $orders,
-        private readonly array $filters = []
+        private readonly array $filters = [],
+        private readonly ?Collection $creditNotes = null
     ) {}
 
     public function sheets(): array
     {
         return [
-            new InvoicesSummarySheet($this->orders, $this->filters),
+            // Cancelled-before-payment invoices stay in the register at zero value but are not sales.
+            new InvoicesSummarySheet($this->orders->reject(fn ($order) => $order->is_void_invoice)->values(), $this->filters),
             new InvoicesRegisterSheet($this->orders),
+            new CreditNotesSheet($this->creditNotes ?? collect()),
         ];
     }
 }

@@ -42,7 +42,8 @@ class InvoiceCompanyProfile
         }
 
         $companyGst = strtoupper(trim((string) Setting::get('gst_number', '')));
-        $companyPan = strtoupper(trim((string) Setting::get('pan_number', '')));
+        // A GSTIN contains its holder's PAN, so invoices can never show two different PANs.
+        $companyPan = self::panFromGstin($companyGst) ?? strtoupper(trim((string) Setting::get('pan_number', '')));
         $companyCin = strtoupper(trim((string) Setting::get('cin_number', '')));
 
         $sellerState = (string) (Setting::get('store_state')
@@ -61,6 +62,15 @@ class InvoiceCompanyProfile
             'logoUrl' => self::logoUrl(),
             'logoBase64' => self::logoBase64(),
         ];
+    }
+
+    public const GSTIN_PATTERN = '/^\d{2}([A-Z]{5}\d{4}[A-Z])[1-9A-Z]Z[0-9A-Z]$/';
+
+    public const PAN_PATTERN = '/^[A-Z]{5}\d{4}[A-Z]$/';
+
+    public static function panFromGstin(?string $gstin): ?string
+    {
+        return preg_match(self::GSTIN_PATTERN, strtoupper(trim((string) $gstin)), $match) ? $match[1] : null;
     }
 
     public static function logoUrl(): string

@@ -65,7 +65,7 @@
                                         {{ $order->display_invoice_number }}
                                     </a>
                                 </td>
-                                <td>{{ optional($order->placed_at)->format('d/m/Y') ?? $order->created_at->format('d/m/Y') }}</td>
+                                <td>{{ $order->invoice_date?->format('d/m/Y') }}</td>
                                 <td>
                                     #{{ $order->order_number }}
                                     @if ($order->product_subscription_id)
@@ -78,9 +78,12 @@
                                 </td>
                                 <td><strong>₹{{ number_format($order->grand_total, 2) }}</strong></td>
                                 <td>
-                                    <span class="status-badge {{ $order->payment_status === 'paid' ? 's-delivered' : 's-pending' }}">
-                                        {{ strtoupper($order->payment_status) }}
+                                    <span class="status-badge {{ $order->invoice_status_label === 'PAID' ? 's-delivered' : 's-pending' }}">
+                                        {{ $order->invoice_status_label }}
                                     </span>
+                                    @foreach ($order->creditNotes as $creditNote)
+                                        <div><a href="{{ route('user.credit-notes.download', $creditNote) }}" style="font-size:0.75rem;">Credit note {{ $creditNote->credit_note_number }}</a></div>
+                                    @endforeach
                                 </td>
                                 <td>
                                     <div style="display: flex; gap: 8px;">
@@ -100,7 +103,7 @@
                                 <td colspan="6" style="text-align: center; padding: 60px 20px;">
                                     <div style="font-size: 3rem; margin-bottom: 15px;">📑</div>
                                     <h3 style="color: var(--dk);">No Invoices Yet</h3>
-                                    <p style="color: var(--muted);">Once you place an order, your official invoices will appear here.</p>
+                                    <p style="color: var(--muted);">Your invoice appears here once an online order is paid or a COD order is shipped.</p>
                                 </td>
                             </tr>
                         @endforelse
@@ -120,17 +123,20 @@
                                     </a>
                                 </div>
                                 <div class="m-date">
-                                    Order #{{ $order->order_number }} · {{ optional($order->placed_at)->format('d/m/Y') ?? $order->created_at->format('d/m/Y') }}
+                                    Order #{{ $order->order_number }} · {{ $order->invoice_date?->format('d/m/Y') }}
                                 </div>
                             </div>
-                            <span class="status-badge {{ $order->payment_status === 'paid' ? 's-delivered' : 's-pending' }}">
-                                {{ strtoupper($order->payment_status) }}
+                            <span class="status-badge {{ $order->invoice_status_label === 'PAID' ? 's-delivered' : 's-pending' }}">
+                                {{ $order->invoice_status_label }}
                             </span>
                         </div>
                         <div class="m-card-mid">
                             <div class="m-amount">₹{{ number_format($order->grand_total, 2) }}</div>
                             <small style="color:var(--muted);font-size:.73rem">{{ strtoupper($order->payment_method ?? 'COD') }}</small>
                         </div>
+                        @foreach ($order->creditNotes as $creditNote)
+                            <div><a href="{{ route('user.credit-notes.download', $creditNote) }}" style="font-size:0.75rem;">Credit note {{ $creditNote->credit_note_number }}</a></div>
+                        @endforeach
                         <div class="m-card-actions">
                             <a href="{{ route('user.orders.invoice-page', $order) }}" class="act-btn act-view" style="flex:1; justify-content:center; text-decoration:none; display:inline-flex; align-items:center; gap:5px;">
                                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
@@ -146,7 +152,7 @@
                     <div style="text-align: center; padding: 40px 20px; background: #fff; border-radius: 16px; border: 2px dashed var(--border);">
                         <div style="font-size: 2.5rem; margin-bottom: 12px;">📑</div>
                         <h4 style="color: var(--dk); margin-bottom: 6px;">No Invoices Yet</h4>
-                        <p style="color: var(--muted); font-size: 0.85rem; margin: 0;">Once you place an order, your official invoices will appear here.</p>
+                        <p style="color: var(--muted); font-size: 0.85rem; margin: 0;">Your invoice appears here once an online order is paid or a COD order is shipped.</p>
                     </div>
                 @endforelse
             </div>
