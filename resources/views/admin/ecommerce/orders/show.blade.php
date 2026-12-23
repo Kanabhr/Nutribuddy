@@ -445,11 +445,12 @@
                     $receivedOrderAmount = \App\Services\Ecommerce\OrderReturnService::receivedAmountForOrder($order);
                     $allocatedRefunds = \App\Services\Ecommerce\OrderReturnService::allocatedRefundAmountForOrder($order);
                     $remainingOrderRefundable = round(max(0.0, $receivedOrderAmount - $allocatedRefunds), 2);
+                    $directRefundBlockReason = \App\Services\Ecommerce\OrderReturnService::directRefundBlockReason($order);
                     $hasInFlightRefund = $order->payments->contains(fn ($p) => ($p->transaction_type ?? '') === 'refund' && in_array($p->status, ['initiated', 'processing'], true));
                 @endphp
                 @if (in_array($orderProvider, ['cashfree', 'razorpay'], true)
                     && in_array($order->payment_status, ['paid', 'partially_refunded'], true)
-                    && in_array($order->status, ['cancelled', 'returned'], true)
+                    && $directRefundBlockReason === null
                     && $remainingOrderRefundable > 0
                     && ! $hasInFlightRefund
                     && auth('admin')->user()?->can('manage orders'))
@@ -483,6 +484,9 @@
                         </div>
                     </div>
                 @elseif ($order->refundApiLogs->isNotEmpty())
+                    @if ($order->status === 'returned' && $directRefundBlockReason)
+                        <div class="alert alert-info text-sm mb-0">{{ $directRefundBlockReason }}</div>
+                    @endif
                     <div class="card border-0 radius-12">
                         <div class="card-body p-16 d-flex justify-content-between align-items-center">
                             <span class="text-sm fw-semibold">{{ $order->refundApiLogs->count() }} Refund API Log(s)</span>

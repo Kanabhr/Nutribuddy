@@ -113,6 +113,34 @@ class OrderReturnService
         return $fallbackTotal > 0 ? round(min($remainingRefundable, $fallbackTotal), 2) : $remainingRefundable;
     }
 
+    /**
+     * NB-001: a direct order refund pays out everything still refundable, so it is only for orders where the
+     * customer keeps nothing. A partial return must go through the return, with its cap and second approval.
+     */
+    public static function directRefundBlockReason(Order $order): ?string
+    {
+        if ($order->status === 'cancelled') {
+            return null;
+        }
+
+        if ($order->status !== 'returned') {
+            return 'Direct refunds are only for cancelled or fully returned orders. Refund a delivered order through its return request.';
+        }
+
+        $returns = $order->returns()->with('items')->get();
+        if ($returns->isEmpty()) {
+            return null;
+        }
+
+        $orderedQty = (int) $order->items()->sum('quantity');
+        $returnedQty = (int) $returns->whereIn('status', OrderFlow::ACTIVE_RETURN_STATUSES)
+            ->sum(fn (OrderReturn $return): int => (int) $return->items->sum('quantity'));
+
+        return $returnedQty < $orderedQty
+            ? "Only {$returnedQty} of {$orderedQty} items were returned. Refund them through the return request; a higher amount needs a reason and a second admin's approval there."
+            : null;
+    }
+
     public static function hasApprovedRefundOverride(OrderReturn $orderReturn): bool
     {
         return $orderReturn->refund_override_approved_by !== null

@@ -15,9 +15,11 @@ use App\Models\Product;
 use App\Models\Setting;
 use App\Models\TaxRate;
 use App\Models\User;
+use App\Services\Ecommerce\OrderReturnService;
 use App\Services\PricingService;
 use Illuminate\Foundation\Http\Middleware\ValidateCsrfToken;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Queue;
 use Spatie\Permission\Models\Permission;
 use Spatie\Permission\Models\Role;
 use Tests\TestCase;
@@ -271,5 +273,75 @@ class Nb001Nb002FinancialFixesTest extends TestCase
         Setting::set('free_shipping_threshold_basis', 'subtotal');
         $subtotalResult = app(PricingService::class)->calculate(collect([$midItem]), $coupon);
         $this->assertSame(0.0, (float) $subtotalResult['shipping_total']);
+    }
+
+    public function test_nb001_rest_of_a_partially_returned_order_cannot_be_refunded_from_the_order_page(): void
+    {
+        Queue::fake();
+        $admin = $this->createAdminWithOrderPermission();
+        [$order, $orderReturn] = $this->createPartialReturnOrderAndReturn();
+        $refunded = fn (): float => (float) Payment::where('order_id', $order->id)->where('transaction_type', 'refund')->sum('amount');
+        $directRefund = fn () => $this->actingAs($admin, 'admin')
+            ->post(route('admin.ecommerce.orders.refund', $order), ['refund_amount' => 576.50]);
+
+        $this->actingAs($admin, 'admin')->put(route('admin.ecommerce.order-returns.update', $orderReturn), [
+            'status' => 'refund_processed', 'refund_amount' => 576.50,
+        ])->assertSessionHasNoErrors();
+
+        $directRefund()->assertSessionHas('error');
+        $order->update(['status' => 'returned']);
+        $directRefund()->assertSessionHas('error');
+        $this->assertSame(576.50, $refunded());
+
+        $this->get(route('admin.ecommerce.orders.show', $order))->assertOk()
+            ->assertDontSee(route('admin.ecommerce.orders.refund', $order), false)
+            ->assertSee('Only 1 of 2 items were returned');
+
+        // A rejected return does not open a direct refund either.
+        $orderReturn->update(['status' => 'rejected']);
+        $this->assertNotNull(OrderReturnService::directRefundBlockReason($order->fresh()));
+    }
+
+    public function test_nb001_direct_refund_still_works_for_cancelled_and_fully_returned_orders(): void
+    {
+        Queue::fake();
+        $admin = $this->createAdminWithOrderPermission();
+        [$order, $orderReturn] = $this->createPartialReturnOrderAndReturn();
+
+        $order->update(['status' => 'returned']);
+        $orderReturn->items()->update(['quantity' => 2]);
+        $this->assertNull(OrderReturnService::directRefundBlockReason($order->fresh()));
+
+        $orderReturn->items()->delete();
+        $orderReturn->delete();
+        $order->update(['status' => 'cancelled']);
+        $this->actingAs($admin, 'admin')
+            ->post(route('admin.ecommerce.orders.refund', $order), ['refund_amount' => 1153])
+            ->assertSessionHas('success');
+        $this->assertDatabaseHas('payments', ['order_id' => $order->id, 'transaction_type' => 'refund', 'amount' => 1153]);
+    }
+
+    public function test_nb001_old_failed_refund_above_the_cap_cannot_be_retried_without_approval(): void
+    {
+        Queue::fake();
+        $admin = $this->createAdminWithOrderPermission();
+        $secondAdmin = $this->createAdminWithOrderPermission();
+        [$order, $orderReturn] = $this->createPartialReturnOrderAndReturn();
+        $orderReturn->update(['status' => 'refund_processed']);
+        $payment = Payment::create([
+            'order_id' => $order->id, 'order_return_id' => $orderReturn->id, 'provider' => 'cashfree',
+            'transaction_type' => 'refund', 'status' => 'failed', 'currency' => 'INR', 'amount' => 1153,
+        ]);
+        $retry = fn () => $this->actingAs($admin, 'admin')->post(route('admin.ecommerce.refund-logs.retry', $payment));
+
+        $retry();
+        $this->assertSame('failed', $payment->fresh()->status);
+
+        $orderReturn->forceFill([
+            'refund_amount' => 1153, 'refund_override_amount' => 1153, 'refund_override_reason' => 'Approved goodwill',
+            'refund_override_requested_by' => $admin->id, 'refund_override_approved_by' => $secondAdmin->id,
+        ])->save();
+        $retry();
+        $this->assertSame('initiated', $payment->fresh()->status);
     }
 }

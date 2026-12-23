@@ -350,6 +350,10 @@ class RefundProcessingService
                 ]);
             }
 
+            if ($blockReason = OrderReturnService::directRefundBlockReason($lockedOrder)) {
+                throw ValidationException::withMessages(['refund' => [$blockReason]]);
+            }
+
             $existingInFlight = Payment::query()
                 ->where('order_id', $lockedOrder->id)
                 ->where('transaction_type', 'refund')
@@ -485,6 +489,16 @@ class RefundProcessingService
 
             if ($locked->status === 'refunded' || $locked->status === 'processing') {
                 throw ValidationException::withMessages(['refund' => ['Refund is already '.$locked->status.'. Use Sync Status instead.']]);
+            }
+
+            // A refund that failed before the cap existed must not be re-sent above it.
+            if ($locked->orderReturn) {
+                $cap = OrderReturnService::returnedItemsCapForReturn($locked->orderReturn);
+                $approved = OrderReturnService::hasApprovedRefundOverride($locked->orderReturn)
+                    && (float) $locked->amount <= (float) $locked->orderReturn->refund_override_amount + 0.01;
+                if ((float) $locked->amount > $cap + 0.01 && ! $approved) {
+                    throw ValidationException::withMessages(['refund' => ['This refund (INR '.number_format((float) $locked->amount, 2).') is above the returned items value (INR '.number_format($cap, 2).'). Save the correct amount on the return to send a new refund.']]);
+                }
             }
 
             $newMerchantRefundId = $this->generateMerchantRefundId((int) $locked->order_id, $locked->order_return_id);
