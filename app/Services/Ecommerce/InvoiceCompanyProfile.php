@@ -3,10 +3,16 @@
 namespace App\Services\Ecommerce;
 
 use App\Models\Setting;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Storage;
 
 class InvoiceCompanyProfile
 {
+    /** About three times the largest size the logo is printed at, so it stays sharp. */
+    private const PDF_LOGO_MAX_WIDTH = 660;
+
+    private const PDF_LOGO_MAX_HEIGHT = 330;
+
     /**
      * Resolve seller/company identity, contact info, GST/PAN/CIN, and logo paths for all invoices.
      *
@@ -110,13 +116,42 @@ class InvoiceCompanyProfile
 
         foreach ($candidates as $fullPath) {
             if ($fullPath && file_exists($fullPath)) {
-                $mime = mime_content_type($fullPath) ?: 'image/png';
-
-                return 'data:'.$mime.';base64,'.base64_encode((string) file_get_contents($fullPath));
+                return self::pdfLogoUri($fullPath);
             }
         }
 
         return null;
+    }
+
+    /**
+     * DomPDF redraws a transparent PNG pixel by pixel, so a full-size logo can use up PHP's memory limit.
+     * Embed a copy sized for print instead. The copy is cached until the logo file changes.
+     */
+    private static function pdfLogoUri(string $path): string
+    {
+        $key = 'invoice-logo:'.md5($path.'|'.filemtime($path).'|'.filesize($path));
+
+        return Cache::remember($key, now()->addMonth(), function () use ($path): string {
+            $mime = mime_content_type($path) ?: 'image/png';
+            $data = (string) file_get_contents($path);
+            $size = @getimagesizefromstring($data);
+            $scale = $size ? min(1, self::PDF_LOGO_MAX_WIDTH / $size[0], self::PDF_LOGO_MAX_HEIGHT / $size[1]) : 1;
+
+            if ($scale < 1 && function_exists('imagecreatefromstring') && ($source = @imagecreatefromstring($data))) {
+                $width = max(1, (int) round($size[0] * $scale));
+                $height = max(1, (int) round($size[1] * $scale));
+                $copy = imagecreatetruecolor($width, $height);
+                imagealphablending($copy, false);
+                imagesavealpha($copy, true);
+                imagecopyresampled($copy, $source, 0, 0, 0, 0, $width, $height, $size[0], $size[1]);
+                ob_start();
+                imagepng($copy);
+                $data = (string) ob_get_clean();
+                $mime = 'image/png';
+            }
+
+            return 'data:'.$mime.';base64,'.base64_encode($data);
+        });
     }
 
     /**

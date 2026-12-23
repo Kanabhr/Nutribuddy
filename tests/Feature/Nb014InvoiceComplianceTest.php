@@ -295,4 +295,14 @@ class Nb014InvoiceComplianceTest extends TestCase
         $this->artisan('invoices:audit', ['--fix' => true])->expectsOutputToContain('are correct')->assertSuccessful();
         $this->assertSame(1, CreditNote::count());
     }
+
+    public function test_pdf_logo_is_a_small_copy_so_downloads_do_not_run_out_of_memory(): void
+    {
+        $uri = InvoiceCompanyProfile::logoBase64();
+        $size = getimagesizefromstring(base64_decode(substr((string) $uri, strpos((string) $uri, ',') + 1)));
+
+        $this->assertNotFalse($size);
+        $this->assertLessThanOrEqual(660, $size[0]);
+        $this->assertLessThanOrEqual(330, $size[1]);
+    }
 }
