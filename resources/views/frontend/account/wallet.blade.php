@@ -416,6 +416,9 @@
             </div>
 
             <!-- HOW IT WORKS -->
+            @php
+                $policy = $loyaltyPolicy ?? \App\Services\Loyalty\CoinRewardCalculator::policy();
+            @endphp
             <div class="box" style="margin-top: 30px; background: #fcfdfe;">
                 <div class="box-head">
                     <h3>💡 How NB Coins Work?</h3>
@@ -423,18 +426,21 @@
                 <div class="info-grid">
                     <div class="info-item">
                         <h4>🛍️ Earn</h4>
-                        <p>Earn coins on every purchase! Look for the "NB Coins" badge on product pages to see how many
-                            you'll get automatically after your order is confirmed.</p>
+                        <p>Earn <strong>{{ rtrim(rtrim(number_format($policy['earn_percent'], 2), '0'), '.') }}%</strong> of the pre-GST product value (excluding shipping &amp; COD fee) on every paid order. Coins stay pending for <strong>{{ $policy['return_window_days'] }} {{ \Illuminate\Support\Str::plural('day', $policy['return_window_days']) }}</strong> after delivery.</p>
                     </div>
                     <div class="info-item">
                         <h4>✨ Redeem</h4>
-                        <p>Use your coins at checkout to get instant discounts. <strong>10 coins = ₹1</strong> off your
-                            total amount. Just move the slider at checkout!</p>
+                        <p>Use your available coins automatically at checkout for instant discounts. <strong>{{ $policy['conversion_rate'] }} {{ \Illuminate\Support\Str::plural('coin', $policy['conversion_rate']) }} = ₹1</strong> off your order.</p>
                     </div>
                     <div class="info-item">
-                        <h4>🛡️ Limits</h4>
-                        <p>You can redeem coins for up to <strong>30%</strong> of your total order value. The more you shop,
-                            the more you save on NutriBuddy!</p>
+                        <h4>🛡️ Limits &amp; Expiry</h4>
+                        <p>
+                            You can redeem coins for up to <strong>{{ $policy['max_redemption_percent'] }}%</strong> of your order value
+                            @if(($policy['max_redeemable_coins'] ?? 0) > 0)
+                                (capped at <strong>{{ number_format($policy['max_redeemable_coins']) }} coins</strong> per order)
+                            @endif
+                            . Unlocked coins are valid for <strong>{{ $policy['expiry_months'] }} {{ \Illuminate\Support\Str::plural('month', $policy['expiry_months']) }}</strong>.
+                        </p>
                     </div>
                 </div>
             </div>

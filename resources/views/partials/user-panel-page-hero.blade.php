@@ -65,12 +65,13 @@
             ];
         }
     } elseif (request()->routeIs('wallet')) {
+        $walletRate = \App\Services\Loyalty\CoinRewardCalculator::conversionRate();
         $hero = [
             'title' => 'NB Coins Wallet',
             'subtitle' => 'Track your coin balance, rewards, and redemption history.',
             'stats' => [
                 ['value' => number_format((int) ($user?->coins_balance ?? 0)), 'label' => 'Coins'],
-                ['value' => '₹' . number_format(((int) ($user?->coins_balance ?? 0)) / 10, 0), 'label' => 'Value'],
+                ['value' => '₹' . number_format(((int) ($user?->coins_balance ?? 0)) / $walletRate, 0), 'label' => 'Value'],
             ],
         ];
     } elseif (request()->routeIs('growth-signal')) {

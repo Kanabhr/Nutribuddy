@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Frontend\Account;
 use App\Http\Controllers\Controller;
 use App\Models\CoinTransaction;
 use App\Services\Loyalty\CoinLedgerService;
+use App\Services\Loyalty\CoinRewardCalculator;
 use Illuminate\Http\Request;
 
 class UserWalletController extends Controller
@@ -17,7 +18,7 @@ class UserWalletController extends Controller
         $baseQuery = CoinTransaction::where('user_id', $user->id);
 
         $totalEarned = (int) (clone $baseQuery)
-            ->where('type', 'earned')
+            ->whereIn('type', ['earned', 'bonus'])
             ->where('status', '!=', 'cancelled')
             ->sum('amount');
 
@@ -27,7 +28,7 @@ class UserWalletController extends Controller
 
         $transactions = (clone $baseQuery)
             ->with('order')
-            ->when($typeFilter === 'earned', fn ($q) => $q->where('type', 'earned')->where('status', '!=', 'cancelled'))
+            ->when($typeFilter === 'earned', fn ($q) => $q->whereIn('type', ['earned', 'bonus'])->where('status', '!=', 'cancelled'))
             ->when($typeFilter === 'spent', fn ($q) => $q->where('type', 'spent'))
             ->when($typeFilter === 'pending', fn ($q) => $q->where('status', 'pending'))
             ->when($typeFilter === 'cancelled', fn ($q) => $q->where('status', 'cancelled'))
@@ -39,6 +40,7 @@ class UserWalletController extends Controller
         $ledger = app(CoinLedgerService::class);
         $availableCoins = $ledger->availableBalance($user);
         $pendingCoins = $ledger->pendingBalance($user);
+        $loyaltyPolicy = CoinRewardCalculator::policy();
 
         return view('frontend.account.wallet', compact(
             'user',
@@ -47,7 +49,8 @@ class UserWalletController extends Controller
             'pendingCoins',
             'totalEarned',
             'totalSpent',
-            'typeFilter'
+            'typeFilter',
+            'loyaltyPolicy'
         ));
     }
 }

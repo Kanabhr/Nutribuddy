@@ -3323,12 +3323,20 @@ window.addEventListener("DOMContentLoaded", () => {
         }
         const coinsLabel = document.getElementById('coinsToRedeemValue');
         const coinDiscountText = document.getElementById('coinDiscountText');
+        const coinCapRuleNote = document.getElementById('coinCapRuleNote');
         const redeemedCoins = Number(pricing.coins_redeemed || 0);
         const coinDiscountAmt = Number(pricing.display_coin_discount ?? pricing.coin_discount ?? 0);
         if (coinsLabel) {
             coinsLabel.textContent = redeemedCoins > 0
                 ? `${redeemedCoins} Coins applied`
                 : (window.__maxRedeemableCoins > 0 ? `${window.__maxRedeemableCoins} Coins` : 'No coins to apply');
+        }
+        if (coinCapRuleNote && pricing.coin_max_redemption_percent !== undefined) {
+            const pctCap = Number(pricing.coin_max_redemption_percent || 0);
+            const absCap = Number(pricing.coin_cap || 0);
+            const convRate = Math.max(1, Number(pricing.coin_conversion_rate || 10));
+            const capSuffix = absCap > 0 ? ` (max ${absCap.toLocaleString('en-IN')} coins/order)` : '';
+            coinCapRuleNote.textContent = `Applied automatically · Up to ${pctCap}%${capSuffix} · ${convRate} coins = ₹1`;
         }
         if (coinDiscountText) {
             coinDiscountText.textContent = coinDiscountAmt > 0 ? `−₹${coinDiscountAmt.toLocaleString('en-IN')}` : '−₹0';

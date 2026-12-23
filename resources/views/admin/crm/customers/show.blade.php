@@ -181,12 +181,40 @@
         {{-- Coins --}}
         <div class="col-lg-6">
             <div class="card border-0 radius-12 h-100">
-                <div class="card-header bg-base border-bottom py-16 px-24"><h6 class="mb-0">NB Coins activity</h6></div>
+                <div class="card-header bg-base border-bottom py-16 px-24 d-flex flex-wrap justify-content-between align-items-center gap-2">
+                    <h6 class="mb-0">NB Coins activity</h6>
+                    <span class="text-sm text-secondary-light">Available: <strong class="text-dark">{{ number_format((int) $customer->coins_balance) }}</strong></span>
+                </div>
                 <div class="card-body p-24">
+                    @if($adminUser?->canAny(['manage customers', 'manage loyalty']))
+                        <form action="{{ route('admin.ecommerce.customers.coins.adjust', $customer) }}" method="POST" class="border rounded-3 p-16 mb-20 bg-neutral-50">
+                            @csrf
+                            <div class="fw-semibold text-sm mb-2">Manual Coin Adjustment (Credit / Debit)</div>
+                            <div class="row g-2 align-items-end">
+                                <div class="col-sm-4">
+                                    <label class="form-label text-xs mb-1">Action</label>
+                                    <select name="direction" class="form-select form-select-sm" required>
+                                        <option value="credit" @selected(old('direction') === 'credit')>Credit (+)</option>
+                                        <option value="debit" @selected(old('direction') === 'debit')>Debit (-)</option>
+                                    </select>
+                                </div>
+                                <div class="col-sm-4">
+                                    <label class="form-label text-xs mb-1">Coins</label>
+                                    <input type="number" name="amount" min="1" max="1000000" value="{{ old('amount') }}" class="form-control form-control-sm" placeholder="e.g. 500" required>
+                                </div>
+                                <div class="col-sm-4">
+                                    <button type="submit" class="btn btn-sm btn-primary-600 w-100">Apply Adjustment</button>
+                                </div>
+                                <div class="col-12">
+                                    <input type="text" name="reason" maxlength="255" value="{{ old('reason') }}" class="form-control form-control-sm" placeholder="Mandatory reason (e.g. Goodwill bonus, dispute reversal, UAT test)" required>
+                                </div>
+                            </div>
+                        </form>
+                    @endif
                     <div class="table-responsive">
                         <table class="table bordered-table mb-0">
                             <thead>
-                                <tr><th>Date</th><th>Type</th><th>Coins</th><th>Note</th></tr>
+                                <tr><th>Date</th><th>Type</th><th>Coins</th><th>Note</th>@if(!app()->isProduction() && $adminUser?->can('manage loyalty'))<th class="text-end">UAT</th>@endif</tr>
                             </thead>
                             <tbody>
                                 @forelse ($coinTransactions as $transaction)
@@ -198,8 +226,8 @@
                                     <tr>
                                         <td class="text-sm text-secondary-light">{{ optional($transaction->created_at)->format('d M Y') }}</td>
                                         <td>
-                                            <span class="badge {{ $isCancelledCoin ? 'bg-danger-100 text-danger-600' : ($isPositiveCoin ? 'bg-success-100 text-success-600' : 'bg-warning-100 text-warning-600') }}">
-                                                {{ $isCancelledCoin ? 'Cancelled' : ucfirst($transaction->type) }}
+                                            <span class="badge {{ $isCancelledCoin ? 'bg-danger-100 text-danger-600' : ($transaction->status === 'pending' ? 'bg-warning-100 text-warning-600' : ($isPositiveCoin ? 'bg-success-100 text-success-600' : 'bg-danger-100 text-danger-600')) }}">
+                                                {{ $isCancelledCoin ? 'Cancelled' : ($transaction->status === 'pending' ? 'Pending' : ($transaction->reason === 'expired' ? 'Expired' : ucfirst($transaction->type))) }}
                                             </span>
                                         </td>
                                         <td class="fw-semibold">
@@ -215,9 +243,24 @@
                                                 <span class="d-block">Order #{{ $transaction->order->order_number }}</span>
                                             @endif
                                         </td>
+                                        @if(!app()->isProduction() && $adminUser?->can('manage loyalty'))
+                                            <td class="text-end">
+                                                @if($transaction->type === 'earned' && $transaction->status === 'pending')
+                                                    <form action="{{ route('admin.ecommerce.loyalty.transactions.mature', $transaction) }}" method="POST" class="d-inline">
+                                                        @csrf
+                                                        <button type="submit" class="btn btn-xs btn-outline-success radius-6">Mature</button>
+                                                    </form>
+                                                @elseif($isPositiveCoin && $transaction->status === 'available' && (int) $transaction->remaining > 0)
+                                                    <form action="{{ route('admin.ecommerce.loyalty.transactions.expire', $transaction) }}" method="POST" class="d-inline">
+                                                        @csrf
+                                                        <button type="submit" class="btn btn-xs btn-outline-danger radius-6">Expire</button>
+                                                    </form>
+                                                @endif
+                                            </td>
+                                        @endif
                                     </tr>
                                 @empty
-                                    <tr><td colspan="4" class="text-center text-secondary-light py-4">No coin activity yet.</td></tr>
+                                    <tr><td colspan="{{ !app()->isProduction() && $adminUser?->can('manage loyalty') ? 5 : 4 }}" class="text-center text-secondary-light py-4">No coin activity yet.</td></tr>
                                 @endforelse
                             </tbody>
                         </table>

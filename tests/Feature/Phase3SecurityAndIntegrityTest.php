@@ -375,4 +375,88 @@ class Phase3SecurityAndIntegrityTest extends TestCase
         $url = (string) $uploadResponse->json('url');
         $this->assertStringEndsWith('.png', $url);
     }
+
+    public function test_per_user_coupon_limit_is_rejected_immediately_when_applied(): void
+    {
+        Setting::set('cod_otp_enabled', '0');
+
+        $user = User::factory()->create();
+        $otherUser = User::factory()->create();
+        $category = Category::factory()->create();
+        $product = Product::factory()->create([
+            'category_id' => $category->id,
+            'base_price' => 500,
+            'is_active' => true,
+        ]);
+
+        $address = CustomerAddress::create([
+            'user_id' => $user->id,
+            'label' => 'Home',
+            'full_name' => 'Buyer One',
+            'phone' => '9876543210',
+            'address_line_1' => '123 Main St',
+            'city' => 'Surat',
+            'state' => 'Gujarat',
+            'postal_code' => '395007',
+            'country' => 'India',
+            'is_default_shipping' => true,
+        ]);
+
+        $coupon = Coupon::create([
+            'code' => 'NBQA15',
+            'discount_type' => 'percentage',
+            'discount_value' => 15,
+            'is_active' => true,
+            'usage_limit' => 100,
+            'used_count' => 0,
+            'usage_limit_per_user' => 1,
+        ]);
+
+        $cart1 = Cart::create(['user_id' => $user->id, 'currency' => 'INR']);
+        $cart1->items()->create([
+            'product_id' => $product->id,
+            'quantity' => 1,
+            'unit_price' => 500,
+        ]);
+
+        // Applying first time succeeds
+        $this->actingAs($user)
+            ->withoutMiddleware(ValidateCsrfToken::class)
+            ->postJson(route('user.checkout.summary'), ['coupon_code' => 'NBQA15'])
+            ->assertOk();
+
+        // Consuming the single per-user use via order placement
+        app(OrderPlacementService::class)->place($user, [
+            'address_id' => $address->id,
+            'coupon_code' => 'NBQA15',
+            'payment_method' => 'cod',
+            'checkout_token' => (string) Str::uuid(),
+        ]);
+
+        // Refill cart and try applying NBQA15 again -> must reject on Apply (422)
+        $cart1->items()->create([
+            'product_id' => $product->id,
+            'quantity' => 1,
+            'unit_price' => 500,
+        ]);
+
+        $this->actingAs($user)
+            ->withoutMiddleware(ValidateCsrfToken::class)
+            ->postJson(route('user.checkout.summary'), ['coupon_code' => 'NBQA15'])
+            ->assertStatus(422)
+            ->assertJsonFragment(['message' => 'Coupon usage limit reached for this user.']);
+
+        // Different user can still apply the coupon
+        $cart2 = Cart::create(['user_id' => $otherUser->id, 'currency' => 'INR']);
+        $cart2->items()->create([
+            'product_id' => $product->id,
+            'quantity' => 1,
+            'unit_price' => 500,
+        ]);
+
+        $this->actingAs($otherUser)
+            ->withoutMiddleware(ValidateCsrfToken::class)
+            ->postJson(route('user.checkout.summary'), ['coupon_code' => 'NBQA15'])
+            ->assertOk();
+    }
 }

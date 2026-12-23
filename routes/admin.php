@@ -261,6 +261,10 @@ Route::prefix('admin/ecommerce')->name('admin.ecommerce.')->middleware('auth:adm
         Route::post('support-tickets/{support_ticket}/reply', [AdminSupportTicketController::class, 'reply'])->name('support-tickets.reply');
     });
 
+    Route::middleware('permission:manage customers|manage loyalty,admin')->group(function () {
+        Route::post('customers/{customer}/coins/adjust', [CustomerController::class, 'adjustCoins'])->name('customers.coins.adjust');
+    });
+
     // -- Moderation --
     Route::middleware('permission:view moderation|manage moderation,admin')->group(function () {
         Route::resource('reviews', ReviewController::class)->only(['index', 'show']);
@@ -317,6 +321,10 @@ Route::prefix('admin/ecommerce')->name('admin.ecommerce.')->middleware('auth:adm
 
         Route::middleware('permission:manage loyalty,admin')->group(function () {
             Route::post('/settings', [LoyaltyController::class, 'updateSettings'])->name('settings.update');
+            Route::post('/unlock-pending', [LoyaltyController::class, 'unlockPending'])->name('unlock-pending');
+            Route::post('/expire-due', [LoyaltyController::class, 'expireDue'])->name('expire-due');
+            Route::post('/transactions/{transaction}/mature', [LoyaltyController::class, 'matureTransaction'])->name('transactions.mature');
+            Route::post('/transactions/{transaction}/expire', [LoyaltyController::class, 'expireTransaction'])->name('transactions.expire');
         });
     });
 

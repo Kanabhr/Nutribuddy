@@ -82,7 +82,40 @@ class Coupon extends Model
             return false;
         }
 
+        if ($this->hasUserReachedLimit($userId)) {
+            return false;
+        }
+
         return true;
+    }
+
+    public function hasUserReachedLimit(?int $userId = null): bool
+    {
+        if (! $userId || $this->usage_limit_per_user === null) {
+            return false;
+        }
+
+        return $this->usages()->where('user_id', $userId)->count() >= $this->usage_limit_per_user;
+    }
+
+    public function assertUsableFor(?int $userId = null): void
+    {
+        if (! $this->is_active || ($this->user_id !== null && $this->user_id !== $userId)) {
+            abort(422, 'Invalid or expired coupon code.');
+        }
+
+        $now = Carbon::now();
+        if (($this->starts_at && $now->lt($this->starts_at)) || ($this->ends_at && $now->gt($this->ends_at))) {
+            abort(422, 'Invalid or expired coupon code.');
+        }
+
+        if ($this->usage_limit !== null && $this->used_count >= $this->usage_limit) {
+            abort(422, 'Coupon usage limit reached.');
+        }
+
+        if ($this->hasUserReachedLimit($userId)) {
+            abort(422, 'Coupon usage limit reached for this user.');
+        }
     }
 
     public function effectiveStatus(): string

@@ -648,4 +648,145 @@ class CoinLedgerService
             return $coins;
         });
     }
+
+    // ------------------------------------------------------------------ Admin Manual Adjustments & UAT Maturity Controls
+
+    /**
+     * Atomically credit or debit a customer's available coins balance with a mandatory audit reason.
+     */
+    public function adjustManually(User $customer, string $direction, int $amount, string $reason, ?User $admin = null): CoinTransaction
+    {
+        $normalizedDirection = strtolower(trim($direction));
+        $trimmedReason = trim($reason);
+
+        if (! in_array($normalizedDirection, ['credit', 'debit'], true)) {
+            throw new \InvalidArgumentException('Adjustment direction must be credit or debit.');
+        }
+
+        if ($amount <= 0) {
+            throw new \InvalidArgumentException('Coin adjustment amount must be greater than zero.');
+        }
+
+        if ($trimmedReason === '') {
+            throw new \InvalidArgumentException('Please provide a reason for the coin adjustment.');
+        }
+
+        $actorLabel = $admin?->name ?: 'Admin';
+
+        return DB::transaction(function () use ($customer, $normalizedDirection, $amount, $trimmedReason, $actorLabel): CoinTransaction {
+            $lockedUser = User::query()->whereKey($customer->id)->lockForUpdate()->firstOrFail();
+            $now = Carbon::now();
+
+            if ($normalizedDirection === 'credit') {
+                $lockedUser->increment('coins_balance', $amount);
+
+                return CoinTransaction::create([
+                    'user_id' => $lockedUser->id,
+                    'order_id' => null,
+                    'type' => 'bonus',
+                    'amount' => $amount,
+                    'status' => self::STATUS_AVAILABLE,
+                    'reason' => 'admin_adjustment',
+                    'remaining' => $amount,
+                    'available_at' => $now,
+                    'expires_at' => $now->copy()->addMonths(self::expiryMonths()),
+                    'description' => "Admin credit ({$actorLabel}): {$trimmedReason}",
+                ]);
+            }
+
+            $available = max(0, (int) $lockedUser->coins_balance);
+            if ($amount > $available) {
+                throw new \InvalidArgumentException("Cannot debit {$amount} coins; customer only has {$available} available coins.");
+            }
+
+            $left = $amount;
+            $lots = CoinTransaction::query()
+                ->where('user_id', $lockedUser->id)
+                ->whereIn('type', self::CREDIT_TYPES)
+                ->where('status', self::STATUS_AVAILABLE)
+                ->where('remaining', '>', 0)
+                ->where(function ($query) use ($now): void {
+                    $query->whereNull('expires_at')->orWhere('expires_at', '>', $now);
+                })
+                ->orderByRaw('COALESCE(available_at, created_at) asc')
+                ->orderBy('id')
+                ->lockForUpdate()
+                ->get();
+
+            foreach ($lots as $lot) {
+                if ($left <= 0) {
+                    break;
+                }
+                $take = min((int) $lot->remaining, $left);
+                $lot->decrement('remaining', $take);
+                $left -= $take;
+            }
+
+            $lockedUser->decrement('coins_balance', $amount);
+
+            return CoinTransaction::create([
+                'user_id' => $lockedUser->id,
+                'order_id' => null,
+                'type' => 'spent',
+                'amount' => $amount,
+                'status' => self::STATUS_AVAILABLE,
+                'reason' => 'admin_adjustment',
+                'remaining' => 0,
+                'description' => "Admin debit ({$actorLabel}): {$trimmedReason}",
+            ]);
+        });
+    }
+
+    /**
+     * UAT / admin helper to mature a single pending earned coin lot immediately when order is not cancelled/returned.
+     */
+    public function forceMatureLot(int $lotId, ?User $admin = null, ?Carbon $now = null): string
+    {
+        $now ??= Carbon::now();
+        $actorLabel = $admin?->name ?: 'Admin';
+
+        return DB::transaction(function () use ($lotId, $now, $actorLabel): string {
+            $lot = CoinTransaction::query()->whereKey($lotId)->lockForUpdate()->first();
+            if (! $lot || $lot->type !== 'earned' || $lot->status !== self::STATUS_PENDING) {
+                return 'skipped';
+            }
+
+            $order = $lot->order_id ? Order::query()->find($lot->order_id) : null;
+            if (! $order || in_array($order->status, ['cancelled', 'returned'], true)) {
+                $lot->update(['status' => self::STATUS_CANCELLED]);
+
+                return 'cancelled';
+            }
+
+            $user = User::query()->whereKey($lot->user_id)->lockForUpdate()->firstOrFail();
+
+            $lot->update([
+                'status' => self::STATUS_AVAILABLE,
+                'remaining' => (int) $lot->amount,
+                'available_at' => $now,
+                'expires_at' => $now->copy()->addMonths(self::expiryMonths()),
+                'description' => "Coins matured early by {$actorLabel} for order #{$order->order_number}",
+            ]);
+            $user->increment('coins_balance', (int) $lot->amount);
+
+            return 'unlocked';
+        });
+    }
+
+    /**
+     * UAT / admin helper to mark an unexpired available lot due and run standard FIFO expiry on it.
+     */
+    public function forceExpireLot(int $lotId, ?Carbon $now = null): int
+    {
+        $now ??= Carbon::now();
+
+        DB::transaction(function () use ($lotId, $now): void {
+            $lot = CoinTransaction::query()->whereKey($lotId)->lockForUpdate()->first();
+            if ($lot && $lot->status === self::STATUS_AVAILABLE && (int) $lot->remaining > 0) {
+                $lot->update(['expires_at' => $now->copy()->subSecond()]);
+            }
+        });
+
+        return $this->expireLot($lotId, $now);
+    }
 }

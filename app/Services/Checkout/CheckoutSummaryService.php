@@ -126,7 +126,9 @@ class CheckoutSummaryService
         }
 
         $coupon = Coupon::whereRaw('UPPER(code) = ?', [strtoupper($couponCode)])->first();
-        abort_if(! $coupon || ! $coupon->isCurrentlyValid($userId), 422, 'Invalid or expired coupon code.');
+        abort_if(! $coupon, 422, 'Invalid or expired coupon code.');
+
+        $coupon->assertUsableFor($userId);
 
         return $coupon;
     }

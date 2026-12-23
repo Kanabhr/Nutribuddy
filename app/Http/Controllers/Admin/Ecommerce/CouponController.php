@@ -47,40 +47,58 @@ class CouponController extends Controller
             default => null,
         };
 
+        $customerOptions = User::query()
+            ->select(['id', 'name', 'email', 'phone'])
+            ->where('role', 'customer')
+            ->orderBy('name')
+            ->limit(50)
+            ->get()
+            ->map(fn (User $user): array => $this->formatCustomerOption($user))
+            ->values();
+
         return view('admin.ecommerce.coupons.index', [
             'coupons' => $query->latest()->paginate(25)->withQueryString(),
             'selectedStatus' => $status,
+            'customerOptions' => $customerOptions,
         ]);
     }
 
     public function searchCustomers(Request $request): JsonResponse
     {
         $term = trim((string) $request->query('q', ''));
+        $idTerm = ltrim($term, '#');
 
         $customers = User::query()
             ->select(['id', 'name', 'email', 'phone'])
             ->where('role', 'customer')
-            ->when($term !== '', function ($query) use ($term) {
-                $query->where(function ($q) use ($term) {
+            ->when($term !== '', function ($query) use ($term, $idTerm) {
+                $query->where(function ($q) use ($term, $idTerm) {
                     $q->where('name', 'like', "%{$term}%")
                         ->orWhere('email', 'like', "%{$term}%")
-                        ->orWhere('phone', 'like', "%{$term}%");
+                        ->orWhere('phone', 'like', "%{$term}%")
+                        ->when(ctype_digit($idTerm), fn ($idQ) => $idQ->orWhere('id', (int) $idTerm));
                 });
             })
             ->orderBy('name')
-            ->limit(20)
+            ->limit(25)
             ->get()
-            ->map(function (User $user): array {
-                $contact = $user->phone ?: $user->email;
-
-                return [
-                    'value' => (string) $user->id,
-                    'text' => trim($user->name . ($contact ? " ({$contact})" : '')),
-                ];
-            })
+            ->map(fn (User $user): array => $this->formatCustomerOption($user))
             ->values();
 
         return response()->json(['items' => $customers]);
+    }
+
+    private function formatCustomerOption(User $user): array
+    {
+        $contacts = array_values(array_filter([
+            $user->phone ? trim((string) $user->phone) : null,
+            $user->email ? trim((string) $user->email) : null,
+        ]));
+
+        return [
+            'value' => (string) $user->id,
+            'text' => trim($user->name . (! empty($contacts) ? ' (' . implode(' · ', $contacts) . ')' : '')),
+        ];
     }
 
     public function store(CouponRequest $request): RedirectResponse

@@ -8,43 +8,219 @@
 
 document.addEventListener('DOMContentLoaded', function() {
     
-    /* --- TomSelect Initialization --- */
-    const tomSelects = {};
+    /* --- Searchable Customer Picker (self-contained, no CDN dependency) --- */
+    function initUserPickers() {
+        document.querySelectorAll('.select2-user').forEach(selectEl => {
+            if (selectEl.dataset.pickerInit === '1') return;
+            selectEl.dataset.pickerInit = '1';
 
-    function initTomSelects() {
-        if (typeof TomSelect === 'undefined') return;
+            const searchUrl = selectEl.dataset.searchUrl;
+            const initialItems = Array.from(selectEl.options)
+                .filter(opt => opt.value !== '')
+                .map(opt => ({ value: String(opt.value), text: opt.textContent.trim() }));
 
-        document.querySelectorAll('.select2-user').forEach(el => {
-            if (el.tomselect) return;
+            const wrapper = document.createElement('div');
+            wrapper.className = 'nb-user-picker';
 
-            const searchUrl = el.dataset.searchUrl;
-            const config = {
-                plugins: ['dropdown_input'],
-                placeholder: 'Any User',
-                allowEmptyOption: true,
-                maxItems: 1,
-                hideSelected: false,
-            };
+            const trigger = document.createElement('button');
+            trigger.type = 'button';
+            trigger.className = 'form-select nb-user-picker-trigger text-start text-truncate';
+            trigger.setAttribute('aria-expanded', 'false');
 
-            if (searchUrl) {
-                config.valueField = 'value';
-                config.labelField = 'text';
-                config.searchField = ['text'];
-                config.preload = 'focus';
-                config.load = function(query, callback) {
-                    const url = searchUrl + '?q=' + encodeURIComponent(query || '');
-                    fetch(url, { headers: { 'Accept': 'application/json' } })
-                        .then(res => res.ok ? res.json() : { items: [] })
-                        .then(data => callback(Array.isArray(data.items) ? data.items : []))
-                        .catch(() => callback());
-                };
+            const menu = document.createElement('div');
+            menu.className = 'nb-user-picker-menu d-none';
+
+            const searchInput = document.createElement('input');
+            searchInput.type = 'search';
+            searchInput.className = 'form-control form-control-sm nb-user-picker-search';
+            searchInput.placeholder = 'Search by name, phone, or email...';
+            searchInput.autocomplete = 'off';
+
+            const list = document.createElement('div');
+            list.className = 'nb-user-picker-list';
+
+            menu.appendChild(searchInput);
+            menu.appendChild(list);
+            wrapper.appendChild(trigger);
+            wrapper.appendChild(menu);
+
+            selectEl.classList.add('d-none');
+            selectEl.parentNode.insertBefore(wrapper, selectEl.nextSibling);
+
+            let currentItems = initialItems.slice();
+            let debounceTimer = null;
+            let activeRequestId = 0;
+
+            function getSelectedLabel() {
+                const val = String(selectEl.value || '');
+                if (!val) return 'Any User';
+                const opt = Array.from(selectEl.options).find(o => String(o.value) === val);
+                return opt ? opt.textContent.trim() : ('Customer #' + val);
             }
 
-            tomSelects[el.id || el.name] = new TomSelect(el, config);
+            function syncTriggerText() {
+                const label = getSelectedLabel();
+                trigger.textContent = label;
+                trigger.classList.toggle('is-placeholder', !selectEl.value);
+            }
+
+            function ensureOption(value, text) {
+                const strVal = String(value || '');
+                if (!strVal) return;
+                let opt = Array.from(selectEl.options).find(o => String(o.value) === strVal);
+                if (!opt) {
+                    opt = new Option(text || ('Customer #' + strVal), strVal, false, false);
+                    selectEl.add(opt);
+                } else if (text) {
+                    opt.textContent = text;
+                }
+            }
+
+            function selectValue(value, text) {
+                const strVal = String(value || '');
+                if (strVal) {
+                    ensureOption(strVal, text);
+                }
+                selectEl.value = strVal;
+                syncTriggerText();
+                closeMenu();
+            }
+
+            function renderList(items, isLoading) {
+                list.innerHTML = '';
+                const selectedVal = String(selectEl.value || '');
+
+                const anyBtn = document.createElement('button');
+                anyBtn.type = 'button';
+                anyBtn.className = 'nb-user-picker-item' + (selectedVal === '' ? ' active' : '');
+                anyBtn.textContent = 'Any User';
+                anyBtn.addEventListener('click', () => selectValue('', 'Any User'));
+                list.appendChild(anyBtn);
+
+                if (isLoading) {
+                    const loadingEl = document.createElement('div');
+                    loadingEl.className = 'nb-user-picker-empty';
+                    loadingEl.textContent = 'Searching customers...';
+                    list.appendChild(loadingEl);
+                    return;
+                }
+
+                if (!items.length) {
+                    const emptyEl = document.createElement('div');
+                    emptyEl.className = 'nb-user-picker-empty';
+                    emptyEl.textContent = 'No matching customer found';
+                    list.appendChild(emptyEl);
+                    return;
+                }
+
+                items.forEach(item => {
+                    const btn = document.createElement('button');
+                    btn.type = 'button';
+                    const isSelected = String(item.value) === selectedVal;
+                    btn.className = 'nb-user-picker-item' + (isSelected ? ' active' : '');
+                    btn.textContent = item.text;
+                    btn.addEventListener('click', () => selectValue(item.value, item.text));
+                    list.appendChild(btn);
+                });
+            }
+
+            function fetchCustomers(query) {
+                if (!searchUrl) {
+                    const q = (query || '').trim().toLowerCase();
+                    const filtered = q === ''
+                        ? initialItems
+                        : initialItems.filter(i => i.text.toLowerCase().includes(q));
+                    currentItems = filtered;
+                    renderList(filtered, false);
+                    return;
+                }
+
+                const reqId = ++activeRequestId;
+                renderList(currentItems, true);
+
+                fetch(searchUrl + '?q=' + encodeURIComponent(query || ''), {
+                    headers: { 'Accept': 'application/json' },
+                    credentials: 'same-origin',
+                })
+                    .then(res => (res.ok ? res.json() : { items: [] }))
+                    .then(data => {
+                        if (reqId !== activeRequestId) return;
+                        currentItems = Array.isArray(data.items) ? data.items : [];
+                        renderList(currentItems, false);
+                    })
+                    .catch(() => {
+                        if (reqId !== activeRequestId) return;
+                        renderList(initialItems, false);
+                    });
+            }
+
+            function openMenu() {
+                document.querySelectorAll('.nb-user-picker-menu').forEach(m => {
+                    if (m !== menu) m.classList.add('d-none');
+                });
+                menu.classList.remove('d-none');
+                trigger.setAttribute('aria-expanded', 'true');
+                searchInput.value = '';
+                currentItems = initialItems.slice();
+                renderList(currentItems, false);
+                setTimeout(() => searchInput.focus(), 10);
+                if (searchUrl) {
+                    fetchCustomers('');
+                }
+            }
+
+            function closeMenu() {
+                menu.classList.add('d-none');
+                trigger.setAttribute('aria-expanded', 'false');
+            }
+
+            trigger.addEventListener('click', (e) => {
+                e.stopPropagation();
+                if (menu.classList.contains('d-none')) {
+                    openMenu();
+                } else {
+                    closeMenu();
+                }
+            });
+
+            menu.addEventListener('click', (e) => e.stopPropagation());
+
+            searchInput.addEventListener('input', () => {
+                clearTimeout(debounceTimer);
+                const q = searchInput.value;
+                debounceTimer = setTimeout(() => fetchCustomers(q), 180);
+            });
+
+            searchInput.addEventListener('keydown', (e) => {
+                if (e.key === 'Escape') {
+                    closeMenu();
+                    trigger.focus();
+                } else if (e.key === 'Enter') {
+                    e.preventDefault();
+                }
+            });
+
+            document.addEventListener('click', (e) => {
+                if (!wrapper.contains(e.target)) {
+                    closeMenu();
+                }
+            });
+
+            selectEl._setPickerValue = function(value, label) {
+                const strVal = String(value || '');
+                if (strVal) {
+                    ensureOption(strVal, label);
+                }
+                selectEl.value = strVal;
+                syncTriggerText();
+                closeMenu();
+            };
+
+            syncTriggerText();
         });
     }
 
-    initTomSelects();
+    initUserPickers();
 
     /* --- DataTable Initialization --- */
     if (document.getElementById('dataTable') && typeof DataTable !== 'undefined') {
@@ -75,18 +251,15 @@ document.addEventListener('DOMContentLoaded', function() {
             const form = editModal.querySelector('#editCouponForm');
             form.setAttribute('action', action);
             
-            // Update Tom Select value
+            // Update customer picker value
             const selectEl = editModal.querySelector('#edit_coupon_user_id');
             const userLabel = button.getAttribute('data-user_label');
-            if (selectEl && selectEl.tomselect) {
-                if (userId) {
-                    selectEl.tomselect.addOption({
-                        value: String(userId),
-                        text: userLabel || ('Customer #' + userId),
-                    });
-                }
-                selectEl.tomselect.setValue(userId || '', true);
+            if (selectEl && typeof selectEl._setPickerValue === 'function') {
+                selectEl._setPickerValue(userId || '', userLabel || '');
             } else if (selectEl) {
+                if (userId && !Array.from(selectEl.options).some(o => String(o.value) === String(userId))) {
+                    selectEl.add(new Option(userLabel || ('Customer #' + userId), String(userId), false, false));
+                }
                 selectEl.value = userId || '';
             }
             

@@ -501,6 +501,7 @@
                 @auth
                 @php
                     $userCoinBalance = (int) auth()->user()->coins_balance;
+                    $checkoutCoinPolicy = \App\Services\Loyalty\CoinRewardCalculator::policy();
                 @endphp
                 @if ($userCoinBalance > 0)
                 <div class="loyalty-row" id="coinRedeemRow" style="margin-top: 20px; border-top: 2px dashed var(--border); padding-top: 20px;">
@@ -513,7 +514,9 @@
                             <span style="font-size: 1.1rem;">🪙</span>
                             <div>
                                 <div id="coinsToRedeemValue" style="font-family: 'Fredoka One', cursive; color: var(--or); font-size: 0.9rem; line-height: 1.2;">Calculating...</div>
-                                <div style="font-size: 0.7rem; color: #888; margin-top: 2px;">Applied automatically</div>
+                                <div id="coinCapRuleNote" style="font-size: 0.7rem; color: #888; margin-top: 2px;">
+                                    Applied automatically &middot; Up to {{ $checkoutCoinPolicy['max_redemption_percent'] }}%@if($checkoutCoinPolicy['max_redeemable_coins'] > 0) (max {{ number_format($checkoutCoinPolicy['max_redeemable_coins']) }} coins/order)@endif &middot; {{ $checkoutCoinPolicy['conversion_rate'] }} coins = ₹1
+                                </div>
                             </div>
                         </div>
                         <div id="coinDiscountText" style="font-family: 'Nunito', sans-serif; font-weight: 800; font-size: 0.88rem; color: #00a870;">−₹0</div>

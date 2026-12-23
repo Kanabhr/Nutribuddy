@@ -9,6 +9,7 @@ use App\Models\Product;
 use App\Models\ProductSubscriptionPlan;
 use App\Models\Setting;
 use App\Services\Loyalty\CoinRewardCalculator;
+use App\Services\PricingService;
 use App\Support\ExpertEndorsementConfig;
 use App\Support\HtmlSanitizer;
 use App\Support\StorefrontCache;
@@ -519,6 +520,7 @@ class ProductDetailViewService
             || $comboStockLimit > 0;
 
         $frontendVariants = $variantProducts
+            ->map(function ($variant) use ($maxCap, $product) {
             ->map(function ($variant) use ($maxCap, $comboStockLimit, $comboChildrenAvailable) {
                 $attrs = is_array($variant->attributes) ? $variant->attributes : [];
                 $price = (float) $variant->display_price;
@@ -547,7 +549,7 @@ class ProductDetailViewService
                     'compare_price' => $comparePrice,
                     'save_amount' => max(0, $comparePrice - $price),
                     'discount_percent' => $comparePrice > $price ? round((($comparePrice - $price) / $comparePrice) * 100) : 0,
-                    'coins' => CoinRewardCalculator::forAmount($price),
+                    'coins' => CoinRewardCalculator::forAmount(PricingService::taxableAmountForUnit($product, $variant)),
                     'stock_qty' => $availableQty,
                     'track_stock' => $trackStock,
                     'is_in_stock' => $isInStock,
@@ -586,7 +588,7 @@ class ProductDetailViewService
             'initialPrice' => $initialPrice,
             'initialComparePrice' => $initialComparePrice,
             'discountPercent' => $initialComparePrice > $initialPrice ? round((($initialComparePrice - $initialPrice) / $initialComparePrice) * 100) : 0,
-            'initialCoins' => CoinRewardCalculator::forAmount($initialPrice),
+            'initialCoins' => CoinRewardCalculator::forAmount(PricingService::taxableAmountForUnit($product, $defVariant)),
             'defAge' => $defAge,
             'defPack' => $defPack,
             'defFlavour' => $defFlavour,

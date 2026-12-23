@@ -51,4 +51,35 @@ class CoinRewardCalculator
         // round() first so float noise (e.g. 49.9999999) cannot lose a whole coin.
         return (int) floor(round($coins, 6));
     }
+
+    /**
+     * Single source of truth for loyalty rates, caps, and maturity windows displayed across UI & checkout.
+     *
+     * @return array{
+     *   enabled: bool,
+     *   earn_percent: float,
+     *   conversion_rate: int,
+     *   max_redemption_percent: int,
+     *   max_redeemable_coins: int,
+     *   return_window_days: int,
+     *   expiry_months: int
+     * }
+     */
+    public static function policy(): array
+    {
+        $maxPercent = (int) Setting::get(
+            'loyalty_max_redemption_percent',
+            Setting::get('loyalty_discount_percentage', 10)
+        );
+
+        return [
+            'enabled' => (bool) Setting::get('loyalty_enabled', 1),
+            'earn_percent' => self::earnPercent(),
+            'conversion_rate' => self::conversionRate(),
+            'max_redemption_percent' => min(100, max(0, $maxPercent)),
+            'max_redeemable_coins' => max(0, (int) Setting::get('loyalty_max_redeemable_coins', 0)),
+            'return_window_days' => CoinLedgerService::returnWindowDays(),
+            'expiry_months' => CoinLedgerService::expiryMonths(),
+        ];
+    }
 }
