@@ -513,9 +513,13 @@ class ProductDetailViewService
             ->implode(' / ');
 
         $maxCap = max(1, (int) config('storefront.max_cart_qty', 99));
+        $comboStockLimit = $product->is_combo ? $this->comboAvailableQuantity($product) : null;
+        $comboChildrenAvailable = ! $product->is_combo
+            || $comboStockLimit === null
+            || $comboStockLimit > 0;
 
         $frontendVariants = $variantProducts
-            ->map(function ($variant) use ($maxCap) {
+            ->map(function ($variant) use ($maxCap, $comboStockLimit, $comboChildrenAvailable) {
                 $attrs = is_array($variant->attributes) ? $variant->attributes : [];
                 $price = (float) $variant->display_price;
                 $comparePrice = (float) ($variant->display_compare_price ?? 0);
@@ -524,6 +528,9 @@ class ProductDetailViewService
                 $availableQty = $trackStock
                     ? max(0, (int) ($inv?->stock_qty ?? 0) - (int) ($inv?->reserved_qty ?? 0))
                     : $maxCap;
+                if ($comboStockLimit !== null) {
+                    $availableQty = min($availableQty, $comboStockLimit);
+                }
                 $isInStock = (bool) ($inv?->is_in_stock ?? true);
                 $variantImagePath = trim((string) ($variant->image_path ?? ''));
                 $variantImageUrl = $variantImagePath !== ''
@@ -544,7 +551,7 @@ class ProductDetailViewService
                     'stock_qty' => $availableQty,
                     'track_stock' => $trackStock,
                     'is_in_stock' => $isInStock,
-                    'available' => ! $trackStock || ($isInStock && $availableQty > 0),
+                    'available' => $comboChildrenAvailable && (! $trackStock || ($isInStock && $availableQty > 0)),
                 ];
             })
             ->values();
@@ -566,11 +573,11 @@ class ProductDetailViewService
             $initialMaxQty = $initialAvailable ? max(1, min($maxCap, $availableQty)) : 0;
         }
 
-        if ($product->is_combo && $initialAvailable) {
-            $initialAvailable = $this->isComboChildrenAvailable($product);
-            if (! $initialAvailable) {
-                $initialMaxQty = 0;
-            }
+        if ($product->is_combo) {
+            $initialAvailable = $initialAvailable && $comboChildrenAvailable;
+            $initialMaxQty = $initialAvailable
+                ? min($initialMaxQty, $comboStockLimit ?? $maxCap)
+                : 0;
         }
 
         return [
@@ -1330,18 +1337,39 @@ class ProductDetailViewService
             return true;
         }
 
-        foreach ($comboProduct->comboItems as $comboItem) {
+        $availableQuantity = $this->comboAvailableQuantity($comboProduct);
+
+        return $availableQuantity === null || $availableQuantity > 0;
+    }
+
+    /**
+     * Returns the number of complete combos available from component stock, or null when all components are untracked.
+     */
+    private function comboAvailableQuantity(Product $comboProduct): ?int
+    {
+        $comboItems = $comboProduct->comboItems;
+        if ($comboItems->isEmpty()) {
+            return 0;
+        }
+
+        $minimumAvailableCombos = null;
+        foreach ($comboItems as $comboItem) {
             $childVariant = $comboItem->childVariant;
+            if (! $childVariant || ! $childVariant->is_active || ! $childVariant->product?->is_active) {
+                return 0;
+            }
+
             $inv = $childVariant?->inventory;
             if ($inv && $inv->track_stock) {
                 $available = max(0, (int) $inv->stock_qty - (int) $inv->reserved_qty);
-                if ($available < max(1, (int) $comboItem->quantity)) {
-                    return false;
-                }
+                $possibleCombos = intdiv($available, max(1, (int) $comboItem->quantity));
+                $minimumAvailableCombos = $minimumAvailableCombos === null
+                    ? $possibleCombos
+                    : min($minimumAvailableCombos, $possibleCombos);
             }
         }
 
-        return true;
+        return $minimumAvailableCombos;
     }
 
     private function resolveTaxNote(Product $product): string
