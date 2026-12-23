@@ -57,8 +57,8 @@
                                             Mark read
                                         </button>
                                     @endif
-                                    @if (! empty($data['action_url']))
-                                        <a href="{{ $data['action_url'] }}" class="btn btn-sm btn-primary-600">View</a>
+                                    @if ($notificationUrl = \App\Support\AdminNotificationLink::relative($data['action_url'] ?? null))
+                                        <a href="{{ $notificationUrl }}" class="btn btn-sm btn-primary-600">View</a>
                                     @endif
                                     <form action="{{ route('admin.ecommerce.notifications.destroy', $notification->id) }}" method="POST"
                                           class="notification-delete-form">

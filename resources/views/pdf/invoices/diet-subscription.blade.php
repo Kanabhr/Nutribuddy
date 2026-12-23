@@ -28,6 +28,7 @@
         $validRange = $subscription->starts_at
             ? $subscription->starts_at->format('d M Y') . ' – ' . ($subscription->expires_at?->format('d M Y') ?? 'Ongoing')
             : ($subscription->expires_at?->format('d M Y') ?? 'Ongoing');
+        $gst = \App\Services\Nutrition\DietGstService::breakdown($subscription, $sellerState);
         $gatewayRef = $subscription->razorpay_payment_id ?: $subscription->razorpay_order_id;
     @endphp
     <title>Subscription Receipt {{ $resolvedInvoiceNo }}</title>
@@ -105,7 +106,7 @@
 
         .inv-heading {
             font-size: 24px;
-            font-weight: 800;
+            font-weight: bold;
             color: #ec4899;
             letter-spacing: -0.4px;
             line-height: 1.05;
@@ -269,7 +270,7 @@
             border-top: 2px solid #111827;
             border-bottom: 2px solid #111827;
             font-size: 13.5px;
-            font-weight: 800;
+            font-weight: bold;
             color: #7c3aed;
         }
 
@@ -364,6 +365,9 @@
                     <div>Child: <strong style="color: #111827;">{{ $subscription->child?->name ?: 'Pending profile' }}</strong></div>
                     <div>Plan: <strong style="color: #111827;">{{ $planTitle }}</strong></div>
                     <div>Valid Period: <strong style="color: #111827;">{{ $validRange }}</strong></div>
+                    @if($gst)
+                        <div>Place of Supply: <strong style="color: #111827;">{{ $gst['state'] }}</strong></div>
+                    @endif
                     @if(!empty($gatewayRef))
                         <div class="muted" style="margin-top: 4px; font-size: 9.5px;">Ref: {{ $gatewayRef }}</div>
                     @endif
@@ -417,9 +421,15 @@
                 <td style="width: 45%;">
                     <table class="totals-table">
                         <tr>
-                            <td class="label-col">Subscription Charge</td>
-                            <td class="val-col">₹{{ number_format((float) $subscription->amount_paid, 2) }}</td>
+                            <td class="label-col">{{ $gst ? 'Taxable Value' : 'Subscription Charge' }}</td>
+                            <td class="val-col">₹{{ number_format($gst ? $gst['taxable'] : (float) $subscription->amount_paid, 2) }}</td>
                         </tr>
+                        @foreach ($gst['lines'] ?? [] as $taxLabel => $taxAmount)
+                            <tr>
+                                <td class="label-col">{{ $taxLabel }}</td>
+                                <td class="val-col">₹{{ number_format($taxAmount, 2) }}</td>
+                            </tr>
+                        @endforeach
                         <tr>
                             <td class="label-col">Payment Status</td>
                             <td class="val-col">{{ strtoupper($paymentStatus) }}</td>

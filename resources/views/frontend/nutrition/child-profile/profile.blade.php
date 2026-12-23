@@ -459,7 +459,7 @@
                   </div>
                   <div style="display:flex; flex-wrap:wrap; gap:8px; margin-top:4px;">
                     <a href="{{ route('child-profile.export', $child->id) }}" class="cp-outline-btn" style="font-size:0.82rem;">
-                      Download Health Data (ZIP/JSON)
+                      Download Health Data (PDF)
                     </a>
                     <button type="button" class="cp-outline-btn" onclick="openChildDeleteModal()" style="font-size:0.82rem; border-color:#fca5a5; color:#b91c1c;">
                       Request Data Deletion

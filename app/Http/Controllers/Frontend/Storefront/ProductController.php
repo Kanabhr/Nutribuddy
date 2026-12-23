@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Frontend\Storefront;
 use App\Http\Controllers\Controller;
 use App\Models\Product;
 use App\Models\Setting;
+use App\Services\Storefront\ProductSearchService;
 use App\Services\Storefront\ProductDetailViewService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -13,8 +14,10 @@ use Illuminate\Support\Facades\Cache;
 
 class ProductController extends Controller
 {
-    public function index(Request $request)
+    public function index(Request $request, ProductSearchService $search)
     {
+        $rawQuery = $request->query('q');
+        $searchQuery = is_string($rawQuery) ? trim(mb_substr($rawQuery, 0, ProductSearchService::MAX_QUERY_LENGTH)) : '';
         $perPage = min(max((int) $request->integer('per_page', 24), 12), 48);
 
         $catalogMeta = Cache::remember('storefront.product_catalog_meta.v3', now()->addMinutes(10), function () {
@@ -99,6 +102,8 @@ class ProductController extends Controller
             });
         }
 
+        $search->apply($productsQuery, $searchQuery);
+
         $products = $productsQuery
             ->with([
                 'primaryImage:id,product_id,image_path,is_primary',
@@ -130,7 +135,15 @@ class ProductController extends Controller
                 'totalProducts' => $catalogMeta['totalProducts'],
                 'minPrice' => $catalogMeta['minPrice'],
                 'maxPrice' => max($catalogMeta['minPrice'], $catalogMeta['maxPrice']),
+                'searchQuery' => $searchQuery,
             ]);
+    }
+
+    public function search(Request $request)
+    {
+        $q = $request->query('q');
+
+        return redirect()->route('product', is_string($q) && trim($q) !== '' ? ['q' => trim($q)] : []);
     }
 
     public function show($slug, ProductDetailViewService $pdpViewService)

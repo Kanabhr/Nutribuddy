@@ -15,6 +15,7 @@ use App\Services\Payments\CashfreeSubscriptionService;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 use ZipArchive;
 
 class ChildDataPortabilityService
@@ -173,6 +174,84 @@ class ChildDataPortabilityService
             'filename' => "NutriBuddy-{$safeChildName}-Health-Data.json",
             'mime' => 'application/json',
         ];
+    }
+
+    /**
+     * Data for the parent's PDF. Follows the family-view rule: only approved plans are listed, and internal
+     * clinical flags, unreviewed plans, IP addresses and private file paths are left out.
+     *
+     * @return array<string, mixed>
+     */
+    public function buildParentReport(Child $child): array
+    {
+        $child->load([
+            'user:id,name,email,phone',
+            'parentalConsents',
+            'assessments' => fn ($q) => $q->latest('id'),
+            'assessments.answers.question:id,sort_order,question,section',
+            'assessments.dietPlans' => fn ($q) => $q->where('review_status', 'approved')->latest('id'),
+            'checkIns' => fn ($q) => $q->latest('id'),
+            'dietSubscriptions' => fn ($q) => $q->latest('id'),
+            'dietSubscriptions.subscriptionPlan:id,name,slug',
+        ]);
+
+        return [
+            'child' => $child,
+            'parent' => $child->user,
+            'consent' => $child->parentalConsents->whereNull('withdrawn_at')->sortByDesc('consented_at')->first(),
+            'assessments' => $child->assessments->map(fn ($assessment) => [
+                'date' => $assessment->created_at,
+                'details' => array_filter([
+                    'Weight' => $assessment->current_weight_kg ? $assessment->current_weight_kg.' kg' : null,
+                    'Height' => $assessment->current_height_cm ? $assessment->current_height_cm.' cm' : null,
+                    'BMI' => $assessment->bmi,
+                    'Diet type' => $this->plainText($assessment->diet_type),
+                    'Region' => $this->plainText($assessment->region),
+                    'Allergies' => $this->plainText($assessment->allergies),
+                    'Medical condition' => $this->plainText($assessment->medical_condition),
+                ], fn ($value) => $value !== null && $value !== ''),
+                'sections' => $assessment->answers
+                    ->filter(fn ($answer) => $answer->question !== null)
+                    ->sortBy(fn ($answer) => $answer->question->sort_order)
+                    ->map(fn ($answer) => [
+                        'section' => $answer->question->section ?: 'Other',
+                        'question' => $answer->question->question,
+                        'answer' => (int) $answer->question->sort_order === 31
+                            ? (filled($answer->answer_value) ? 'Blood report on file' : 'Not uploaded')
+                            : ($this->plainText($answer->answer_value) ?: 'Not answered'),
+                    ])
+                    ->groupBy('section'),
+                'approved_plans' => $assessment->dietPlans,
+            ]),
+            'checkIns' => $child->checkIns,
+            'subscriptions' => $child->dietSubscriptions->whereIn('payment_status', ['paid', 'free']),
+        ];
+    }
+
+    public function logParentReport(Child $child, User $actor): void
+    {
+        $this->accessLogs->logAccess('exported_child_data', 'Child', $child->id, $child->id, $child->user_id, ['format' => 'pdf'], $actor, 'web');
+    }
+
+    /** Flatten a stored answer (text, list, map or JSON string) into readable text. */
+    private function plainText(mixed $value): string
+    {
+        if (is_string($value) && in_array($value[0] ?? '', ['[', '{'], true)) {
+            $value = json_decode($value, true) ?? $value;
+        }
+        if (is_bool($value)) {
+            return $value ? 'Yes' : 'No';
+        }
+        if (is_array($value)) {
+            $isList = array_is_list($value);
+
+            return collect($value)
+                ->map(fn ($item, $key) => ($text = $this->plainText($item)) === '' ? '' : ($isList ? $text : Str::headline((string) $key).': '.$text))
+                ->filter(fn (string $text) => $text !== '')
+                ->implode(', ');
+        }
+
+        return trim((string) $value);
     }
 
     /**

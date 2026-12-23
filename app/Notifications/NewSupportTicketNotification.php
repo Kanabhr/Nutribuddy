@@ -43,7 +43,7 @@ class NewSupportTicketNotification extends Notification implements ShouldQueue
             'title' => 'New Support Ticket',
             'message' => 'A new support ticket (' . $this->ticket->ticket_number . ') has been created.',
             'ticket_id' => $this->ticket->id,
-            'action_url' => route('admin.ecommerce.support-tickets.index'),
+            'action_url' => route('admin.ecommerce.support-tickets.index', [], false),
         ];
     }
 }

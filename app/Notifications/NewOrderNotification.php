@@ -44,7 +44,7 @@ class NewOrderNotification extends Notification implements ShouldQueue
             'title' => 'New Order Received',
             'message' => 'Customer ' . $this->order->customer_name . ' has placed a new order #' . $this->order->order_number . '.',
             'order_id' => $this->order->id,
-            'action_url' => route('admin.ecommerce.orders.show', $this->order->id),
+            'action_url' => route('admin.ecommerce.orders.show', $this->order->id, false),
         ];
     }
 }

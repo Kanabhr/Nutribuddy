@@ -19,6 +19,8 @@ Route::post('/podcast/question', [BroadcastController::class, 'storeQuestion'])-
 Route::post('/podcast/guest', [BroadcastController::class, 'storeGuest'])->middleware('throttle:form-submit')->name('broadcast.guest.store');
 Route::permanentRedirect('/broadcast', '/podcast');
 Route::get('/product', [ProductController::class, 'index'])->name('product');
+// /search is the conventional address for site search; the product page does the actual searching.
+Route::get('/search', [ProductController::class, 'search'])->name('search');
 Route::get('/product/{slug}', [ProductController::class, 'show'])->name('product.show');
 Route::get('/pincode/check', [ProductController::class, 'checkPincode'])->name('storefront.pincode.check');
 Route::get('/diet-chart', function () {
