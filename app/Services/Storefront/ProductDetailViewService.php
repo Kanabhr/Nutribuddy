@@ -520,8 +520,7 @@ class ProductDetailViewService
             || $comboStockLimit > 0;
 
         $frontendVariants = $variantProducts
-            ->map(function ($variant) use ($maxCap, $product) {
-            ->map(function ($variant) use ($maxCap, $comboStockLimit, $comboChildrenAvailable) {
+            ->map(function ($variant) use ($maxCap, $product, $comboStockLimit, $comboChildrenAvailable) {
                 $attrs = is_array($variant->attributes) ? $variant->attributes : [];
                 $price = (float) $variant->display_price;
                 $comparePrice = (float) ($variant->display_compare_price ?? 0);
