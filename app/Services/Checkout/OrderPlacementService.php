@@ -492,15 +492,7 @@ class OrderPlacementService
         }
 
         $this->checkoutSummaryService->assertCouponMinimum($coupon, $subtotal);
-
-        if ($coupon->usage_limit !== null && $coupon->used_count >= $coupon->usage_limit) {
-            abort(422, 'Coupon usage limit reached.');
-        }
-
-        $userUsageCount = CouponUsage::where('coupon_id', $coupon->id)->where('user_id', $userId)->count();
-        if ($coupon->usage_limit_per_user !== null && $userUsageCount >= $coupon->usage_limit_per_user) {
-            abort(422, 'Coupon usage limit reached for this user.');
-        }
+        $coupon->assertUsableFor($userId);
     }
 
     private function validateInventory(Cart $cart): void

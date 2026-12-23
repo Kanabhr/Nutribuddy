@@ -118,6 +118,51 @@
                         </div>
 
                         <div class="col-md-6">
+                            <label class="form-label fw-bold">Max Redeemable Coins Cap (Per Order)</label>
+                            <div class="coin-input-group">
+                                <span class="coin-icon warning">
+                                    <iconify-icon icon="solar:shield-check-outline"></iconify-icon>
+                                </span>
+                                <input type="number" name="loyalty_max_redeemable_coins" min="0"
+                                    value="{{ old('loyalty_max_redeemable_coins', $settings['loyalty_max_redeemable_coins'] ?? 0) }}"
+                                    class="form-control" placeholder="0 = no fixed coin cap">
+                                <span class="coin-suffix">Coins (0 = Unlimited)</span>
+                            </div>
+                            <p class="text-xs text-secondary-light mt-2">Optional hard cap on coins per order on top of the % limit. Set 0 to allow full percentage-based redemption.</p>
+                            @error('loyalty_max_redeemable_coins')<span class="text-danger small">{{ $message }}</span>@enderror
+                        </div>
+
+                        <div class="col-md-6">
+                            <label class="form-label fw-bold">Pending Coin Unlock Window (Return Window)</label>
+                            <div class="coin-input-group">
+                                <span class="coin-icon">
+                                    <iconify-icon icon="solar:clock-circle-outline"></iconify-icon>
+                                </span>
+                                <input type="number" name="return_window_days" min="0" max="90"
+                                    value="{{ old('return_window_days', $settings['return_window_days'] ?? 7) }}"
+                                    class="form-control" placeholder="e.g. 7">
+                                <span class="coin-suffix">Days after delivery</span>
+                            </div>
+                            <p class="text-xs text-secondary-light mt-2">Days after delivery before pending order coins unlock. Set 0 on UAT/staging for immediate eligibility after delivery.</p>
+                            @error('return_window_days')<span class="text-danger small">{{ $message }}</span>@enderror
+                        </div>
+
+                        <div class="col-md-6">
+                            <label class="form-label fw-bold">Coin Expiry Duration</label>
+                            <div class="coin-input-group">
+                                <span class="coin-icon warning">
+                                    <iconify-icon icon="solar:calendar-outline"></iconify-icon>
+                                </span>
+                                <input type="number" name="coin_expiry_months" min="1" max="60"
+                                    value="{{ old('coin_expiry_months', $settings['coin_expiry_months'] ?? 6) }}"
+                                    class="form-control" placeholder="e.g. 6">
+                                <span class="coin-suffix">Months</span>
+                            </div>
+                            <p class="text-xs text-secondary-light mt-2">Validity of unlocked/credited coin lots before unused coins expire.</p>
+                            @error('coin_expiry_months')<span class="text-danger small">{{ $message }}</span>@enderror
+                        </div>
+
+                        <div class="col-md-6">
                             <label class="form-label fw-bold">System Status</label>
                             <div class="d-flex align-items-center gap-3 mt-1">
                                 <input type="hidden" name="loyalty_enabled" value="0">

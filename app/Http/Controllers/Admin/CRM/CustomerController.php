@@ -11,6 +11,7 @@ use App\Models\OrderReturn;
 use App\Models\ProductReview;
 use App\Models\User;
 use App\Services\Checkout\StateCityService;
+use App\Services\Loyalty\CoinLedgerService;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
@@ -311,5 +312,30 @@ class CustomerController extends Controller
             ->sort(SORT_NATURAL | SORT_FLAG_CASE)
             ->values()
             ->all();
+    }
+
+    public function adjustCoins(Request $request, User $customer, CoinLedgerService $ledger)
+    {
+        abort_unless($customer->role === 'customer', 404);
+
+        $validated = $request->validate([
+            'direction' => 'required|in:credit,debit',
+            'amount' => 'required|integer|min:1|max:1000000',
+            'reason' => 'required|string|min:3|max:255',
+        ]);
+
+        try {
+            $ledger->adjustManually(
+                $customer,
+                $validated['direction'],
+                (int) $validated['amount'],
+                $validated['reason'],
+                auth('admin')->user()
+            );
+        } catch (\InvalidArgumentException $e) {
+            return back()->with('error', $e->getMessage())->withInput();
+        }
+
+        return back()->with('success', ucfirst($validated['direction'])."ed {$validated['amount']} NB Coins for {$customer->name}.");
     }
 }

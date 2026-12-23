@@ -64,8 +64,8 @@ return [
         'earn_coins' => 'Earn :coins :coin_name on this purchase',
         'coins_modal_title' => 'A little thank-you from :brand',
         'coins_modal_close' => 'Close rewards details',
-        'coins_modal_shown_on' => 'Shown on this :price purchase.',
-        'coins_modal_description' => 'Earn rewards when you shop. Eligible coins and redemption terms are available in your account.',
+        'coins_modal_shown_on' => 'Shown on this :price purchase (earned on pre-GST product value).',
+        'coins_modal_description' => 'Calculated on the pre-GST product value (excluding shipping and COD fees). Eligible coins unlock after the return window and redemption limits apply at checkout.',
         'coins_modal_got_it' => 'Got it',
     ],
 

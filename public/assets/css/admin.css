@@ -66,3 +66,66 @@
 .ts-wrapper.single .ts-control:after {
     display: none !important; /* Hide default arrow to use our own if needed, or keep clean */
 }
+
+/* Searchable Customer Picker (Coupons Assign to User) */
+.nb-user-picker {
+    position: relative;
+    width: 100%;
+}
+.icon-field .nb-user-picker-trigger {
+    padding-left: 40px;
+}
+.nb-user-picker-trigger {
+    cursor: pointer;
+    background-color: var(--input-bg, #fff);
+}
+.nb-user-picker-trigger.is-placeholder {
+    color: var(--text-secondary-light, #64748b);
+}
+.nb-user-picker-menu {
+    position: absolute;
+    top: calc(100% + 4px);
+    left: 0;
+    right: 0;
+    z-index: 1065;
+    background: #fff;
+    border: 1px solid #d1d5db;
+    border-radius: 10px;
+    box-shadow: 0 12px 28px rgba(15, 23, 42, 0.14);
+    padding: 8px;
+}
+.nb-user-picker-search {
+    margin-bottom: 6px;
+}
+.nb-user-picker-list {
+    max-height: 230px;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+.nb-user-picker-item {
+    display: block;
+    width: 100%;
+    text-align: left;
+    background: transparent;
+    border: 0;
+    border-radius: 6px;
+    padding: 7px 10px;
+    font-size: 0.875rem;
+    color: #1e293b;
+    cursor: pointer;
+}
+.nb-user-picker-item:hover {
+    background-color: rgba(16, 185, 129, 0.1);
+}
+.nb-user-picker-item.active {
+    background-color: var(--nb-pink, #e11d74);
+    color: #fff;
+}
+.nb-user-picker-empty {
+    padding: 10px;
+    font-size: 0.85rem;
+    color: #64748b;
+    text-align: center;
+}

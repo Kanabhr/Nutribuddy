@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\Coupon;
 use App\Models\Product;
+use App\Models\ProductVariant;
 use App\Models\Setting;
 use App\Models\TaxRate;
 use App\Services\Loyalty\CoinRewardCalculator;
@@ -103,6 +104,22 @@ class PricingService
             'show_in_checkout' => true,
             'is_price_inclusive' => true,
         ];
+    }
+
+    /**
+     * Pre-GST taxable value for one unit of a storefront product/variant, matching calculate() coin-earning base.
+     */
+    public static function taxableAmountForUnit(Product $product, ?ProductVariant $variant = null): float
+    {
+        $unitPrice = round((float) ($variant?->price ?? $product->base_price), 0);
+        $taxProfile = self::resolveProductTaxProfile($product, catalogPriceIsInclusive: true);
+        $taxPercent = $taxProfile['tax_percent'];
+
+        if ($taxProfile['is_price_inclusive'] && $taxPercent > 0) {
+            return round($unitPrice / (1 + ($taxPercent / 100)), 2);
+        }
+
+        return round($unitPrice, 2);
     }
 
     public function calculate(
@@ -359,6 +376,9 @@ class PricingService
             'coin_discount' => $roundedCoinDiscount,
             'coins_redeemed' => $coinsRedeemed,
             'max_redeemable_coins' => $maxRedeemableCoins,
+            'coin_conversion_rate' => $coinToCashRate,
+            'coin_max_redemption_percent' => $discountPercent,
+            'coin_cap' => $adminCoinCap,
             'total_coins_earned' => $totalCoinsEarned,
             'display_subtotal' => round($displaySubtotal, 0),
             'display_tax_total' => round($displayTaxTotal, 0),

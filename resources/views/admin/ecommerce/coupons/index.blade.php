@@ -21,6 +21,9 @@
                         </span>
                         <select name="user_id" class="form-select select2-user" data-search-url="{{ route('admin.ecommerce.coupons.customers.search') }}" style="padding-left: 40px;">
                             <option value="">Any User</option>
+                            @foreach($customerOptions ?? [] as $opt)
+                                <option value="{{ $opt['value'] }}">{{ $opt['text'] }}</option>
+                            @endforeach
                         </select>
                     </div>
                 </div>
@@ -224,7 +227,7 @@
                                             data-bs-target="#editCouponModal"
                                             data-id="{{ $coupon->id }}"
                                             data-user_id="{{ $coupon->user_id }}"
-                                            data-user_label="{{ $coupon->user ? trim($coupon->user->name . ($coupon->user->phone ? ' ('.$coupon->user->phone.')' : ($coupon->user->email ? ' ('.$coupon->user->email.')' : ''))) : '' }}"
+                                            data-user_label="{{ $coupon->user ? trim($coupon->user->name . (($contacts = array_filter([$coupon->user->phone, $coupon->user->email])) ? ' (' . implode(' · ', $contacts) . ')' : '')) : '' }}"
                                             data-code="{{ $coupon->code }}"
                                             data-name="{{ $coupon->name }}"
                                             data-discount_type="{{ $coupon->discount_type }}"
@@ -279,6 +282,9 @@
                                     </span>
                                     <select name="user_id" id="edit_coupon_user_id" class="form-select select2-user" data-search-url="{{ route('admin.ecommerce.coupons.customers.search') }}" style="padding-left: 40px;">
                                         <option value="">Any User</option>
+                                        @foreach($customerOptions ?? [] as $opt)
+                                            <option value="{{ $opt['value'] }}">{{ $opt['text'] }}</option>
+                                        @endforeach
                                     </select>
                                 </div>
                             </div>
