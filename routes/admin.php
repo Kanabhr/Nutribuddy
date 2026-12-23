@@ -60,9 +60,12 @@ use App\Http\Controllers\Frontend\Nutrition\BloodReportController;
 use Illuminate\Support\Facades\Route;
 
 // ── Dashboard & Analytics ─────────────────────────────────────────────────────
-Route::middleware(['auth:admin', 'permission:view dashboard|manage dashboard,admin'])->controller(DashboardController::class)->group(function () {
-    Route::get('/admin', 'index')->name('admin.index');
+// Every admin user can open /admin. Without dashboard permission the controller shows a basic page with no business figures.
+Route::get('/admin', [DashboardController::class, 'index'])
+    ->middleware('auth:admin')
+    ->name('admin.index');
 
+Route::middleware(['auth:admin', 'permission:view dashboard|manage dashboard,admin'])->controller(DashboardController::class)->group(function () {
     Route::middleware('permission:view analytics|manage analytics,admin')->group(function () {
         Route::get('/admin/analytics', 'analytics')->name('admin.analytics');
         Route::get('/admin/analytics/table/{table}', 'analyticsTable')->name('admin.analytics.table');

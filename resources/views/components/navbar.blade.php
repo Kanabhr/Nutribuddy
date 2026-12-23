@@ -55,7 +55,7 @@
                                     $data = $notification->data;
                                     $isUnread = is_null($notification->read_at);
                                 @endphp
-                                <a href="{{ $data['action_url'] ?? 'javascript:void(0)' }}" class="dropdown-item p-16 border-bottom d-flex align-items-start gap-3 nb-notification-dropdown-item {{ $isUnread ? 'bg-primary-50' : '' }}">
+                                <a href="{{ \App\Support\AdminNotificationLink::relative($data['action_url'] ?? null) ?? 'javascript:void(0)' }}" class="dropdown-item p-16 border-bottom d-flex align-items-start gap-3 nb-notification-dropdown-item {{ $isUnread ? 'bg-primary-50' : '' }}">
                                     <div class="flex-shrink-0 w-40-px h-40-px radius-circle bg-primary-100 text-primary-600 d-flex align-items-center justify-content-center text-xl">
                                         <i class="ri-notification-3-line"></i>
                                     </div>

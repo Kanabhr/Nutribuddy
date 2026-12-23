@@ -50,6 +50,82 @@ class SubscriptionPlanControllerRegressionTest extends TestCase
         ]);
     }
 
+    public function test_plan_update_rejects_longer_terms_that_cost_more_per_month(): void
+    {
+        $plan = SubscriptionPlan::create(['name' => 'Plus', 'slug' => 'plus', 'price' => 999, 'is_active' => true]);
+
+        // NB-024: quarterly 3999 > 3 x 999, annual 45000 > 12 x 999.
+        $this->patch(route('admin.ecommerce.diet-plans.update', $plan), [
+            'name' => 'Plus',
+            'monthly_price' => '999',
+            'quarterly_price' => '3999',
+            'annual_price' => '45000',
+        ])->assertSessionHasErrors(['quarterly_price', 'annual_price']);
+
+        $this->assertDatabaseMissing('subscription_plans', ['id' => $plan->id, 'quarterly_price' => 3999]);
+    }
+
+    public function test_plan_update_rejects_a_term_priced_exactly_like_the_shorter_one(): void
+    {
+        $plan = SubscriptionPlan::create(['name' => 'Pro', 'slug' => 'pro', 'price' => 399, 'is_active' => true]);
+
+        $this->patch(route('admin.ecommerce.diet-plans.update', $plan), [
+            'name' => 'Pro',
+            'monthly_price' => '399',
+            'quarterly_price' => '1197',
+        ])->assertSessionHasErrors('quarterly_price');
+    }
+
+    public function test_plan_update_rejects_annual_that_is_dearer_per_month_than_quarterly(): void
+    {
+        $plan = SubscriptionPlan::create(['name' => 'Pro', 'slug' => 'pro', 'price' => 399, 'is_active' => true]);
+
+        $this->patch(route('admin.ecommerce.diet-plans.update', $plan), [
+            'name' => 'Pro',
+            'quarterly_price' => '1000',
+            'annual_price' => '4000',
+        ])->assertSessionHasErrors('annual_price');
+    }
+
+    public function test_plan_update_accepts_properly_discounted_terms_and_partial_prices(): void
+    {
+        $plan = SubscriptionPlan::create(['name' => 'Pro', 'slug' => 'pro', 'price' => 399, 'is_active' => true]);
+
+        $this->patch(route('admin.ecommerce.diet-plans.update', $plan), [
+            'name' => 'Pro',
+            'monthly_price' => '399',
+            'quarterly_price' => '1099',
+            'annual_price' => '3999',
+        ])->assertSessionHasNoErrors();
+
+        // Only some cycles offered: nothing to compare, so no error.
+        $this->patch(route('admin.ecommerce.diet-plans.update', $plan), [
+            'name' => 'Pro',
+            'annual_price' => '3999',
+        ])->assertSessionHasNoErrors();
+    }
+
+    public function test_already_mispriced_plan_can_still_be_switched_off(): void
+    {
+        $prices = ['monthly_price' => 999, 'quarterly_price' => 3999, 'annual_price' => 45000];
+        $plan = SubscriptionPlan::create(['name' => 'Plus', 'slug' => 'plus', 'price' => 999, 'is_active' => true] + $prices);
+
+        $this->patch(route('admin.ecommerce.diet-plans.update', $plan), ['name' => 'Plus'] + $prices)
+            ->assertSessionHasNoErrors();
+
+        $this->assertFalse($plan->fresh()->is_active);
+    }
+
+    public function test_plan_create_applies_the_same_cycle_price_rule(): void
+    {
+        $this->post(route('admin.ecommerce.diet-plans.store'), [
+            'name' => 'Plus', 'slug' => 'plus', 'price' => 999, 'level' => 'plus',
+            'monthly_price' => 999, 'quarterly_price' => 3999,
+        ])->assertSessionHasErrors('quarterly_price');
+
+        $this->assertDatabaseMissing('subscription_plans', ['slug' => 'plus']);
+    }
+
     public function test_plan_update_validates_the_name(): void
     {
         $plan = SubscriptionPlan::create(['name' => 'Old Plan', 'slug' => 'old-plan', 'price' => 0, 'is_active' => true]);

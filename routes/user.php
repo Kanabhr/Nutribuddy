@@ -116,7 +116,7 @@ Route::middleware('auth')->group(function () {
         Route::get('/child-profile', [ChildProfileController::class, 'userPanelShow'])->name('child-profile');
         Route::get('/child-profile/create', [ChildProfileController::class, 'create'])->name('child-profile.create');
         Route::patch('/child-profile/{child}', [ChildProfileController::class, 'update'])->whereNumber('child')->name('child-profile.update');
-        Route::get('/child-profile/{child}/export', [ChildProfileController::class, 'exportData'])->whereNumber('child')->name('child-profile.export');
+        Route::get('/child-profile/{child}/export', [ChildProfileController::class, 'exportData'])->whereNumber('child')->middleware('throttle:10,1')->name('child-profile.export');
         Route::post('/child-profile/{child}/delete', [ChildProfileController::class, 'destroyData'])->whereNumber('child')->name('child-profile.delete');
         Route::get('/growth-signal', function (\Illuminate\Http\Request $request, \App\Services\Nutrition\NutritionPageService $nutritionPages) {
             $selection = $nutritionPages->resolveChildSelection((int) auth()->id(), $request->query('child_id'));

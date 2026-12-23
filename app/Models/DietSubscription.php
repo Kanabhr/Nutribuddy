@@ -8,6 +8,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Facades\Schema;
 use App\Models\Nutrition\Child;
+use App\Services\Nutrition\DietGstService;
 
 class DietSubscription extends Model
 {
@@ -31,6 +32,11 @@ class DietSubscription extends Model
         'renewed_from_id',
     ];
 
+    protected static function booted(): void
+    {
+        static::creating(fn (DietSubscription $subscription) => DietGstService::stamp($subscription));
+    }
+
     protected function casts(): array
     {
         return [
@@ -38,6 +44,7 @@ class DietSubscription extends Model
             'expires_at' => 'datetime',
             'cancelled_at' => 'datetime',
             'amount_paid' => 'decimal:2',
+            'gst_rate' => 'decimal:2',
             'plans_remaining' => 'integer',
         ];
     }

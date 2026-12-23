@@ -104,3 +104,18 @@
     @error('default_tax_rate_id')<span class="text-danger small">{{ $message }}</span>@enderror
     <p class="text-xs text-secondary-light mt-1">Applied as <strong>GST-Inclusive</strong> when a product has no specific Tax Rate selected—customer price stays unchanged while invoices extract CGST+SGST or IGST cleanly.</p>
 </div>
+
+
+<div class="col-md-6">
+    <label class="form-label">Diet Plan GST Rate (%)</label>
+    <div class="icon-field">
+        <span class="icon">
+            <iconify-icon icon="lucide:percent"></iconify-icon>
+        </span>
+        <input type="number" name="diet_plan_gst_rate" min="0" max="100" step="0.01"
+               value="{{ old('diet_plan_gst_rate', $settings['diet_plan_gst_rate'] ?? '') }}"
+               class="form-control" placeholder="Leave blank if not decided">
+    </div>
+    @error('diet_plan_gst_rate')<span class="text-danger small">{{ $message }}</span>@enderror
+    <p class="text-xs text-secondary-light mt-1">Diet plan prices are treated as <strong>GST-inclusive</strong>: the customer pays the same price and the invoice shows the tax inside it. Applies to new purchases only. Blank or 0 shows no GST on diet invoices.</p>
+</div>

@@ -52,7 +52,18 @@
 
                 <div class="plp-filter-block">
                     <h3>Search</h3>
-                    <input type="search" id="plpSearch" placeholder="Search products" autocomplete="off">
+                    <form method="GET" action="{{ route('product') }}" role="search" class="plp-search-form">
+                        @if (request()->filled('type'))
+                            <input type="hidden" name="type" value="{{ request('type') }}">
+                        @endif
+                        <input type="search" id="plpSearch" name="q" value="{{ $searchQuery ?? '' }}"
+                            placeholder="Search name, ingredient, tag or combo" autocomplete="off" maxlength="100">
+                        <button type="submit" class="plp-search-btn">Search</button>
+                    </form>
+                    @if (!empty($searchQuery))
+                        <a class="plp-search-clear"
+                            href="{{ route('product', array_filter(['type' => request('type')])) }}">Clear search</a>
+                    @endif
                 </div>
 
                 <div class="plp-filter-block">
@@ -90,10 +101,10 @@
                 {{-- Toolbar --}}
                 <div class="plp-toolbar">
                     <div>
-                        <strong><span id="plpVisible">{{ $productsList->count() }}</span> products found</strong>
+                        <strong><span id="plpVisible">{{ $products->total() }}</span> products found{{ !empty($searchQuery) ? ' for “' . $searchQuery . '”' : '' }}</strong>
                         <p>Showing <span
-                                id="plpRange">{{ $productsList->isNotEmpty() ? '1-' . $productsList->count() : '0-0' }}</span>
-                            of {{ $productsList->count() }}</p>
+                                id="plpRange">{{ $products->total() > 0 ? $products->firstItem() . '-' . $products->lastItem() : '0-0' }}</span>
+                            of {{ $products->total() }}</p>
                     </div>
                     <div class="plp-toolbar-actions">
                         <select id="plpSort" aria-label="Sort products">
@@ -112,17 +123,17 @@
 
                 {{-- Product Type Filter Tabs (All / Individual / Combos) --}}
                 <div class="plp-type-tabs" style="display:flex;gap:10px;margin-bottom:18px;flex-wrap:wrap;">
-                    <a href="{{ request()->fullUrlWithQuery(['type' => 'all', 'tab' => null]) }}"
+                    <a href="{{ request()->fullUrlWithQuery(['type' => 'all', 'tab' => null, 'page' => null]) }}"
                        class="plp-tab-btn {{ (!request('type') || request('type') === 'all') ? 'active' : '' }}"
                        style="padding:6px 16px;border-radius:20px;font-size:0.85rem;font-weight:700;text-decoration:none;border:1.5px solid #e2e8f0;color:{{ (!request('type') || request('type') === 'all') ? '#fff' : '#475569' }};background:{{ (!request('type') || request('type') === 'all') ? '#6b21a8' : '#fff' }};">
                         All Products
                     </a>
-                    <a href="{{ request()->fullUrlWithQuery(['type' => 'individual', 'tab' => 'individual']) }}"
+                    <a href="{{ request()->fullUrlWithQuery(['type' => 'individual', 'tab' => 'individual', 'page' => null]) }}"
                        class="plp-tab-btn {{ request('type') === 'individual' ? 'active' : '' }}"
                        style="padding:6px 16px;border-radius:20px;font-size:0.85rem;font-weight:700;text-decoration:none;border:1.5px solid #e2e8f0;color:{{ request('type') === 'individual' ? '#fff' : '#475569' }};background:{{ request('type') === 'individual' ? '#6b21a8' : '#fff' }};">
                         Single Products
                     </a>
-                    <a href="{{ request()->fullUrlWithQuery(['type' => 'combos', 'tab' => 'combos']) }}"
+                    <a href="{{ request()->fullUrlWithQuery(['type' => 'combos', 'tab' => 'combos', 'page' => null]) }}"
                        class="plp-tab-btn {{ request('type') === 'combos' ? 'active' : '' }}"
                        style="padding:6px 16px;border-radius:20px;font-size:0.85rem;font-weight:700;text-decoration:none;border:1.5px solid #e2e8f0;color:{{ request('type') === 'combos' ? '#fff' : '#475569' }};background:{{ request('type') === 'combos' ? '#6b21a8' : '#fff' }};">
                         Combo Packs
@@ -272,6 +283,19 @@
                     <h3>No products found</h3>
                     <p>Please clear filters or search another product.</p>
                 </div>
+
+                @if ($products->hasPages())
+                    <nav class="plp-pagination" aria-label="Product pages">
+                        @foreach ($products->onEachSide(1)->linkCollection() as $link)
+                            @if ($link['url'] === null)
+                                <span class="plp-page-link is-disabled">{!! $link['label'] !!}</span>
+                            @else
+                                <a href="{{ $link['url'] }}" class="plp-page-link {{ $link['active'] ? 'is-active' : '' }}"
+                                    @if ($link['active']) aria-current="page" @endif>{!! $link['label'] !!}</a>
+                            @endif
+                        @endforeach
+                    </nav>
+                @endif
             </div>{{-- /plp-results --}}
         </div>{{-- /plp-layout --}}
     </section>
@@ -379,6 +403,66 @@
         #plpSearch:focus {
             border-color: var(--pk);
             box-shadow: 0 0 0 4px rgba(255, 77, 143, .08);
+        }
+
+        .plp-search-form {
+            display: flex;
+            gap: 8px;
+        }
+
+        .plp-search-form #plpSearch {
+            flex: 1 1 auto;
+            min-width: 0;
+        }
+
+        .plp-search-btn {
+            background: var(--pk);
+            border: 0;
+            border-radius: 14px;
+            color: #fff;
+            cursor: pointer;
+            font-family: 'Nunito', sans-serif;
+            font-size: .85rem;
+            font-weight: 900;
+            height: 44px;
+            padding: 0 14px;
+        }
+
+        .plp-search-clear {
+            color: var(--pk);
+            display: inline-block;
+            font-size: .82rem;
+            font-weight: 800;
+            margin-top: 8px;
+        }
+
+        .plp-pagination {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            justify-content: center;
+            margin-top: 28px;
+        }
+
+        .plp-page-link {
+            background: #fff;
+            border: 1.5px solid #e2e8f0;
+            border-radius: 20px;
+            color: #475569;
+            font-size: .85rem;
+            font-weight: 700;
+            padding: 6px 14px;
+            text-decoration: none;
+        }
+
+        .plp-page-link.is-active {
+            background: #6b21a8;
+            border-color: #6b21a8;
+            color: #fff;
+        }
+
+        .plp-page-link.is-disabled {
+            opacity: .45;
         }
 
         .plp-cat-btn {
@@ -890,7 +974,6 @@
             const cards = Array.from(document.querySelectorAll('.plp-card'));
             const grid = document.getElementById('plpGrid');
             const catBtns = Array.from(document.querySelectorAll('.plp-cat-btn'));
-            const search = document.getElementById('plpSearch');
             const minInput = document.getElementById('plpMinPrice');
             const maxInput = document.getElementById('plpMaxPrice');
             const range = document.getElementById('plpPriceRange');
@@ -899,6 +982,9 @@
             const clearBtn = document.getElementById('plpClear');
             const visible = document.getElementById('plpVisible');
             const rangeEl = document.getElementById('plpRange');
+            // Server totals cover every page; the filters below only see the cards on this page.
+            const serverTotal = visible?.textContent;
+            const serverRange = rangeEl?.textContent;
             const empty = document.getElementById('plpEmpty');
             const filterDrawer = document.getElementById('plpFilterDrawer');
             const filterBackdrop = document.getElementById('plpFilterBackdrop');
@@ -937,7 +1023,6 @@
             };
 
             const filter = () => {
-                const q = (search?.value || '').trim().toLowerCase();
                 const minP = Number(minInput?.value || initMin);
                 const maxP = Number(maxInput?.value || initMax);
                 let count = 0;
@@ -947,15 +1032,15 @@
                 cards.forEach(card => {
                     const price = Number(card.dataset.price);
                     const show = (activeCat === 'all' || card.dataset.cat === activeCat) &&
-                        (!q || card.dataset.search.includes(q)) &&
                         price >= minP && price <= maxP;
                     card.hidden = !show;
                     if (show) count++;
                 });
 
                 if (label) label.textContent = Number(maxInput?.value || initMax).toLocaleString('en-IN');
-                if (visible) visible.textContent = count;
-                if (rangeEl) rangeEl.textContent = count ? `1-${count}` : '0-0';
+                const unfiltered = count === cards.length;
+                if (visible) visible.textContent = unfiltered ? serverTotal : count;
+                if (rangeEl) rangeEl.textContent = unfiltered ? serverRange : `${count} on this page`;
                 if (empty) empty.hidden = count > 0;
                 sortCards();
             };
@@ -964,7 +1049,6 @@
                 activeCat = b.dataset.cat;
                 filter();
             }));
-            search?.addEventListener('input', filter);
             sort?.addEventListener('change', filter);
             minInput?.addEventListener('input', filter);
             maxInput?.addEventListener('input', () => {
@@ -987,7 +1071,6 @@
 
             clearBtn?.addEventListener('click', () => {
                 activeCat = 'all';
-                if (search) search.value = '';
                 if (minInput) minInput.value = initMin;
                 if (maxInput) maxInput.value = initMax;
                 if (range) range.value = initMax;

@@ -152,10 +152,11 @@ class RolePermissionTest extends TestCase
         $response->assertDontSee('Catalog &amp; Inventory', false);
     }
 
-    public function test_admin_without_dashboard_permission_cannot_view_dashboard(): void
+    public function test_admin_without_dashboard_permission_sees_only_the_basic_dashboard(): void
     {
         $this->actingAs($this->unauthorizedUser, 'admin')
             ->get(route('admin.index'))
-            ->assertForbidden();
+            ->assertOk()
+            ->assertViewIs('admin.dashboard.basic');
     }
 }

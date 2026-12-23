@@ -59,6 +59,7 @@ class GeneralSettingController extends Controller
             'invoice_next_number' => (string) Setting::get('invoice_next_number', ''),
             'invoice_preview' => $invoiceNumberService->previewNextInvoiceNumber(),
             'default_tax_rate_id' => (string) Setting::get('default_tax_rate_id', ''),
+            'diet_plan_gst_rate' => (string) Setting::get('diet_plan_gst_rate', ''),
         ];
 
         $inheritedContact = [

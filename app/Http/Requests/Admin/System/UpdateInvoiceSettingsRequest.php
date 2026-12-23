@@ -39,6 +39,7 @@ class UpdateInvoiceSettingsRequest extends FormRequest
             'invoice_prefix' => ['nullable', 'string', 'max:11', 'regex:/^[A-Z0-9\/-]*$/'],
             'invoice_next_number' => ['nullable', 'integer', 'min:1', 'max:99999999'],
             'default_tax_rate_id' => ['nullable', 'integer', 'exists:tax_rates,id'],
+            'diet_plan_gst_rate' => ['nullable', 'numeric', 'min:0', 'max:100', 'decimal:0,2'],
         ];
     }
 }

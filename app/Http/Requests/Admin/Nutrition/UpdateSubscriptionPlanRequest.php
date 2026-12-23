@@ -2,10 +2,13 @@
 
 namespace App\Http\Requests\Admin\Nutrition;
 
+use App\Http\Requests\Admin\Nutrition\Concerns\ValidatesCyclePrices;
 use Illuminate\Foundation\Http\FormRequest;
 
 class UpdateSubscriptionPlanRequest extends FormRequest
 {
+    use ValidatesCyclePrices;
+
     public function authorize(): bool
     {
         return $this->user('admin')?->can('manage diet chart') ?? false;

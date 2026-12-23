@@ -127,7 +127,7 @@ class AdminNavigationService
                         'icon' => 'solar:home-smile-angle-outline',
                         'route' => 'admin.index',
                         'active_routes' => ['admin.index'],
-                        'permissions' => ['view dashboard', 'manage dashboard'],
+                        'permissions' => [],
                     ],
                     [
                         'label' => 'Analytics',

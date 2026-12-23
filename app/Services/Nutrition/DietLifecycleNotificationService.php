@@ -48,7 +48,7 @@ class DietLifecycleNotificationService
                 'title' => 'Diet plan purchase confirmed',
                 'message' => "{$userName} purchased {$planName}".($childName ? " for {$childName}." : '.'),
                 'subscription_id' => $subscription->id,
-                'action_url' => route('admin.nutrition.diet-subscriptions.show', $subscription),
+                'action_url' => route('admin.nutrition.diet-subscriptions.show', $subscription, false),
             ]);
         });
     }
@@ -65,7 +65,7 @@ class DietLifecycleNotificationService
                 'message' => "A diet chart for {$childName} was generated and is awaiting professional review.",
                 'child_id' => $assessment->child_id,
                 'diet_plan_id' => $dietPlan->id,
-                'action_url' => route('admin.nutrition.diet-subscriptions.index'),
+                'action_url' => route('admin.nutrition.diet-subscriptions.index', [], false),
             ]);
         });
     }
@@ -100,7 +100,7 @@ class DietLifecycleNotificationService
                 'message' => "The diet chart for {$childName} was approved and released to the customer.",
                 'child_id' => $lead->child_id,
                 'diet_plan_id' => $dietPlan->id,
-                'action_url' => route('admin.nutrition.diet-subscriptions.index'),
+                'action_url' => route('admin.nutrition.diet-subscriptions.index', [], false),
             ]);
         });
     }
@@ -118,7 +118,7 @@ class DietLifecycleNotificationService
                 'title' => 'Diet subscription expired',
                 'message' => "{$planName} for {$userName}".($childName ? " ({$childName})" : '').' has expired.',
                 'subscription_id' => $subscription->id,
-                'action_url' => route('admin.nutrition.diet-subscriptions.show', $subscription),
+                'action_url' => route('admin.nutrition.diet-subscriptions.show', $subscription, false),
             ]);
         });
     }
