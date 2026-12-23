@@ -67,6 +67,10 @@
         <div style="padding: 14px 18px; border-radius: 10px; background-color: #ecfdf5; border: 1px solid #a7f3d0; color: #065f46; font-size: 13px; line-height: 1.6; margin-bottom: 24px;">
             ✅ <strong>Refund Completed:</strong> Your refund of <strong>₹{{ number_format($orderReturn->refund_amount, 2) }}</strong> has been completed{{ $orderReturn->refund_arn ? ' (Bank Ref / ARN: ' . e($orderReturn->refund_arn) . ')' : '' }}.
         </div>
+    @elseif($orderReturn->refund_amount > 0 && $orderReturn->status === 'refund_processed' && $orderReturn->refund_arn && strtolower((string) $orderReturn->order?->payment_method) === 'cod')
+        <div style="padding: 14px 18px; border-radius: 10px; background-color: #f5f3ff; border: 1px solid #ddd6fe; color: #5b21b6; font-size: 13px; line-height: 1.6; margin-bottom: 24px;">
+            💰 <strong>Refund Sent:</strong> Your refund of <strong>₹{{ number_format($orderReturn->refund_amount, 2) }}</strong> has been sent to your saved UPI / bank account (Payment Ref: {{ $orderReturn->refund_arn }}).
+        </div>
     @elseif($orderReturn->refund_amount > 0 && $orderReturn->status === 'refund_processed')
         <div style="padding: 14px 18px; border-radius: 10px; background-color: #f5f3ff; border: 1px solid #ddd6fe; color: #5b21b6; font-size: 13px; line-height: 1.6; margin-bottom: 24px;">
             💰 <strong>Refund Initiated:</strong> Your refund of <strong>₹{{ number_format($orderReturn->refund_amount, 2) }}</strong> has been initiated to your original payment method. You will be notified as soon as it completes (typically 3–5 business days).

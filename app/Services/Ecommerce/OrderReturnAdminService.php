@@ -18,7 +18,7 @@ use Illuminate\Validation\ValidationException;
 /** Applies return review decisions, timeline tracking, restocking, benefit reversal, and async refunds. */
 class OrderReturnAdminService
 {
-    /** @param array{status: string, refund_amount: int|float|string, refund_override_reason?: string|null, restock_to_batch?: bool|null, admin_note?: string|null} $data */
+    /** @param array{status: string, refund_amount: int|float|string, refund_override_reason?: string|null, refund_arn?: string|null, restock_to_batch?: bool|null, admin_note?: string|null} $data */
     public function updateStatus(OrderReturn $orderReturn, array $data, int $adminId): OrderReturn
     {
         return DB::transaction(function () use ($orderReturn, $data, $adminId): OrderReturn {
@@ -83,6 +83,8 @@ class OrderReturnAdminService
                 $data['refund_override_approved_by'] = null;
                 $data['refund_override_approved_at'] = null;
             }
+
+            $data = $this->applyCodPayoutRules($lockedReturn, $order, $data);
 
             $lockedReturn->update($data);
 
@@ -304,6 +306,56 @@ class OrderReturnAdminService
         });
     }
 
+    /**
+     * NB-012: a COD refund is paid by hand, so it cannot be marked processed or completed until we know
+     * where the money goes and have the UTR / reference that proves it was sent.
+     *
+     * @param  array<string, mixed>  $data
+     * @return array<string, mixed>
+     */
+    private function applyCodPayoutRules(OrderReturn $orderReturn, ?Order $order, array $data): array
+    {
+        $reference = trim((string) ($data['refund_arn'] ?? ''));
+        unset($data['refund_arn']);
+
+        // Gateway refunds get their reference from the gateway, never from this form.
+        if (! $order || strtolower((string) $order->payment_method) !== 'cod') {
+            return $data;
+        }
+
+        $targetStatus = (string) ($data['status'] ?? $orderReturn->status);
+        if (! in_array($targetStatus, OrderFlow::REFUND_PHASE_RETURN_STATUSES, true)) {
+            return $data;
+        }
+
+        $payout = $orderReturn->refund_payout_snapshot ?: $order->user?->fullRefundPayoutSnapshot();
+        $reference = $reference !== '' ? $reference : trim((string) $orderReturn->refund_arn);
+        $amount = (float) ($data['refund_amount'] ?? $orderReturn->refund_amount);
+
+        // Only a move into a refund status is blocked, so notes on older closed returns can still be saved.
+        if ($targetStatus !== $orderReturn->status && $amount > 0) {
+            $errors = [];
+            if (empty($payout)) {
+                $errors['status'] = ['Customer has not added UPI or bank refund details yet. Ask them to add these in My Account > Personal Info before processing this COD refund.'];
+            }
+            if ($reference === '') {
+                $errors['refund_arn'] = ['Enter the UTR / payment reference of the COD refund transfer.'];
+            }
+            if ($errors !== []) {
+                throw ValidationException::withMessages($errors);
+            }
+        }
+
+        if (! empty($payout)) {
+            $data['refund_payout_snapshot'] = $payout;
+        }
+        if ($reference !== '') {
+            $data['refund_arn'] = $reference;
+        }
+
+        return $data;
+    }
+
     private function handleManualCompletion(OrderReturn $orderReturn, Order $order, int $adminId, string $actorName): void
     {
         $provider = strtolower((string) $order->payment_method);
@@ -339,7 +391,7 @@ class OrderReturnAdminService
                 'amount' => $orderReturn->refund_amount,
                 'initiated_by' => $adminId,
                 'paid_at' => now(),
-                'notes' => "Return #{$orderReturn->return_number} marked Refund Completed by {$actorName}",
+                'notes' => "Return #{$orderReturn->return_number} marked Refund Completed by {$actorName}".($orderReturn->refund_arn ? " | Ref: {$orderReturn->refund_arn}" : ''),
             ]);
         }
 

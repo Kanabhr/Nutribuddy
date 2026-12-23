@@ -67,16 +67,22 @@ class RefundProcessingService
                     'refund_failure_reason' => null,
                 ])->save();
 
+                // Nothing is queued for a manual refund: with a reference on file the money has already been sent.
+                $reference = trim((string) $lockedReturn->refund_arn);
+                $summary = $reference !== ''
+                    ? 'Refund transferred manually. Payment reference: '.$reference.'.'
+                    : 'COD / manual refund marked as Refund Processed. Transfer to customer payout details and mark Refund Completed.';
+
                 OrderReturnHistory::create([
                     'order_return_id' => $lockedReturn->id,
                     'from_status' => $lockedReturn->status,
                     'to_status' => $lockedReturn->status,
-                    'event_type' => 'refund_queued',
+                    'event_type' => $reference !== '' ? 'refund_transferred' : 'refund_queued',
                     'actor_type' => 'admin',
                     'actor_id' => $adminId,
                     'actor_name' => $actorName,
-                    'remark' => $note ?: 'COD / manual refund marked as Refund Processed. Transfer to customer payout details and mark Refund Completed.',
-                    'metadata' => ['provider' => $mode, 'refund_amount' => (float) $lockedReturn->refund_amount],
+                    'remark' => $reference !== '' ? trim(($note ? $note."\n" : '').$summary) : ($note ?: $summary),
+                    'metadata' => ['provider' => $mode, 'refund_amount' => (float) $lockedReturn->refund_amount, 'refund_reference' => $reference ?: null],
                 ]);
 
                 return;

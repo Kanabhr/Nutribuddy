@@ -115,6 +115,7 @@ class OrderWorkflowRegressionTest extends TestCase
             'reason' => 'Damaged product',
             'status' => 'approved',
             'refund_amount' => 250,
+            'refund_payout_snapshot' => ['method' => 'upi', 'upi_id' => 'parent@okaxis'],
         ]);
         OrderReturnItem::create([
             'order_return_id' => $orderReturn->id,
@@ -136,6 +137,7 @@ class OrderWorkflowRegressionTest extends TestCase
             ->patch(route('admin.ecommerce.order-returns.update', $orderReturn), [
                 'status' => 'completed',
                 'refund_amount' => 250,
+                'refund_arn' => 'UTR412345678901',
             ])
             ->assertRedirect(route('admin.ecommerce.order-returns.index'));
 

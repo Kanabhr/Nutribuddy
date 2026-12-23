@@ -7,7 +7,7 @@
 @endphp
 
 @if (!empty($items))
-<section class="faq-section reveal">
+<section class="faq-section reveal" id="faqs">
     <h2 class="sec-title">{!! \App\Support\HtmlSanitizer::clean($title) !!}</h2>
     <div class="faq-list">
         @foreach($items as $faq)

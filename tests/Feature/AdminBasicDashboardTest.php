@@ -27,7 +27,7 @@ class AdminBasicDashboardTest extends TestCase
         return User::factory()->create(['role' => 'admin', 'is_active' => 1])->assignRole($role);
     }
 
-    public function test_staff_sees_basic_dashboard_with_only_permitted_links_and_no_figures(): void
+    public function test_staff_sees_only_the_welcome_message_and_no_figures(): void
     {
         $this->mock(DashboardOverviewService::class)->shouldNotReceive('stats');
 
@@ -35,7 +35,8 @@ class AdminBasicDashboardTest extends TestCase
             ->get('/admin')
             ->assertOk()
             ->assertViewIs('admin.dashboard.basic')
-            ->assertSee('QA Staff')
+            ->assertSee('Welcome to the NutriBuddy Panel')
+            ->assertDontSee('Avg. Order Value')
             ->assertSee(route('admin.ecommerce.diet-plans.index'), false)
             ->assertDontSee(route('admin.ecommerce.orders.index'), false);
     }

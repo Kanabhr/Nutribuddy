@@ -154,6 +154,7 @@ class RefundProcessingAndApiLogsTest extends TestCase
         $orderReturn = OrderReturn::create([
             'order_id' => $order->id,
             'return_number' => 'RET-TL-001',
+            'refund_payout_snapshot' => ['method' => 'upi', 'upi_id' => 'riya@okaxis'],
             'status' => 'pending',
             'reason' => 'Wrong flavor',
             'refund_amount' => 500.00,
@@ -188,6 +189,7 @@ class RefundProcessingAndApiLogsTest extends TestCase
                 'status' => 'refund_processed',
                 'refund_amount' => 500.00,
                 'admin_note' => 'COD payout queued to customer UPI',
+                'refund_arn' => 'UTR412345678901',
             ])
             ->assertRedirect(route('admin.ecommerce.order-returns.index'));
 

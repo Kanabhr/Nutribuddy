@@ -175,18 +175,12 @@ class StorefrontProductSearchTest extends TestCase
         $this->assertCount(2, $this->names(html_entity_decode($match[1])));
     }
 
-    public function test_search_route_redirects_to_the_product_page_with_the_query(): void
-    {
-        $this->get('/search?q=dha')->assertRedirect(route('product', ['q' => 'dha']));
-        $this->get('/search')->assertRedirect(route('product'));
-        $this->get('/search?q[]=x')->assertRedirect(route('product'));
-    }
-
-    public function test_header_has_a_search_box_that_submits_to_the_product_page(): void
+    public function test_header_has_a_search_icon_that_opens_a_site_wide_search_box(): void
     {
         $this->get(route('home'))
             ->assertOk()
-            ->assertSee('class="nav-search"', false)
-            ->assertSee('name="q"', false);
+            ->assertSee('id="navSearchBtn"', false)
+            ->assertSee('id="navSearchPanel" hidden', false)
+            ->assertSee('action="'.route('search').'"', false);
     }
 }

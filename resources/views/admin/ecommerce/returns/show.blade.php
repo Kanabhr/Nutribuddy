@@ -451,6 +451,7 @@
                             $defaultRefundValue = $hasApprovedOverride
                                 ? (float) $orderReturn->refund_amount
                                 : round(min((float) $orderReturn->refund_amount, $returnedItemsCap), 2);
+                            $codPayout = $orderReturn->refund_payout_snapshot ?: $orderReturn->order?->user?->fullRefundPayoutSnapshot();
                             $pendingOverride = $orderReturn->refund_override_amount !== null && $orderReturn->refund_override_approved_by === null;
                         @endphp
 
@@ -522,6 +523,20 @@
                                 <small class="text-muted d-block mt-1">Saving an amount above INR {{ number_format($returnedItemsCap, 2) }} submits a request for second-admin approval.</small>
                             </div>
 
+                            @if (strtolower((string) $orderReturn->order?->payment_method) === 'cod')
+                                <div class="mb-3">
+                                    <label class="form-label text-sm fw-semibold" for="returnRefundReference">UTR / Payment Reference</label>
+                                    <input type="text" name="refund_arn" id="returnRefundReference" maxlength="50" autocomplete="off"
+                                        class="form-control @error('refund_arn') is-invalid @enderror"
+                                        value="{{ old('refund_arn', $orderReturn->refund_arn) }}" placeholder="e.g. 412345678901">
+                                    @if (empty($codPayout))
+                                        <small class="text-danger d-block mt-1">Refund is blocked: customer has not added UPI or bank refund details yet.</small>
+                                    @else
+                                        <small class="text-secondary-light d-block mt-1">Send the money first, then enter its reference. Required for Refund Processed and Refund Completed.</small>
+                                    @endif
+                                </div>
+                            @endif
+
                             <div class="mb-3 p-12 rounded-8 border bg-light">
                                 <div class="form-check form-switch m-0">
                                     <input type="hidden" name="restock_to_batch" value="0">
@@ -587,9 +602,6 @@
 
                 {{-- COD Refund Payout Destination --}}
                 @if (strtolower((string) $orderReturn->order?->payment_method) === 'cod')
-                    @php
-                        $codPayout = $orderReturn->refund_payout_snapshot ?: $orderReturn->order?->user?->fullRefundPayoutSnapshot();
-                    @endphp
                     <div class="card border-0 radius-12">
                         <div class="card-header bg-base border-bottom py-16 px-20">
                             <h6 class="card-title mb-0 fw-bold">COD Refund Payout Details</h6>
@@ -608,6 +620,9 @@
                                 @endif
                             @else
                                 <span class="text-warning-600 fw-medium">Customer has not added UPI or bank refund details yet.</span>
+                            @endif
+                            @if ($orderReturn->refund_arn)
+                                <div class="mt-2 pt-2 border-top"><span class="text-secondary-light">UTR / Reference:</span> <code>{{ $orderReturn->refund_arn }}</code></div>
                             @endif
                         </div>
                     </div>

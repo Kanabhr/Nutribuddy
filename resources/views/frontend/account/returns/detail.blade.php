@@ -484,7 +484,7 @@
                     <div style="margin-top: 18px; padding-top: 16px; border-top: 1px dashed #e2e8f0;">
                         <strong class="ret-sec-heading">Activity Timeline</strong>
                         <div style="display: flex; flex-direction: column; gap: 8px;">
-                            @foreach($orderReturn->histories->whereIn('event_type', ['requested', 'status_change', 'refund_queued', 'refund_completed'])->take(10) as $hist)
+                            @foreach($orderReturn->histories->whereIn('event_type', ['requested', 'status_change', 'refund_queued', 'refund_transferred', 'refund_completed'])->take(10) as $hist)
                                 <div style="background: #fff; border: 1px solid #f0ecf6; border-radius: 10px; padding: 10px 12px; font-size: 0.85rem;">
                                     <div style="display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap;">
                                         <strong style="color: var(--dk);">{{ \App\Support\OrderFlow::returnStatusLabel($hist->to_status) }}</strong>
